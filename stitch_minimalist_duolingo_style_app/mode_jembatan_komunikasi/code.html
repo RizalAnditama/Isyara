@@ -1,0 +1,287 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IsyaraAI — Jembatan Komunikasi</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-bright': '#58CC02',
+        'on-primary-bright': '#132A00',
+        'primary-shadow': '#46A302',
+        'primary-highlight': '#89E219',
+        'primary-container': '#D7FFB8',
+        'on-primary-container': '#1F5C00',
+        'secondary-bright': '#1CB0F6',
+        'on-secondary-bright': '#002438',
+        'secondary-shadow': '#1899D6',
+        'streak': '#FF9600',
+        'on-streak': '#2B1800',
+        'bee': '#FFC800',
+        'on-bee': '#2D2300',
+        'beetle': '#CE82FF',
+        'on-beetle': '#2B0047',
+        'error-bright': '#FF4B4B',
+        'error-shadow': '#EA2B2B',
+        'error-container': '#FFDFE0',
+        'on-error-container': '#8A0F0F',
+        'light-primary': '#2E7D00',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#0077B6',
+        'light-on-secondary': '#FFFFFF',
+        'light-error': '#C81E1E',
+        'light-on-error': '#FFFFFF',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#3C3C3C',
+        'light-surface-container': '#F7F7F7',
+        'light-on-surface-variant': '#595959',
+        'light-outline': '#E5E5E5',
+        'light-disabled': '#AFAFAF',
+        'dark-primary': '#00E676',
+        'dark-on-primary': '#000000',
+        'dark-secondary': '#38BDF8',
+        'dark-on-secondary': '#000000',
+        'dark-error': '#FF6B6B',
+        'dark-on-error': '#000000',
+        'dark-surface': '#0B0F14',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-container': '#151C24',
+        'dark-on-surface-variant': '#E5E5E5',
+        'dark-outline': '#FFFFFF',
+        'dark-disabled': '#7A8699',
+      },
+      borderRadius: {
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Fredoka"', 'sans-serif'],
+        'headline': ['"Fredoka"', 'sans-serif'],
+        'body': ['"Nunito"', 'sans-serif'],
+        'label': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['28px', { lineHeight: '34px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', fontWeight: '800' }],
+        'body-lg': ['17px', { lineHeight: '25px', fontWeight: '700' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '600' }],
+        'label-lg': ['15px', { lineHeight: '17px', letterSpacing: '0.8px', fontWeight: '800' }],
+        'label-sm': ['13px', { lineHeight: '18px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'tactile-press': '80ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'tactile-press': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tactile-press': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Gamified Header (Shared Shell Parity) -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b-2 border-light-outline px-lg py-md">
+      <div class="flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm">
+          <div class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface-container border-2 border-light-outline">
+            <span class="material-symbols-outlined text-light-secondary text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">sign_language</span>
+            <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">BISINDO</span>
+          </div>
+
+          <span data-component-id="badge-streak" data-component-type="badge" data-component-variant="status" role="status" aria-label="Streak 7 hari" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface border-2 border-light-outline text-light-on-surface">
+            <span class="material-symbols-outlined text-streak text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+            <span class="font-label text-label-sm tabular-nums text-light-on-surface" data-design-text-token="label-sm">7</span>
+          </span>
+
+          <span data-component-id="badge-xp" data-component-type="badge" data-component-variant="status" role="status" aria-label="340 XP" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface border-2 border-light-outline text-light-on-surface">
+            <span class="material-symbols-outlined text-bee text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+            <span class="font-label text-label-sm tabular-nums text-light-on-surface" data-design-text-token="label-sm">340</span>
+          </span>
+        </div>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pengaturan Aksesibilitas" onclick="window.location.href=&#39;../pengaturan-aksesibilitas/PengaturanAksesibilitas.html&#39;" class="inline-flex items-center justify-center w-12 h-12 rounded-md bg-light-surface text-light-on-surface border-2 border-light-outline border-b-4 transition-transform duration-tactile-press ease-tactile-press hover:bg-light-surface-container active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">accessibility_new</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Bridge Workspace -->
+    <main class="flex-1 px-lg py-lg flex flex-col gap-lg">
+
+      <!-- Large Mode Switcher -->
+      <div class="grid grid-cols-2 gap-sm p-xs rounded-lg bg-light-surface-container border-2 border-light-outline" role="tablist" aria-label="Mode Jembatan Komunikasi">
+        <button type="button" role="tab" id="tab-sign-to-text" aria-selected="true" onclick="switchBridgeTab(&#39;sign-to-text&#39;)" class="min-h-[48px] rounded-md bg-light-secondary text-light-on-secondary border-b-4 border-secondary-shadow font-label text-label-sm uppercase transition-transform duration-tactile-press active:translate-y-1 active:border-b-0">
+          Isyarat → Teks
+        </button>
+        <button type="button" role="tab" id="tab-text-to-sign" aria-selected="false" onclick="switchBridgeTab(&#39;text-to-sign&#39;)" class="min-h-[48px] rounded-md bg-transparent text-light-on-surface-variant font-label text-label-sm uppercase hover:bg-light-surface">
+          Teks → Isyarat
+        </button>
+      </div>
+
+      <!-- Panel 1: Isyarat -> Teks -->
+      <section id="panel-sign-to-text" class="flex flex-col gap-md">
+        <!-- Compact Camera Feed -->
+        <div class="relative rounded-lg border-2 border-light-outline overflow-hidden bg-light-surface-container">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBVZmPspQalGJtG9OhRhu3BheHsHoBVIiuKh69Mx2XZfIg_yHxeau6PuhOw2rUmjJe9H1n51h7my4NcdW0NeDnmM_bNkbmVCrWxxPxi1S5-EZQTsTfh-Y673nCDappcn0P0b7f8gGitUV9rdUo3YAhDl7bAtKLOUyudbnJkezT4jkJYQyAsoxwbh6HGdbXn7UrFpKNSUMdY_811My6lBQgUs2PRnaVAPQ1t2t_TxUSQ4yCyuUkgNil9_JCn-Xw" alt="Kamera membaca bahasa isyarat" class="w-full h-56 object-cover">
+        </div>
+
+        <!-- Large High-Contrast Sign-to-Text Output Card -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="rounded-lg bg-light-surface border-2 border-light-outline border-b-4 p-lg flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <span class="font-label text-label-sm uppercase text-light-secondary" data-design-text-token="label-sm">Terjemahan Live</span>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-beetle text-on-beetle font-label text-label-sm" data-design-text-token="label-sm">Tanya (?)</span>
+            </div>
+            <button type="button" aria-label="Hapus teks" class="min-h-[48px] px-md rounded-md text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-sm">
+              Hapus
+            </button>
+          </div>
+
+          <p class="font-display text-display-lg text-light-on-surface text-balance" data-design-text-token="display-lg">
+            &#34;Halo, saya mau pesan kopi.&#34;
+          </p>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-sm min-h-[52px] px-xl py-md rounded-md bg-light-secondary text-light-on-secondary border-b-4 border-secondary-shadow uppercase font-label text-label-lg transition-transform duration-tactile-press active:translate-y-1 active:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">volume_up</span>
+            <span data-design-text-token="label-lg">Bacakan Suara</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" onclick="window.location.href=&#39;../mode-meja-bicara/ModeMejaBicara.html&#39;" class="min-h-[48px] px-md rounded-md bg-light-surface-container border-2 border-light-outline border-b-4 inline-flex items-center justify-center gap-xs font-label text-label-sm text-light-on-surface transition-transform duration-tactile-press active:translate-y-1 active:border-b-2">
+              <span class="material-symbols-outlined text-headline-sm text-light-primary" aria-hidden="true">screen_rotation</span>
+              <span data-design-text-token="label-sm">Meja Bicara</span>
+            </button>
+            <button type="button" onclick="window.location.href=&#39;../feelsound-radar/FeelSoundRadar.html&#39;" class="min-h-[48px] px-md rounded-md bg-light-surface-container border-2 border-light-outline border-b-4 inline-flex items-center justify-center gap-xs font-label text-label-sm text-light-on-surface transition-transform duration-tactile-press active:translate-y-1 active:border-b-2">
+              <span class="material-symbols-outlined text-headline-sm text-streak" aria-hidden="true">graphic_eq</span>
+              <span data-design-text-token="label-sm">FeelSound</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Panel 2: Teks -> Isyarat (Hidden by default) -->
+      <section id="panel-text-to-sign" class="hidden flex flex-col gap-md">
+        <!-- Quick Phrase Chips -->
+        <div class="flex flex-wrap gap-sm">
+          <button type="button" class="min-h-[48px] px-lg rounded-full bg-light-surface border-2 border-light-outline border-b-4 font-label text-label-sm text-light-on-surface">Halo</button>
+          <button type="button" class="min-h-[48px] px-lg rounded-full bg-light-surface border-2 border-light-outline border-b-4 font-label text-label-sm text-light-on-surface">Terima Kasih</button>
+          <button type="button" class="min-h-[48px] px-lg rounded-full bg-light-surface border-2 border-light-outline border-b-4 font-label text-label-sm text-light-on-surface">Tolong</button>
+        </div>
+
+        <!-- Text Input -->
+        <div class="flex flex-col gap-sm">
+          <label for="bridge-input" class="sr-only">Ketik pesan untuk diterjemahkan ke BISINDO</label>
+          <input id="bridge-input" type="text" value="Terima kasih banyak" placeholder="Ketik pesan..." class="w-full min-h-[52px] px-lg rounded-md bg-light-surface-container border-2 border-light-outline font-body text-body-lg text-light-on-surface focus:border-light-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+        </div>
+
+        <!-- Sign Playback Card -->
+        <article class="rounded-lg bg-light-surface border-2 border-light-outline border-b-4 p-md flex flex-col items-center gap-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCKneEHiXTF_nPC5a6mDQCUx_Jo7NOYwW_whOM_HDqdOcMHsXFTMW3AI2ek_k8BE04wUgH0sfKOovY795wOmnZYjT6CON7NSWf5PZQBkLqG60cWNvjRO7aK7UI3Yk28pDvlLmwV2WcKjEVFfHt4YWqdUa07UGCG2Qg69Svf9zpof2EwvblfhmC_x7yb_yIpluYzZhE2OSiQIHKCFV9v3Emc61QkHriQXromoGGbNpmbRFAX7QrdkBGeww" alt="Peragaan BISINDO" class="w-full h-48 object-contain rounded-md">
+          <div class="flex items-center gap-xs">
+            <button type="button" class="min-h-[48px] px-md rounded-md bg-light-surface border-2 border-light-outline font-label text-label-sm tabular-nums">0.5x</button>
+            <button type="button" class="min-h-[48px] px-md rounded-md bg-light-surface border-2 border-light-outline font-label text-label-sm tabular-nums">0.75x</button>
+            <button type="button" class="min-h-[48px] px-md rounded-md bg-light-secondary text-light-on-secondary border-b-4 border-secondary-shadow font-label text-label-sm tabular-nums">1.0x</button>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation (Shared Shell Parity) -->
+    <nav aria-label="Navigasi Utama" class="sticky bottom-0 z-30 bg-light-surface border-t-2 border-light-outline px-sm py-sm">
+      <div class="grid grid-cols-4 gap-xs">
+        <a href="../home-learning-path/HomeLearningPath.html" class="min-h-[48px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Belajar</span>
+        </a>
+
+        <!-- Tab 2: Jembatan (Active) -->
+        <a href="../mode-jembatan-komunikasi/ModeJembatanKomunikasi.html" aria-current="page" class="min-h-[48px] rounded-md bg-primary-container text-on-primary-container border-2 border-primary-bright flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">sign_language</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Jembatan</span>
+        </a>
+
+        <a href="../kamus-isyarat/KamusIsyarat.html" class="min-h-[48px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Kamus</span>
+        </a>
+
+        <a href="../profil-pengguna/ProfilPengguna.html" class="min-h-[48px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">person</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Profil</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    function switchBridgeTab(mode) {
+      const signTab = document.getElementById('tab-sign-to-text');
+      const textTab = document.getElementById('tab-text-to-sign');
+      const signPanel = document.getElementById('panel-sign-to-text');
+      const textPanel = document.getElementById('panel-text-to-sign');
+
+      const activeClass = 'min-h-[48px] rounded-md bg-light-secondary text-light-on-secondary border-b-4 border-secondary-shadow font-label text-label-sm uppercase transition-transform duration-tactile-press active:translate-y-1 active:border-b-0';
+      const inactiveClass = 'min-h-[48px] rounded-md bg-transparent text-light-on-surface-variant font-label text-label-sm uppercase hover:bg-light-surface';
+
+      if (mode === 'sign-to-text') {
+        signTab.className = activeClass;
+        signTab.setAttribute('aria-selected', 'true');
+        textTab.className = inactiveClass;
+        textTab.setAttribute('aria-selected', 'false');
+        signPanel.classList.remove('hidden');
+        textPanel.classList.add('hidden');
+      } else {
+        textTab.className = activeClass;
+        textTab.setAttribute('aria-selected', 'true');
+        signTab.className = inactiveClass;
+        signTab.setAttribute('aria-selected', 'false');
+        textPanel.classList.remove('hidden');
+        signPanel.classList.add('hidden');
+      }
+    }
+  </script>
+
+
+</body></html>

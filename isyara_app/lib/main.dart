@@ -1,0 +1,82 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'router/app_router.dart';
+import 'services/feelsound_service.dart';
+import 'services/gloss_rewriter_service.dart';
+import 'services/local_storage_service.dart';
+import 'services/sign_recognition_service.dart';
+import 'services/tts_service.dart';
+import 'state/app_state.dart';
+import 'theme/isyara_theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final storage = LocalStorageService();
+  final appState = AppState(storage: storage);
+  await appState.init();
+
+  runApp(
+    IsyaraApp(
+      appState: appState,
+      signRecognitionService: SignRecognitionService(),
+      glossRewriterService: GlossRewriterService(),
+      feelSoundService: FeelSoundService(),
+      ttsService: TtsService(),
+    ),
+  );
+}
+
+class IsyaraApp extends StatelessWidget {
+  final AppState appState;
+  final SignRecognitionService signRecognitionService;
+  final GlossRewriterService glossRewriterService;
+  final FeelSoundService feelSoundService;
+  final TtsService ttsService;
+
+  const IsyaraApp({
+    super.key,
+    required this.appState,
+    required this.signRecognitionService,
+    required this.glossRewriterService,
+    required this.feelSoundService,
+    required this.ttsService,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: appState),
+        Provider<SignRecognitionService>.value(value: signRecognitionService),
+        Provider<GlossRewriterService>.value(value: glossRewriterService),
+        Provider<FeelSoundService>.value(value: feelSoundService),
+        Provider<TtsService>.value(value: ttsService),
+      ],
+      child: Consumer<AppState>(
+        builder: (context, state, _) {
+          final settings = state.settings;
+          return MaterialApp(
+            title: 'Isyara',
+            debugShowCheckedModeBanner: false,
+            theme: settings.highContrast
+                ? IsyaraTheme.highContrast()
+                : IsyaraTheme.light(),
+            initialRoute: '/',
+            onGenerateRoute: AppRouter.onGenerateRoute,
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              return MediaQuery(
+                data: mq.copyWith(
+                  textScaler: TextScaler.linear(settings.textScale),
+                ),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}

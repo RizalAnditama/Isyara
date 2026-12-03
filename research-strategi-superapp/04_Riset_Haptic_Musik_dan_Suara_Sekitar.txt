@@ -1,0 +1,76 @@
+====================================================================================================
+04. RISET: "MERASAKAN MUSIK & SUARA SEKITAR LEWAT GETARAN HP" (AUDIO-TO-HAPTIC SENSORY SUBSTITUTION)
+====================================================================================================
+
+  CATATAN: Pertanyaan Rizal: Apakah sudah ada yang membuat teknologi agar Teman Tuli bisa "mendengar" musik atau suara sekitar menggunakan penggetar, khususnya di handphone?
+
+JAWABAN SINGKAT: YA, ADA — bahkan menjadi salah satu terobosan aksesibilitas paling dipuji secara global baru-baru ini, NAMUN masih sangat eksklusif/mahal di ekosistem iOS atau perangkat wearable khusus, sehingga di Android & Indonesia masih terbuka lebar sebagai peluang inovasi!
+
+========================================================================
+
+
+1. Apa yang Sudah Ada di Dunia Nyata? (Benchmark & Riset)
+---------------------------------------------------------
+
+
+[A. Solusi Konsumen di Smartphone]
+1. Apple Music Haptics (iOS 18, 2024–2025):
+    - Apple merilis fitur aksesibilitas Music Haptics yang memanfaatkan Taptic Engine (khusus iPhone 12 ke atas) untuk mengubah lagu menjadi ketukan, tekstur, dan getaran sinkron secara real-time.
+    - Kelemahan / Celah di Indonesia:
+    - Hanya untuk iPhone 12+ (mahal) dan hanya bekerja di Apple Music, Apple Music Classical, & Shazam (ekosistem tertutup).
+    - Tidak bekerja untuk suara live di lingkungan sekitar (konser, kafe, kelas, atau lalu lintas) maupun di jutaan HP Android kelas menengah di Indonesia.
+2. Android Sound Notifications (Live Transcribe & Notifications):
+    - Mendeteksi suara bahaya (alarm/sirine/bel) dan memicu notifikasi getar sederhana, namun tidak memiliki pemetaan ritme/musik dan tidak terintegrasi dengan komunikasi dua arah (BISINDO / Smart AAC).
+
+
+[B. Perangkat Wearable & Riset Akademik]
+1. **CuteCircuit SoundShirt & Haptic Vest/Collar (termasuk proyek juara Samsung Solve for Tomorrow):**
+    - Rompi atau kerah berisi puluhan aktuator mikro yang memetakan instrumen berbeda (cello di punggung, biola di lengan, bass di dada). Terbukti secara ilmiah meningkatkan pengalaman emosional dan persepsi ritme/melodi Teman Tuli.
+    - Masalah: Harganya mahal (ratusan hingga ribuan dolar) dan tidak praktis dipakai harian.
+2. **Proyek Open-Source Android (BeatVibrator & GameHaptic):**
+    - BeatVibrator (GitHub): Menggunakan FFT (Fast Fourier Transform), RMS, dan Onset Detection untuk memisahkan frekuensi rendah (bass/drum) dari lagu MP3 menjadi pola getaran di aktuator LRA Android.
+    - GameHaptic (GitHub): Menggunakan AudioPlaybackCapture (Android API 29+) untuk menangkap audio langsung dari Spotify/YouTube/game di HP dan mengubahnya ke pola VibrationEffect.
+3. **Bukti Ilmiah (Musical Haptics & Electro-Haptic Stimulation, 2024–2025):**
+    - Studi ilmiah (NIH / PubMed & ResearchGate) membuktikan bahwa stimulasi elektro-haptik yang disinkronkan dapat meningkatkan diskriminasi tempo, ritme, dan imersi emosional musik bagi komunitas Tuli melalui sistem somatosensori (indera peraba).
+
+========================================================================
+
+
+2. Mengapa Ide Ini Jadi "Senjata Pamungkas" di AI4SDGs Lab? (AI + Haptic, Bukan Sekadar Getar Biasa!)
+-----------------------------------------------------------------------------------------------------
+
+Kalau hanya mengubah volume suara menjadi getaran polos, hasilnya cuma dengung bising yang membingungkan. Di sinilah AI berperan agar sesuai syarat utama kompetisi AI4SDGs (Bobot Arsitektur AI 25%):
+
+
+[Konsep Fitur: "FeelSound AI" (On-Device Audio-to-Haptic & Semantic Vibration Engine)]
+
+Menggabungkan AI Klasifikasi Suara (YAMNet TFLite) + Analisis Spektral DSP/FFT di HP Android biasa:
+
+1. **AI Pemilah Konteks (Smart Mode Switching via YAMNet 521-Class):**
+    - Saat mendeteksi Musik (Music / Beat / Singing):
+    - Mengaktifkan Mode Musik Taktil: memfilter sub-band frekuensi **20–200 Hz (sub-bass/kick drum)** + deteksi beat onset untuk menghasilkan ketukan getaran ritmis yang tajam, sementara frekuensi vokal/melodi (300–3000 Hz) ditampilkan sebagai **visualisasi gelombang warna & tempo (kinetic visual equalizer)** di layar!
+    - Saat mendeteksi Suara Lingkungan/Bahaya (Siren, Horn, Alarm, Doorbell, Knock, Speech/Shout):
+    - Mengaktifkan Pola Getaran Semantik (Tactile Morse/Signature) yang berbeda tiap sumber suara agar pengguna bisa membedakannya tanpa melihat layar:
+    - Klakson / Kendaraan: 2 denyut pendek kuat ([0, 120, 80, 120]).
+    - Sirine / Alarm Darurat: Denyut panjang berulang + flash layar merah-kuning.
+    - Ketukan Pintu / Bel / Panggilan: 3 ketukan lembut cepat ([0, 60, 60, 60, 60, 60]).
+2. Dua Sumber Audio Fleksibel:
+    - Mikrofon Sekitar (Live Ambient): Untuk merasakan musik live, suasana sekitar, atau bahaya di jalan raya/kampus.
+    - Audio Internal HP (AudioPlaybackCapture Android API 29+ — opsional): Untuk merasakan lagu dari YouTube/Spotify/MP3 di Android tanpa harus punya iPhone 12+.
+
+========================================================================
+
+
+3. Catatan Teknis Kritis untuk Implementasi di Flutter (Wajib Tahu!)
+--------------------------------------------------------------------
+
+1. Perbedaan Motor Getar HP (LRA vs ERM):
+    - HP modern dengan LRA (Linear Resonant Actuator) mampu menghasilkan ketukan pendek dan perubahan amplitudo (0–255) yang presisi.
+    - HP Android murah biasanya memakai ERM (Eccentric Rotating Mass) yang lambat (spin-up lag) dan kadang tidak punya kontrol amplitudo.
+    - Solusi di Kode: Wajib cek await Vibration.hasAmplitudeControl(). Jika true, gunakan Vibration.vibrate(duration: 50, amplitude: mappedIntensity) (VibrationEffect.createWaveform). Jika false, fallback ke pola durasi on/off ritmis yang aman.
+2. **Jangan Banjiri Thread Android (Throttling 50–80ms):**
+    - Data FFT datang tiap ~16–32ms. Jika langsung memanggil vibrator tiap frame, sistem Android akan lag. Gunakan throttle window 60ms (~16 Hz haptic tick) dan filter ambang batas (noise gate) agar hening tidak membuat HP terus bergetar.
+3. Isolasi Bass (0–250 Hz):
+    - Jangan masukkan seluruh spektrum frekuensi ke motor getar; fokuskan getaran ke energi bass & beat onset agar getaran terasa seperti detak drum musik, bukan bunyi dengung kasar.
+4. Demo di Pitch Day Sangat Visual & Bisa Disentuh Juri!
+    - Bayangkan saat Pitch Day di depan dewan juri: kamu memutar musik atau suara klakson, lalu menyerahkan HP ke tangan juri agar juri merasakan sendiri bagaimana Teman Tuli "mendengar" ketukan musik lewat telapak tangan dan membedakan pola getaran klakson vs sirine! (Pengalaman sensorik langsung ke juri adalah momen demo yang sulit dilupakan dibanding sekadar melihat slide!)

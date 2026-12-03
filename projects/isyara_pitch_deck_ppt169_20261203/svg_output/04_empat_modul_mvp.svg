@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <rect x="48" y="40" width="292" height="32" rx="16" fill="#D7FFB8"/>
+  <text x="194" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#1F5C00">3. SOLUSI TERPADU ISYARA (MVP)</text>
+  <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+    Satu Aplikasi Flutter On-Device dengan Empat Modul Terfokus
+  </text>
+  <text x="48" y="152" font-size="22" fill="#595959">
+    Fokus mendalam di ekosistem Teman Tuli, kurang dengar konduktif, dan masyarakat dengar tanpa server cloud.
+  </text>
+
+  <!-- 4 Equal Pillar Cards -->
+  <rect x="48" y="192" width="280" height="430" rx="18" fill="#F7F7F7" stroke="#2E7D00" stroke-width="2"/>
+  <rect x="48" y="192" width="280" height="84" rx="18" fill="#2E7D00"/>
+  <use data-icon="tabler-filled/camera" x="70" y="214" width="40" height="40" fill="#FFFFFF"/>
+  <text x="122" y="242" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#FFFFFF">MODUL 1</text>
+  <text x="70" y="316" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#2E7D00">
+    <tspan x="70" dy="0">Belajar BISINDO</tspan>
+    <tspan x="70" dy="28">&amp; AR Trajectory</tspan>
+  </text>
+  <text x="70" y="392" font-size="19" fill="#3C3C3C">
+    <tspan x="70" dy="0">Kurikulum gamified 15–25</tspan>
+    <tspan x="70" dy="26">frasa dinamis, panduan</tspan>
+    <tspan x="70" dy="26">panah AR di kamera,</tspan>
+    <tspan x="70" dy="26">AI Corrective Coach,</tspan>
+    <tspan x="70" dy="26">&amp; AI Roleplay skenario</tspan>
+    <tspan x="70" dy="26">loket Jakarta–Jabar.</tspan>
+  </text>
+
+  <rect x="349" y="192" width="280" height="430" rx="18" fill="#F7F7F7" stroke="#0077B6" stroke-width="2"/>
+  <rect x="349" y="192" width="280" height="84" rx="18" fill="#0077B6"/>
+  <use data-icon="tabler-filled/building-bridge-2" x="371" y="214" width="40" height="40" fill="#FFFFFF"/>
+  <text x="423" y="242" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#FFFFFF">MODUL 2</text>
+  <text x="371" y="316" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#0077B6">
+    <tspan x="371" dy="0">Jembatan NMM &amp;</tspan>
+    <tspan x="371" dy="28">Gloss Rewriter</tspan>
+  </text>
+  <text x="371" y="392" font-size="19" fill="#3C3C3C">
+    <tspan x="371" dy="0">Sign-to-Text/Speech &amp;</tspan>
+    <tspan x="371" dy="26">Text-to-Sign. Membaca</tspan>
+    <tspan x="371" dy="26">ekspresi wajah (tanya /</tspan>
+    <tspan x="371" dy="26">negasi) serta merapikan</tspan>
+    <tspan x="371" dy="26">tata bahasa BISINDO ke</tspan>
+    <tspan x="371" dy="26">Bahasa Indonesia alami.</tspan>
+  </text>
+
+  <rect x="650" y="192" width="280" height="430" rx="18" fill="#F7F7F7" stroke="#FF9600" stroke-width="2"/>
+  <rect x="650" y="192" width="280" height="84" rx="18" fill="#FF9600"/>
+  <use data-icon="tabler-filled/device-mobile" x="672" y="214" width="40" height="40" fill="#2B1800"/>
+  <text x="724" y="242" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#2B1800">MODUL 3</text>
+  <text x="672" y="316" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#3C3C3C">
+    <tspan x="672" dy="0">Meja Bicara 180°</tspan>
+    <tspan x="672" dy="28">&amp; Kamus Dialek</tspan>
+  </text>
+  <text x="672" y="392" font-size="19" fill="#3C3C3C">
+    <tspan x="672" dy="0">Layar terbagi 180° untuk</tspan>
+    <tspan x="672" dy="26">tatap muka di loket +</tspan>
+    <tspan x="672" dy="26">tombol Hapus Sesi, serta</tspan>
+    <tspan x="672" dy="26">Few-Shot FastDTW untuk</tspan>
+    <tspan x="672" dy="26">rekam dialek lokal atau</tspan>
+    <tspan x="672" dy="26">isyarat nama 1–3 kali.</tspan>
+  </text>
+
+  <rect x="951" y="192" width="281" height="430" rx="18" fill="#F7F7F7" stroke="#2E7D00" stroke-width="2"/>
+  <rect x="951" y="192" width="281" height="84" rx="18" fill="#3C3C3C"/>
+  <use data-icon="tabler-filled/bell-ringing" x="973" y="214" width="40" height="40" fill="#FFC800"/>
+  <text x="1025" y="242" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#FFFFFF">MODUL 4</text>
+  <text x="973" y="316" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#3C3C3C">
+    <tspan x="973" dy="0">FeelSound:</tspan>
+    <tspan x="973" dy="28">HP &amp; Headset Tulang</tspan>
+  </text>
+  <text x="973" y="392" font-size="19" fill="#3C3C3C">
+    <tspan x="973" dy="0">Radar suara YAMNet</tspan>
+    <tspan x="973" dy="26">offline (klakson/sirine),</tspan>
+    <tspan x="973" dy="26">musik taktil bass FFT,</tspan>
+    <tspan x="973" dy="26">&amp; EQ 1–3 kHz non-medis</tspan>
+    <tspan x="973" dy="26">untuk headset pelari</tspan>
+    <tspan x="973" dy="26">(tuli konduktif).</tspan>
+  </text>
+
+  <text x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">04</text>
+</svg>

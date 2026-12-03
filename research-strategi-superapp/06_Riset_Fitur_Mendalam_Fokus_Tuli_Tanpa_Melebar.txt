@@ -1,0 +1,113 @@
+==========================================================================
+06. RISET FITUR MENDALAM (FOKUS TAJAM DI RANAH TULI & ISYARAT, TANPA MELEBAR)
+==========================================================================
+
+Prinsip Strategis:
+Daripada melebar ke disabilitas lain (tunanetra, kognitif berat, dll.) yang
+berisiko mengulang teguran Mentor Yopi ke Kelompok 22 ("terlalu lebar &
+setengah matang"), kita memperdalam ekosistem Tuli, Kurang Dengar, &
+Bahasa Isyarat BISINDO dengan fitur AI yang BELUM dimiliki Kelompok 21 & 22.
+
+Semua 5 fitur berikut berada di SATU ranah yang kohesif:
+"Ekosistem Pembelajaran & Komunikasi Dua Arah Teman Tuli (BISINDO)."
+
+==========================================================================
+
+1. Few-Shot "Kamus Dialek Pribadi" (MediaPipe + FastDTW On-Device)
+--------------------------------------------------------------------------
+Masalah Nyata di Lapangan:
+- BISINDO memiliki variasi dialek antar kota (Jakarta, Bekasi, Bandung,
+  Yogyakarta), ditambah istilah khusus kampus/kerja dan "Isyarat Nama"
+  (Name Sign) tiap orang yang tidak ada di dataset publik manapun.
+- Model Deep Learning biasa (LSTM/CNN) butuh ratusan video & re-training
+  server jika ingin menambah 1 kata baru.
+
+Inovasi AI (Riset One-Shot / Few-Shot Sign Language):
+- Memanfaatkan ekstraksi landmark MediaPipe (normalisasi pusat pergelangan
+  tangan & skala jari) + algoritma FastDTW (Dynamic Time Warping, O(N)).
+- Pengguna atau komunitas Tuli lokal cukup merekam gerakan baru sebanyak
+  1-3 kali saja (sekitar 10 detik), langsung tersimpan lokal di SQLite HP.
+- AI langsung bisa mengenali kata kustom/dialek tersebut secara real-time
+  tanpa perlu melatih ulang model di server!
+
+Kenapa Kuat di Mata Juri:
+- Menjawab langsung masalah lokalisasi DKI Jakarta & Jawa Barat.
+- Menunjukkan pemahaman teknis yang jauh melampaui kelompok lain.
+
+==========================================================================
+
+2. Deteksi Ekspresi Wajah / Non-Manual Markers (NMM) dalam BISINDO
+--------------------------------------------------------------------------
+Fakta Linguistik (Riset SLR 2024-2025):
+- Dalam bahasa isyarat, makna kalimat tidak hanya di tangan. Alis terangkat
+  + condong kepala menandakan kalimat tanya ("Apa?", "Kapan?"), sedangkan
+  gelengan kepala + kerut dahi menandakan negasi ("Tidak", "Bukan").
+- Aplikasi lain hanya membaca tangan (sehingga sering salah arti konteks).
+
+Inovasi AI:
+- Mengaktifkan MediaPipe Face Landmarker + Head Pose (Pitch, Yaw, Roll)
+  bersama Hand Landmarks.
+- Menerapkan temporal smoothing & confidence gating (sesuai temuan paper
+  arXiv:2403.10367 agar tahan jitter).
+- Di Mode Belajar & Sign-to-Text, AI memberi tanda konteks otomatis:
+  [Pertanyaan (?)] atau [Negasi (X)] berdasarkan ekspresi wajah & kepala.
+
+==========================================================================
+
+3. Mode "Meja Bicara" (Face-to-Face Split-Screen 180 Derajat + Privacy Wipe)
+--------------------------------------------------------------------------
+Masalah UX Nyata (Riset Komunikasi D/HoH Tatap Muka):
+- Saat berhadapan di loket kampus, apotek, atau puskesmas, saling oper HP
+  antar lawan bicara itu canggung dan memutus kontak mata.
+
+Solusi UX Berbasis Riset:
+- Satu tombol membuka layar terbagi dua berlawanan arah (180 derajat) saat
+  HP diletakkan di atas meja:
+  - Sisi Atas (terbalik menghadap Petugas/Lawan Bicara Dengar):
+    Menampilkan hasil Sign-to-Text besar, tombol mic bicara, serta tombol
+    respons cepat.
+  - Sisi Bawah (menghadap Teman Tuli):
+    Menampilkan Live Caption ucapan petugas secara real-time, kamera BISINDO,
+    dan tombol isyarat cepat ("Mohon bicara lebih pelan", "Ulangi").
+- Tombol "Akhiri & Hapus Sesi" (Instant Privacy Wipe):
+  Langsung menghapus seluruh riwayat percakapan di layar setelah selesai
+  urusan di loket/klinik (poin emas untuk Responsible AI & Privasi 20%).
+
+==========================================================================
+
+4. FeelSound: Radar Suara Sekitar & Musik Taktil (Khusus Ranah Tuli)
+--------------------------------------------------------------------------
+Tetap 100% di ranah Tuli & Kurang Dengar, tanpa melebar ke disabilitas lain:
+- Ambient Danger Radar (yamnet.tflite - 521 kelas AudioSet offline):
+  Mendeteksi klakson, sirine, alarm, bel pintu, atau panggilan -> flash
+  layar + pola getaran SOS berbeda untuk tiap jenis suara.
+- FeelMusic Tactile Mode (Sub-Bass FFT 20-250 Hz -> VibrationEffect):
+  Membuat Teman Tuli dapat merasakan ritme ketukan bass musik lewat getaran
+  telapak tangan + visualisasi equalizer di layar.
+- Opsional Mode Kurang Dengar (Conductive Aid EQ):
+  Equalizer AI yang mengangkat frekuensi ucapan 1.000-3.000 Hz bagi
+  pengguna tuli konduktif yang memakai headset bone-conduction olahraga.
+
+==========================================================================
+
+5. AI Roleplay "Boss Level" Skenario Dunia Nyata (Upgrade Duolingo)
+--------------------------------------------------------------------------
+Perbedaan dari Aplikasi Hafalan Kata Biasa:
+- Di akhir tiap Unit pelajaran, bukan cuma kuis tebak satu kata, tapi
+  "Simulasi Percakapan Nyata di Jakarta/Jabar" (mis. Tanya Arah di KRL,
+  Daftar di Loket Kampus, Beli Obat di Apotek).
+- Sistem memunculkan pertanyaan petugas (video/teks) -> pengguna menjawab
+  dengan 2-3 gerakan BISINDO beruntun di kamera + AI Corrective Coach
+  (memberi tahu koreksi posisi tangan spesifik jika belum tepat).
+
+==========================================================================
+
+RINGKASAN: KENAPA PAKET INI MENANG TANPA MELEBAR?
+1. Kelompok 21 & 22 tidak punya: (a) Few-Shot Kamus Dialek DTW, (b) NMM
+   Ekspresi Wajah BISINDO, (c) Split-Screen Meja Bicara, maupun (d) FeelSound
+   YAMNet + Musik Taktil.
+2. Semua 5 fitur melayani SATU target ekosistem yang sama (Teman Tuli,
+   Kurang Dengar, & Masyarakat Dengar di sekitarnya), sehingga narasi
+   proposal tetap tajam, fokus, dan mudah dipertahankan di depan juri.
+3. Mayoritas komponen (MediaPipe, FastDTW, Split-Screen UI, YAMNet .tflite)
+   ringan dan realistis dibangun bertahap sebelum Pitch Day 12-13 Des 2026.

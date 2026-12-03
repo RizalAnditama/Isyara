@@ -1,0 +1,1 @@
+Sebagai penutup, Isyara menjawab kelima kriteria Pitch Day secara utuh: masalah berbasis data BPS, arsitektur AI ganda yang seluruhnya berjalan luring, privasi Zero-Raw-Data, desain inklusif Visual-First, serta peta jalan adopsi yang jelas di DKI Jakarta dan Jawa Barat. Terima kasih atas perhatian dewan juri.

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <g id="header" data-pptx-bounds="48 40 1184 90">
+    <rect x="48" y="40" width="336" height="32" rx="16" fill="#D7FFB8"/>
+    <text x="216" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#1F5C00">9. DAMPAK &amp; KEBERLANJUTAN (BOBOT 15%)</text>
+    <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+      Dampak Terukur &amp; Roadmap Pasca-Pitch Day 2026
+    </text>
+  </g>
+
+  <!-- Top: 2 Impact Cards -->
+  <g id="impact-top" data-pptx-bounds="48 148 1184 172">
+    <rect x="48" y="148" width="580" height="172" rx="16" fill="#F7F7F7" stroke="#2E7D00" stroke-width="2"/>
+    <text x="72" y="186" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#2E7D00">Dampak Jangka Pendek</text>
+    <text x="72" y="220" font-size="18" fill="#3C3C3C">
+      <tspan x="72" dy="0">• Memperlancar komunikasi tatap muka di loket kampus &amp; publik</tspan>
+      <tspan x="88" dy="26">tanpa bergantung penuh pada JBI atau catatan tulis.</tspan>
+      <tspan x="72" dy="30">• Meningkatkan kewaspadaan bahaya jalan raya &amp; literasi BISINDO.</tspan>
+    </text>
+
+    <rect x="652" y="148" width="580" height="172" rx="16" fill="#F7F7F7" stroke="#0077B6" stroke-width="2"/>
+    <text x="676" y="186" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#0077B6">Dampak Jangka Panjang</text>
+    <text x="676" y="220" font-size="18" fill="#3C3C3C">
+      <tspan x="676" dy="0">• Terwujudnya ekosistem kampus, transportasi, &amp; layanan publik</tspan>
+      <tspan x="692" dy="26">yang ramah disabilitas di DKI Jakarta &amp; Jawa Barat.</tspan>
+      <tspan x="676" dy="30">• Dokumentasi variasi dialek BISINDO lokal yang lebih kaya.</tspan>
+    </text>
+  </g>
+
+  <!-- Bottom: 3-Phase Roadmap Timeline -->
+  <g id="roadmap-timeline" data-pptx-bounds="48 340 1184 312">
+    <text x="48" y="366" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">
+      Peta Jalan Pengembangan Pasca-MVP
+    </text>
+    <line x1="120" y1="414" x2="1160" y2="414" stroke="#E5E5E5" stroke-width="6"/>
+
+    <!-- Phase 1 -->
+    <circle cx="228" cy="414" r="18" fill="#2E7D00"/>
+    <rect x="48" y="450" width="368" height="202" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <text x="72" y="486" font-size="18" font-weight="bold" fill="#2E7D00">FASE 1 • BULAN 1–2</text>
+    <text x="72" y="516" font-family="Trebuchet MS, sans-serif" font-size="20" font-weight="bold" fill="#3C3C3C">Uji Komunitas &amp; Kalibrasi</text>
+    <text x="72" y="548" font-size="18" fill="#595959">
+      <tspan x="72" dy="0">Uji ketergunaan dengan Teman Tuli</tspan>
+      <tspan x="72" dy="25">(BPKK Bekasi &amp; SLB Jabodetabek–</tspan>
+      <tspan x="72" dy="25">Bandung), validasi tangan kidal/</tspan>
+      <tspan x="72" dy="25">kanan, &amp; kestabilan deteksi NMM.</tspan>
+    </text>
+
+    <!-- Phase 2 -->
+    <circle cx="640" cy="414" r="18" fill="#0077B6"/>
+    <rect x="456" y="450" width="368" height="202" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <text x="480" y="486" font-size="18" font-weight="bold" fill="#0077B6">FASE 2 • BULAN 3–4</text>
+    <text x="480" y="516" font-family="Trebuchet MS, sans-serif" font-size="20" font-weight="bold" fill="#3C3C3C">100+ Kata &amp; Kurasi Terbuka</text>
+    <text x="480" y="548" font-size="18" fill="#595959">
+      <tspan x="480" dy="0">Ekspansi 100+ kosakata (medis,</tspan>
+      <tspan x="480" dy="25">kuliah, darurat), Micro-Seq2Seq</tspan>
+      <tspan x="480" dy="25">Gloss Rewriter, &amp; ekspor skeleton</tspan>
+      <tspan x="480" dy="25">anonim untuk kurasi komunitas Tuli.</tspan>
+    </text>
+
+    <!-- Phase 3 -->
+    <circle cx="1052" cy="414" r="18" fill="#FF9600"/>
+    <rect x="864" y="450" width="368" height="202" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <text x="888" y="486" font-size="18" font-weight="bold" fill="#2B1800">FASE 3 • BULAN 5–12</text>
+    <text x="888" y="516" font-family="Trebuchet MS, sans-serif" font-size="20" font-weight="bold" fill="#3C3C3C">Adopsi Kampus &amp; Publik</text>
+    <text x="888" y="548" font-size="18" fill="#595959">
+      <tspan x="888" dy="0">Program percontohan bersama unit</tspan>
+      <tspan x="888" dy="25">layanan disabilitas kampus DKI–</tspan>
+      <tspan x="888" dy="25">Jabar, sekolah inklusif, &amp; pelatihan</tspan>
+      <tspan x="888" dy="25">staf layanan depan instansi publik.</tspan>
+    </text>
+  </g>
+
+  <text id="page-num" data-pptx-role="page-number" x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">10</text>
+</svg>

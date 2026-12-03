@@ -1,0 +1,1 @@
+Untuk menjawab celah tersebut secara fokus tanpa melebar ke luar ranah, kami merancang Isyara sebagai satu aplikasi Flutter on-device dengan empat modul MVP terpadu: Belajar BISINDO dan AR Trajectory, Jembatan Linguistik NMM dan Gloss Rewriter, Mode Meja Bicara 180 derajat plus Kamus Dialek FastDTW, serta FeelSound untuk kewaspadaan suara dan musik taktil.

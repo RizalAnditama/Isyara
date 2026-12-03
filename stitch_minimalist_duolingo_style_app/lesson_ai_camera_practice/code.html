@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IsyaraAI — AI Camera Practice</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-bright': '#58CC02',
+        'on-primary-bright': '#132A00',
+        'primary-shadow': '#46A302',
+        'primary-highlight': '#89E219',
+        'primary-container': '#D7FFB8',
+        'on-primary-container': '#1F5C00',
+        'secondary-bright': '#1CB0F6',
+        'on-secondary-bright': '#002438',
+        'secondary-shadow': '#1899D6',
+        'streak': '#FF9600',
+        'on-streak': '#2B1800',
+        'bee': '#FFC800',
+        'on-bee': '#2D2300',
+        'beetle': '#CE82FF',
+        'on-beetle': '#2B0047',
+        'error-bright': '#FF4B4B',
+        'error-shadow': '#EA2B2B',
+        'error-container': '#FFDFE0',
+        'on-error-container': '#8A0F0F',
+        'light-primary': '#2E7D00',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#0077B6',
+        'light-on-secondary': '#FFFFFF',
+        'light-error': '#C81E1E',
+        'light-on-error': '#FFFFFF',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#3C3C3C',
+        'light-surface-container': '#F7F7F7',
+        'light-on-surface-variant': '#595959',
+        'light-outline': '#E5E5E5',
+        'light-disabled': '#AFAFAF',
+        'dark-primary': '#00E676',
+        'dark-on-primary': '#000000',
+        'dark-secondary': '#38BDF8',
+        'dark-on-secondary': '#000000',
+        'dark-error': '#FF6B6B',
+        'dark-on-error': '#000000',
+        'dark-surface': '#0B0F14',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-container': '#151C24',
+        'dark-on-surface-variant': '#E5E5E5',
+        'dark-outline': '#FFFFFF',
+        'dark-disabled': '#7A8699',
+      },
+      borderRadius: {
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Fredoka"', 'sans-serif'],
+        'headline': ['"Fredoka"', 'sans-serif'],
+        'body': ['"Nunito"', 'sans-serif'],
+        'label': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['28px', { lineHeight: '34px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', fontWeight: '800' }],
+        'body-lg': ['17px', { lineHeight: '25px', fontWeight: '700' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '600' }],
+        'label-lg': ['15px', { lineHeight: '17px', letterSpacing: '0.8px', fontWeight: '800' }],
+        'label-sm': ['13px', { lineHeight: '18px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'tactile-press': '80ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'tactile-press': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tactile-press': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Header & Progress -->
+    <header class="px-lg pt-lg pb-sm flex items-center gap-md">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Kembali" onclick="window.location.href=&#39;../lesson-peragaan-gerakan/LessonPeragaanGerakan.html&#39;" class="inline-flex items-center justify-center w-12 h-12 rounded-md bg-light-surface text-light-on-surface border-2 border-light-outline border-b-4 transition-transform duration-tactile-press active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <div class="flex-1 h-4 rounded-full bg-light-surface-container border-2 border-light-outline overflow-hidden" role="progressbar" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100" aria-label="Progres latihan kamera">
+        <div class="w-3/4 h-full rounded-full bg-primary-bright">
+          <div class="h-1.5 mx-sm mt-xs rounded-full bg-primary-highlight opacity-70"></div>
+        </div>
+      </div>
+
+      <!-- Skeleton Overlay Toggle -->
+      <button type="button" id="skeleton-toggle" onclick="toggleSkeleton()" aria-pressed="true" aria-label="Toggle Skeleton Landmark" class="inline-flex items-center justify-center w-12 h-12 rounded-md bg-primary-container text-on-primary-container border-2 border-primary-bright transition-transform duration-tactile-press active:translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">accessibility</span>
+      </button>
+    </header>
+
+    <!-- Target Prompt + Camera Viewport -->
+    <main class="flex-1 px-lg py-sm flex flex-col gap-md">
+
+      <!-- Target Word + Adaptive Pace Indicator -->
+      <div class="flex items-center justify-between gap-sm">
+        <h1 class="font-display text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+          Tunjukkan: <span class="text-light-primary">Maaf</span>
+        </h1>
+        <div class="flex items-center gap-xs">
+          <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-beetle text-on-beetle font-label text-label-sm" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">sentiment_satisfied</span>
+            NMM
+          </span>
+          <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface-container border-2 border-light-outline font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-label-lg text-beetle" aria-hidden="true">timer</span>
+            30 Frame
+          </span>
+        </div>
+      </div>
+
+      <!-- Camera Practice Viewport -->
+      <div class="relative w-full rounded-lg border-4 border-light-primary overflow-hidden bg-light-surface-container">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBVZmPspQalGJtG9OhRhu3BheHsHoBVIiuKh69Mx2XZfIg_yHxeau6PuhOw2rUmjJe9H1n51h7my4NcdW0NeDnmM_bNkbmVCrWxxPxi1S5-EZQTsTfh-Y673nCDappcn0P0b7f8gGitUV9rdUo3YAhDl7bAtKLOUyudbnJkezT4jkJYQyAsoxwbh6HGdbXn7UrFpKNSUMdY_811My6lBQgUs2PRnaVAPQ1t2t_TxUSQ4yCyuUkgNil9_JCn-Xw" alt="Pratinjau kamera depan saat memperagakan isyarat Maaf" class="w-full h-[380px] object-cover">
+
+        <!-- Toggleable Hand Skeleton Landmark Overlay -->
+        <svg id="skeleton-overlay" viewBox="0 0 300 380" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+          <g stroke="#89E219" stroke-width="3" fill="none" stroke-linecap="round">
+            <polyline points="110,270 118,235 128,205 135,180"></polyline>
+            <polyline points="118,235 142,200 155,175"></polyline>
+            <polyline points="118,235 155,215 170,195"></polyline>
+            <polyline points="118,235 152,240 165,228"></polyline>
+          </g>
+          <g fill="#58CC02" stroke="#FFFFFF" stroke-width="2">
+            <circle cx="110" cy="270" r="5"></circle>
+            <circle cx="118" cy="235" r="5"></circle>
+            <circle cx="128" cy="205" r="4"></circle>
+            <circle cx="135" cy="180" r="5"></circle>
+            <circle cx="142" cy="200" r="4"></circle>
+            <circle cx="155" cy="175" r="5"></circle>
+            <circle cx="155" cy="215" r="4"></circle>
+            <circle cx="170" cy="195" r="5"></circle>
+            <circle cx="152" cy="240" r="4"></circle>
+            <circle cx="165" cy="228" r="5"></circle>
+          </g>
+        </svg>
+
+      </div>
+
+    </main>
+
+    <!-- Colour-Independent Success Banner + Next CTA -->
+    <footer class="bg-primary-container border-t-2 border-primary-bright px-lg py-lg flex flex-col gap-md">
+      <div class="flex items-center justify-between gap-md">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-display-lg text-on-primary-container" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          <div>
+            <p class="font-display text-headline-md text-on-primary-container" data-design-text-token="headline-md">Benar!</p>
+            <p class="font-label text-label-sm text-on-primary-container tabular-nums" data-design-text-token="label-sm">Kecocokan 94% • Haptic Aktif</p>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface text-on-primary-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+          +15 XP
+        </span>
+      </div>
+
+      <!-- COMPONENT: button-primary -->
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" onclick="window.location.href=&#39;../home-learning-path/HomeLearningPath.html&#39;" class="w-full inline-flex items-center justify-center min-h-[52px] px-xl py-md rounded-md bg-light-primary text-light-on-primary border-b-4 border-primary-shadow uppercase font-label text-label-lg transition-transform duration-tactile-press ease-tactile-press hover:brightness-105 active:translate-y-1 active:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+        <span data-design-text-token="label-lg">Lanjutkan</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    function toggleSkeleton() {
+      const btn = document.getElementById('skeleton-toggle');
+      const svg = document.getElementById('skeleton-overlay');
+      const active = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', String(!active));
+      svg.classList.toggle('hidden', active);
+      btn.className = !active
+        ? 'inline-flex items-center justify-center w-12 h-12 rounded-md bg-primary-container text-on-primary-container border-2 border-primary-bright transition-transform duration-tactile-press active:translate-y-1'
+        : 'inline-flex items-center justify-center w-12 h-12 rounded-md bg-light-surface text-light-on-surface-variant border-2 border-light-outline transition-transform duration-tactile-press active:translate-y-1';
+    }
+  </script>
+
+
+</body></html>

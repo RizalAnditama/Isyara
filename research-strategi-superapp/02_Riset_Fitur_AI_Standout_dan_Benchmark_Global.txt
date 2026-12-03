@@ -1,0 +1,82 @@
+===================================================================
+02. RISET MENDALAM FITUR AI STANDOUT & BENCHMARK GLOBAL (2025–2026)
+===================================================================
+
+  CATATAN: Pertanyaan Utama: Fitur AI apa yang sudah terbukti menang di kompetisi global (Microsoft Imagine Cup, Google Solution Challenge, Youth Co:Lab) dan secara teknis tersedia model pretrained-nya untuk Flutter/TFLite agar bisa dikerjakan cepat dan jauh mengungguli Kelompok 21–25?
+
+========================================================================
+
+
+1. Pelajaran dari Proyek Pemenang Kompetisi Global
+--------------------------------------------------
+
+Dari riset terhadap pemenang & finalis kompetisi teknologi inklusif (Imagine Cup, Google Solution Challenge, Youth Co:Lab):
+1. Signvrse (Finalis/Pemenang Imagine Cup): Tidak berhenti di "belajar kosakata", mereka fokus menjadi real-time bridge di ruang pendidikan & kesehatan (mengubah ucapan/teks ke bahasa isyarat).
+2. Project Euphonia / Voiceitt / Whispp: Menunjukkan bahwa disabilitas bicara (tunawicara, disartria, stroke, cerebral palsy, non-verbal) adalah area yang sangat kurang terlayani (underserved) dibanding sekadar kamus bahasa isyarat.
+3. Google Pixel SL2T & Tren Edge AI 2025–2026: Pergeseran besar menuju On-Device Multimodal AI (MediaPipe + TFLite + Edge Audio/LLM) karena:
+    - Privasi mutlak (tidak mengirim wajah/suara sensitif ke server).
+    - Tetap bekerja saat kondisi darurat atau tanpa sinyal (zero-latency offline reliability).
+    - Biaya server mendekati nol (menjawab kriteria Keberlanjutan juri!).
+
+========================================================================
+
+
+2. Eksplorasi 4 Fitur AI Tambahan (Dari "Duolingo Isyarat" Menjadi "SuperApp Inklusi Komunikasi & Keamanan")
+------------------------------------------------------------------------------------------------------------
+
+Berikut fitur-fitur tambahan bernilai tinggi yang saling melengkapi dan tidak membuang kerjaan BISINDO yang sudah kamu siapkan:
+
+
+[Fitur Tambahan A: AI Smart AAC ("Bantu Bicara") untuk Teman Tunawicara / Non-Verbal / Stroke / CP]
+- Siapa yang terbantu? Penyandang disabilitas wicara, non-verbal (termasuk autisme non-verbal), pasca-stroke, atau cerebral palsy — ragam disabilitas yang SAMA SEKALI BELUM DISENTUH oleh Kelompok 21, 22, 23, maupun 25!
+- Bagaimana AI-nya bekerja?
+    - Aplikasi AAC biasa sangat lambat karena pengguna harus mengetik huruf demi huruf.
+    - Di fitur Smart AAC Intent-to-Speech, pengguna cukup mengetuk 2–3 kartu ikon/kata kunci cepat (mis. [Saya] + [Pusing] + [Puskesmas] atau [Minta] + [Tolong] + [Arah]) + konteks lokasi (Kampus / RS / Transportasi).
+    - AI Context Expander (menggunakan template/intent model ringan lokal atau on-device LLM mini) langsung merangkai kata kunci tersebut menjadi kalimat Bahasa Indonesia yang sopan dan utuh ("Permisi, kepala saya pusing, di mana arah menuju puskesmas atau ruang kesehatan?"), lalu membacakannya lewat suara jernih (TTS) dan menampilkannya dalam teks besar.
+- Nilai Juri: Memperluas dampak langsung ke penyandang disabilitas motorik/wicara dengan usaha UI yang sangat bersih di Flutter.
+
+
+[Fitur Tambahan B: On-Device Danger & Queue Sound Radar (YAMNet TFLite — 521 Kelas Audio)]
+- Siapa yang terbantu? Teman Tuli & sulit dengar di jalan raya, stasiun KRL/TransJakarta, kampus, atau rumah sakit.
+- Kenapa ini JAUH lebih kuat dari klaim Kelompok 25? Kelompok 25 baru menaruh konsep getaran di wireframe. Kamu bisa memasang model pretrained resmi Google YAMNet (yamnet.tflite via mediapipe_tasks_audio) yang sudah dilatih mengenali 521 jenis suara lingkungan (AudioSet) secara 100% offline di HP!
+- Bagaimana AI-nya bekerja?
+    - Mikrofon memproses potongan audio 16 kHz di RAM (tanpa merekam/menyimpan suara percakapan).
+    - Jika YAMNet mendeteksi kategori bahaya atau sosial dengan confidence tinggi—seperti Sirine (Siren), Klakson (Vehicle horn), Alarm Kebakaran (Smoke detector/Alarm), Bel Pintu (Doorbell), Tangisan Bayi, atau Teriakan/Panggilan—layar HP langsung berkedip kontras tinggi + ikon raksasa + pola getaran haptic khusus (mis. getaran panjang berulang untuk sirine/klakson, ketukan pendek untuk bel/panggilan).
+- Nilai Juri: Kamu membuktikan penggunaan dua cabang AI sekaligus (Computer Vision + Audio Classification) yang benar-benar jalan offline di HP tanpa training ulang dari nol!
+
+
+[Fitur Tambahan C: **AI "Koreksi Cerdas" (Geometric Pose Corrective Coach) — Pembeda Mutlak dari Kelompok 21 & 22**]
+- Kenapa fitur ini penting? Aplikasi belajar bahasa isyarat lain cuma bilang "Benar" atau "Salah". Itu membuat pemula frustrasi karena tidak tahu bagian mana yang keliru.
+- Bagaimana AI-nya bekerja?
+    - Memanfaatkan koordinat 3D MediaPipe Hands + Pose yang sudah ada.
+    - Selain prediksi kata dari Bi-LSTM/GRU, tambahkan lapisan Geometric Deviation Check yang membandingkan sudut siku, ketinggian tangan terhadap bahu/dagu, dan keterbukaan jari pengguna dengan keyframe referensi BISINDO.
+    - AI memberi feedback spesifik yang bisa langsung diperbaiki: misalnya "Angkat tangan kanan sejajar dagu" atau "Gerakan sudah 85% tepat, selesaikan ayunan ke depan".
+
+
+[Fitur Tambahan D: "Baca Mudah & Dengar" (AI Easy-Read Simplifier + OCR Kamera) untuk Disabilitas Kognitif & Netra Ringan]
+- Siapa yang terbantu? Penyandang disabilitas kognitif / intelektual, disleksia, Teman Tuli (yang kerap kesulitan memahami kalimat birokrasi/medis panjang karena struktur bahasa tulis berbeda dari BISINDO), serta tunanetra/low-vision.
+- Bagaimana AI-nya bekerja?
+    - Pengguna memfoto formulir layanan publik, pengumuman kampus, atau resep/petunjuk di stasiun menggunakan OCR lokal (google_mlkit_text_recognition).
+    - Teks diubah menjadi poin-poin "Easy Read" sederhana + ikon bantu (ramah kognitif & Teman Tuli) dan tersedia tombol Baca Suara (TTS kecepatan 0.75x / 1.0x) untuk low-vision/tunanetra.
+
+========================================================================
+
+
+3. Matriks Perbandingan: Mau Pilih Posisi Mana?
+-----------------------------------------------
+
+
+  1. Opsi 1: Duolingo BISINDO Saja
+     - Cakupan Disabilitas: Tuli & Orang Dengar
+     - Resiko Scope Creep (Deadline 3 Des & 12 Des): Rendah
+     - Daya Saing vs Kel. 21, 22, 23, 25: Lemah — terlalu mirip Kelompok 21 & 22.
+
+  2. **Opsi 2: "SuperApp Komunikasi & Keselamatan Sensorik" *(Rekomendasi Terbaik)***
+     - Cakupan Disabilitas: Tuli + Tunawicara/Non-Verbal + Kognitif/Low-Literacy + Orang Dengar
+     - Resiko Scope Creep (Deadline 3 Des & 12 Des): Sedang-Rendah (semua modul pakai mesin on-device ringan: MediaPipe + YAMNet + MLKit/TTS)
+     - Daya Saing vs Kel. 21, 22, 23, 25: SANGAT KUAT — mengalahkan 21/22 dengan AI koreksi & BISINDO dinamis, menyentuh Tunawicara yang tidak disentuh siapa pun, dan punya YAMNet offline nyata.
+
+  3. Opsi 3: Mega-SuperApp Semua Disabilitas (tambah Navigasi Jalan Tunanetra)
+     - Cakupan Disabilitas: Tuli + Wicara + Kognitif + Netra Penuh
+     - Resiko Scope Creep (Deadline 3 Des & 12 Des): Tinggi — berisiko mengulang kesalahan Kelompok 22 dan bentrok dengan Kelompok 25
+     - Daya Saing vs Kel. 21, 22, 23, 25: Kurang fokus jika prototipe navigasi tidak aman diuji nyata.

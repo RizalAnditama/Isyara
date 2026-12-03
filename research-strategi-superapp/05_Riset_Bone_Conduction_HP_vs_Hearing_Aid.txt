@@ -1,0 +1,67 @@
+==========================================================================
+05. RISET: BONE CONDUCTION HP, HEADSET PELARI, VS HEARING AID MEDIS
+==========================================================================
+
+1. Bisakah Motor Getar HP Android Biasa Dijadikan Bone Conduction Hearing Aid?
+------------------------------------------------------------------------------
+Secara fisika: TIDAK BISA menghasilkan ucapan manusia yang jelas jika hanya
+mengandalkan motor getar bawaan HP biasa, karena:
+
+- Perbedaan Lebar Frekuensi:
+  - Motor getar HP (LRA / Linear Resonant Actuator) hanya beresonansi sempit
+    di sekitar 170-235 Hz (dan ERM sekitar 100-200 Hz).
+  - Ucapan manusia agar jelas (konsonan dan forman) membutuhkan frekuensi
+    250 Hz - 4.000 Hz, dengan titik kritis kejelasan kata di 1.000 - 3.000 Hz.
+- Batasan API Android:
+  - VibrationEffect Android hanya menerima durasi milidetik dan amplitudo
+    0-255, bukan sinyal gelombang audio kHz.
+- Pengecualian Hardware:
+  - Hanya HP dengan aktuator piezoelektrik layar khusus (seperti Kyocera
+    Smart Sonic Receiver atau Xiaomi Mi Mix gen-1) yang bisa menggetarkan
+    kaca layar pada frekuensi suara.
+
+==========================================================================
+
+2. Apakah Orang Tuli Bisa Mendengar dengan Headset Pelari (Bone Conduction)?
+------------------------------------------------------------------------------
+Tergantung jenis ketuliannya:
+
+1. Tuli Konduktif (Conductive Hearing Loss): BISA MENDENGAR
+   - Penyebab: Masalah di telinga luar atau tengah (gendang telinga berlubang,
+     infeksi kronis, cairan di telinga tengah, atau saluran telinga tertutup),
+     sedangkan telinga dalam (koklea) dan saraf pendengaran masih sehat.
+   - Mekanisme: Getaran melewati telinga luar/tengah langsung melalui tulang
+     tengkorak menuju koklea. (Juga membantu ketulian satu sisi / SSD).
+
+2. Tuli Sensorineural / Saraf (Sensorineural Hearing Loss): TIDAK BISA
+   - Penyebab: Kerusakan pada sel rambut koklea (telinga dalam) atau saraf
+     pendengaran ke otak.
+   - Mekanisme: Meskipun getaran sampai ke tulang, koklea/saraf yang rusak
+     tetap tidak bisa menerjemahkannya menjadi suara. Namun mereka tetap bisa
+     merasakan ritme getar fisik (vibrotactile) di kulit/tulang.
+
+Catatan Penting Etika & Medis:
+Headset pelari komersial (seperti Shokz) dibuat untuk memutar audio Bluetooth,
+bukan alat bantu dengar medis, karena tidak memperkuat suara sekitar secara
+terkalibrasi. Wajib sertakan disclaimer non-medis jika digunakan di produk.
+
+==========================================================================
+
+3. Cara Menggabungkannya ke Aplikasi Android agar Ilmiah & Standout
+------------------------------------------------------------------------------
+Pisahkan menjadi dua jalur pengguna yang jujur secara sains:
+
+A. Mode AI Bone-Conduction DSP (Untuk Kurang Dengar / Tuli Konduktif):
+   - HP Android menjadi otak AI Noise Cancellation + Equalizer khusus tulang
+     (mengangkat frekuensi vokal 1.000-3.000 Hz karena tulang secara alami
+     meredam frekuensi tinggi seperti low-pass filter).
+   - Output suara dikirim ke headset bone conduction pelari murah (~Rp150-300
+     ribu) via Bluetooth, atau ke earpiece HP pada kondisi darurat.
+   - Jauh lebih terjangkau dibanding Hearing Aid / BAHA medis (jutaan-puluhan
+     juta rupiah).
+
+B. Mode FeelSound Vibrotactile (Untuk Teman Tuli Berat / Sensorineural):
+   - Memakai motor getar HP sesuai batas fisikanya (20-250 Hz) untuk:
+     1) Ketukan bass/tempo musik real-time (FFT sub-bass) + equalizer visual.
+     2) Pola getaran SOS berbeda untuk sirine, klakson, bel, dan alarm
+        berbasis AI audio YAMNet (521 kelas) yang berjalan 100% offline.

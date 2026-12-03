@@ -1,0 +1,276 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IsyaraAI — Belajar BISINDO</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-bright': '#58CC02',
+        'on-primary-bright': '#132A00',
+        'primary-shadow': '#46A302',
+        'primary-highlight': '#89E219',
+        'primary-container': '#D7FFB8',
+        'on-primary-container': '#1F5C00',
+        'secondary-bright': '#1CB0F6',
+        'on-secondary-bright': '#002438',
+        'secondary-shadow': '#1899D6',
+        'streak': '#FF9600',
+        'on-streak': '#2B1800',
+        'bee': '#FFC800',
+        'on-bee': '#2D2300',
+        'beetle': '#CE82FF',
+        'on-beetle': '#2B0047',
+        'error-bright': '#FF4B4B',
+        'error-shadow': '#EA2B2B',
+        'error-container': '#FFDFE0',
+        'on-error-container': '#8A0F0F',
+        'light-primary': '#2E7D00',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#0077B6',
+        'light-on-secondary': '#FFFFFF',
+        'light-error': '#C81E1E',
+        'light-on-error': '#FFFFFF',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#3C3C3C',
+        'light-surface-container': '#F7F7F7',
+        'light-on-surface-variant': '#595959',
+        'light-outline': '#E5E5E5',
+        'light-disabled': '#AFAFAF',
+        'dark-primary': '#00E676',
+        'dark-on-primary': '#000000',
+        'dark-secondary': '#38BDF8',
+        'dark-on-secondary': '#000000',
+        'dark-error': '#FF6B6B',
+        'dark-on-error': '#000000',
+        'dark-surface': '#0B0F14',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-container': '#151C24',
+        'dark-on-surface-variant': '#E5E5E5',
+        'dark-outline': '#FFFFFF',
+        'dark-disabled': '#7A8699',
+      },
+      borderRadius: {
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Fredoka"', 'sans-serif'],
+        'headline': ['"Fredoka"', 'sans-serif'],
+        'body': ['"Nunito"', 'sans-serif'],
+        'label': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['28px', { lineHeight: '34px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', fontWeight: '800' }],
+        'body-lg': ['17px', { lineHeight: '25px', fontWeight: '700' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '600' }],
+        'label-lg': ['15px', { lineHeight: '17px', letterSpacing: '0.8px', fontWeight: '800' }],
+        'label-sm': ['13px', { lineHeight: '18px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'tactile-press': '80ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'tactile-press': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tactile-press': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Gamified Header -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b-2 border-light-outline px-lg py-md">
+      <div class="flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm">
+          <!-- BISINDO Course Pill -->
+          <div class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface-container border-2 border-light-outline">
+            <span class="material-symbols-outlined text-light-secondary text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">sign_language</span>
+            <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">BISINDO</span>
+          </div>
+
+          <!-- COMPONENT: badge-streak -->
+          <span data-component-id="badge-streak" data-component-type="badge" data-component-variant="status" role="status" aria-label="Streak 7 hari" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface border-2 border-light-outline text-light-on-surface">
+            <span class="material-symbols-outlined text-streak text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+            <span class="font-label text-label-sm tabular-nums text-light-on-surface" data-design-text-token="label-sm">7</span>
+          </span>
+
+          <!-- COMPONENT: badge-xp -->
+          <span data-component-id="badge-xp" data-component-type="badge" data-component-variant="status" role="status" aria-label="340 XP" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface border-2 border-light-outline text-light-on-surface">
+            <span class="material-symbols-outlined text-bee text-headline-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+            <span class="font-label text-label-sm tabular-nums text-light-on-surface" data-design-text-token="label-sm">340</span>
+          </span>
+        </div>
+
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pengaturan Aksesibilitas" onclick="window.location.href=&#39;../pengaturan-aksesibilitas/PengaturanAksesibilitas.html&#39;" class="inline-flex items-center justify-center w-12 h-12 rounded-md bg-light-surface text-light-on-surface border-2 border-light-outline border-b-4 transition-transform duration-tactile-press ease-tactile-press hover:bg-light-surface-container active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">accessibility_new</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Learning Path -->
+    <main class="flex-1 px-lg py-xl flex flex-col gap-xl">
+
+      <!-- Unit 1 Banner -->
+      <section aria-label="Unit 1">
+        <!-- COMPONENT: card-action -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-full rounded-lg bg-primary-bright text-on-primary-bright border-b-4 border-primary-shadow p-lg flex items-center justify-between gap-md">
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-sm uppercase tracking-wider opacity-85" data-design-text-token="label-sm">Unit 1</span>
+            <h1 class="font-display text-headline-md text-balance" data-design-text-token="headline-md">Sapaan Dasar</h1>
+          </div>
+          <button type="button" aria-label="Panduan Unit 1" onclick="window.location.href=&#39;../kamus-isyarat/KamusIsyarat.html&#39;" class="inline-flex items-center justify-center w-12 h-12 rounded-md bg-light-surface text-light-primary border-b-4 border-primary-shadow transition-transform duration-tactile-press active:translate-y-1 active:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+          </button>
+        </article>
+      </section>
+
+      <!-- Winding Duolingo-Style Node Path -->
+      <section aria-label="Jalur Belajar Unit 1" class="relative flex flex-col items-center gap-xl py-sm">
+
+        <!-- Node 1: Completed (Left-center) -->
+        <div class="flex flex-col items-center gap-sm -translate-x-10">
+          <button type="button" aria-label="Pelajaran 1: Halo, Selesai" onclick="window.location.href=&#39;../lesson-peragaan-gerakan/LessonPeragaanGerakan.html&#39;" class="w-[72px] h-[72px] rounded-full bg-primary-bright text-on-primary-bright border-b-4 border-primary-shadow flex items-center justify-center transition-transform duration-tactile-press hover:brightness-105 active:translate-y-1 active:border-b-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-highlight">
+            <span class="material-symbols-outlined text-display-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check</span>
+          </button>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Halo</span>
+        </div>
+
+        <!-- Node 2: Completed (Right-center) -->
+        <div class="flex flex-col items-center gap-sm translate-x-10">
+          <button type="button" aria-label="Pelajaran 2: Terima Kasih, Selesai" onclick="window.location.href=&#39;../lesson-peragaan-gerakan/LessonPeragaanGerakan.html&#39;" class="w-[72px] h-[72px] rounded-full bg-primary-bright text-on-primary-bright border-b-4 border-primary-shadow flex items-center justify-center transition-transform duration-tactile-press hover:brightness-105 active:translate-y-1 active:border-b-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-highlight">
+            <span class="material-symbols-outlined text-display-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+          </button>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Terima Kasih</span>
+        </div>
+
+        <!-- Node 3: Current Active Lesson + Mascot -->
+        <div class="relative w-full flex items-center justify-center">
+          <!-- Active Node -->
+          <div class="flex flex-col items-center gap-sm -translate-x-6">
+            <div class="px-md py-xs rounded-full bg-light-surface border-2 border-light-outline border-b-4">
+              <span class="font-label text-label-sm uppercase text-light-primary" data-design-text-token="label-sm">Mulai</span>
+            </div>
+            <button type="button" aria-label="Mulai Pelajaran 3: Maaf" onclick="window.location.href=&#39;../lesson-peragaan-gerakan/LessonPeragaanGerakan.html&#39;" class="w-[76px] h-[76px] rounded-full bg-light-primary text-light-on-primary border-b-4 border-primary-shadow ring-4 ring-primary-container flex items-center justify-center transition-transform duration-tactile-press hover:brightness-105 active:translate-y-1 active:border-b-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-light-secondary">
+              <span class="material-symbols-outlined text-display-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">front_hand</span>
+            </button>
+            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Maaf</span>
+          </div>
+
+          <!-- Playful Mascot -->
+          <div class="translate-x-12 translate-y-2 flex flex-col items-center">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDg_UFcdUmlniXMFuEJ6HOrf6c8i9C_ENK6uW74Lg05sggsaDjFpCrw6HYkq_3gOfF7_FHpZSjGxGtOAo4dB9fNToLKesNOuhJjlherV_VjxwlXDxh5XEufy8AZWzaAjqJs539Q7IS_2uEfD4fFuYQ59h7L89LDspuCbKWODpfz_DP0xXu5lgq3Q6NLTNgzcI8RweC73lia3vT0KjIjzJ86uAyLDft8siaBprOzH8NuMtlKM1cBQJti" alt="Maskot IsyaraAI menyapa" class="w-24 h-24 object-contain rounded-full">
+          </div>
+        </div>
+
+        <!-- Node 4: Locked (Right-center) -->
+        <div class="flex flex-col items-center gap-sm translate-x-10">
+          <button type="button" disabled aria-label="Pelajaran 4: Permisi, Terkunci" class="w-[72px] h-[72px] rounded-full bg-light-surface-container text-light-disabled border-2 border-light-outline border-b-4 flex items-center justify-center cursor-not-allowed">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">lock</span>
+          </button>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Permisi</span>
+        </div>
+
+        <!-- Node 5: Boss Level Roleplay (Center) -->
+        <div class="flex flex-col items-center gap-sm">
+          <button type="button" aria-label="Boss Level: Loket KRL" onclick="window.location.href=&#39;../boss-level-roleplay/BossLevelRoleplay.html&#39;" class="w-[72px] h-[72px] rounded-full bg-bee text-on-bee border-b-4 border-streak flex items-center justify-center transition-transform duration-tactile-press hover:brightness-105 active:translate-y-1 active:border-b-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-bee">
+            <span class="material-symbols-outlined text-display-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">emoji_events</span>
+          </button>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Boss: Loket KRL</span>
+        </div>
+
+      </section>
+
+      <!-- Unit 2 Divider & Teaser -->
+      <section aria-label="Unit 2" class="flex flex-col items-center gap-lg pb-md">
+        <div class="w-full flex items-center gap-md">
+          <div class="flex-1 h-0.5 bg-light-outline"></div>
+          <span class="font-headline text-headline-sm text-light-on-surface-variant" data-design-text-token="headline-sm">Unit 2 • Keluarga</span>
+          <div class="flex-1 h-0.5 bg-light-outline"></div>
+        </div>
+
+        <!-- Locked Unit 2 First Node -->
+        <div class="flex flex-col items-center gap-sm">
+          <button type="button" disabled aria-label="Unit 2: Ibu dan Ayah, Terkunci" class="w-[72px] h-[72px] rounded-full bg-light-surface-container text-light-disabled border-2 border-light-outline border-b-4 flex items-center justify-center cursor-not-allowed">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">family_restroom</span>
+          </button>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Ibu &amp; Ayah</span>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Navigasi Utama" class="sticky bottom-0 z-30 bg-light-surface border-t-2 border-light-outline px-sm py-sm">
+      <div class="grid grid-cols-4 gap-xs">
+        <!-- Tab 1: Belajar (Active) -->
+        <a href="../home-learning-path/HomeLearningPath.html" aria-current="page" class="min-h-[48px] rounded-md bg-primary-container text-on-primary-container border-2 border-primary-bright flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Belajar</span>
+        </a>
+
+        <!-- Tab 2: Jembatan -->
+        <a href="../mode-jembatan-komunikasi/ModeJembatanKomunikasi.html" class="min-h-[48px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">sign_language</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Jembatan</span>
+        </a>
+
+        <!-- Tab 3: Kamus -->
+        <a href="../kamus-isyarat/KamusIsyarat.html" class="min-h-[48px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Kamus</span>
+        </a>
+
+        <!-- Tab 4: Profil -->
+        <a href="../profil-pengguna/ProfilPengguna.html" class="min-h-[48px] rounded-md text-light-on-surface-variant hover:bg-light-surface-container flex flex-col items-center justify-center gap-xs py-xs">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">person</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Profil</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>

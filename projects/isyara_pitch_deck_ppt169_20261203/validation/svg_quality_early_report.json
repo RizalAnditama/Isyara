@@ -1,0 +1,578 @@
+{
+  "schema": "ppt-master.svg-quality-report.v1",
+  "stage": "early",
+  "target": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203",
+  "source_fingerprint": {
+    "algorithm": "sha256",
+    "digest": "50ce8f6e8b50426cfdbaa7635a3df98628cdd0d27f95a71c09e9404047608e03",
+    "file_count": 5,
+    "files": [
+      {
+        "file": "01_cover.svg",
+        "sha256": "309f8cf363fe416105e9acaeb1838c2620dd0f695af661841860a1eb2e7971d1"
+      },
+      {
+        "file": "02_masalah_bps.svg",
+        "sha256": "7a4c06f8c0dc083b7290baa4f6bd711566b3c49390208d4fa147dc584ff3b20b"
+      },
+      {
+        "file": "03_celah_solusi.svg",
+        "sha256": "caa10c68cd09a3614bf01708e5b2f3147b1d7a2815d13cbd68abaac5bebe6178"
+      },
+      {
+        "file": "04_empat_modul_mvp.svg",
+        "sha256": "e5d89d5099dc2b2697e4981a3163ad81e73cc591ec9f9192edac7aa32221f397"
+      },
+      {
+        "file": "05_modul_1_2.svg",
+        "sha256": "13c1d28776f0e7e0ae822358eb17942c3f6334ca1bda181a3a09d3b73f05b6d1"
+      }
+    ]
+  },
+  "summary": {
+    "total": 5,
+    "passed": 0,
+    "warnings": 4,
+    "errors": 1
+  },
+  "issue_types": {
+    "Font issues": 1
+  },
+  "categories": {
+    "blocking": {
+      "count": 1,
+      "issues": [
+        {
+          "file": "03_celah_solusi.svg",
+          "message": "spec_lock typography-size recurrence: undeclared font-size 21 (4 occurrences) exceeds the sparse-display limit of 2 occurrences. Structural text must return to its declared role band; a genuinely recurring display treatment needs a justified named role in the Design Spec and spec_lock."
+        }
+      ]
+    },
+    "introduced": {
+      "count": 5,
+      "issues": [
+        {
+          "file": "01_cover.svg",
+          "message": "27 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <circle> #3, <circle> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "02_masalah_bps.svg",
+          "message": "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "03_celah_solusi.svg",
+          "message": "27 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "04_empat_modul_mvp.svg",
+          "message": "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "05_modul_1_2.svg",
+          "message": "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        }
+      ]
+    },
+    "inherited": {
+      "count": 0,
+      "issues": []
+    },
+    "source-import": {
+      "count": 0,
+      "summary": {
+        "warning_count": 0,
+        "by_code": {}
+      }
+    }
+  },
+  "drift": {
+    "colors": {
+      "#000000": [
+        "01_cover.svg"
+      ],
+      "#1F5C00": [
+        "01_cover.svg",
+        "03_celah_solusi.svg",
+        "04_empat_modul_mvp.svg",
+        "05_modul_1_2.svg"
+      ],
+      "#2B1800": [
+        "01_cover.svg",
+        "03_celah_solusi.svg",
+        "04_empat_modul_mvp.svg"
+      ],
+      "#58CC02": [
+        "01_cover.svg"
+      ],
+      "#8A0F0F": [
+        "02_masalah_bps.svg"
+      ],
+      "#C81E1E": [
+        "02_masalah_bps.svg",
+        "03_celah_solusi.svg"
+      ],
+      "#D7FFB8": [
+        "01_cover.svg",
+        "03_celah_solusi.svg",
+        "04_empat_modul_mvp.svg",
+        "05_modul_1_2.svg"
+      ],
+      "#E6F4FA": [
+        "05_modul_1_2.svg"
+      ],
+      "#FFC800": [
+        "04_empat_modul_mvp.svg"
+      ],
+      "#FFDFE0": [
+        "02_masalah_bps.svg"
+      ],
+      "#FFECD1": [
+        "03_celah_solusi.svg"
+      ]
+    },
+    "fonts": {},
+    "sizes": {
+      "21": [
+        "03_celah_solusi.svg"
+      ],
+      "32": [
+        "02_masalah_bps.svg"
+      ],
+      "35": [
+        "05_modul_1_2.svg"
+      ],
+      "36": [
+        "02_masalah_bps.svg",
+        "03_celah_solusi.svg",
+        "04_empat_modul_mvp.svg"
+      ],
+      "48": [
+        "02_masalah_bps.svg"
+      ],
+      "84": [
+        "01_cover.svg"
+      ]
+    }
+  },
+  "carrier_receipt": {
+    "scope": "informational-not-a-quota",
+    "pages": 5,
+    "totals": {
+      "text_elements": 77,
+      "image_placements": 0,
+      "icons": 13,
+      "svg_geometry_elements": 56,
+      "preset_shapes": 0,
+      "page_frame_elements": 5,
+      "marker_uses": 0,
+      "inline_emphasis_runs": 0,
+      "gradient_uses": 2,
+      "filter_uses": 2,
+      "text_effects": 0
+    },
+    "pages_with": {
+      "images": 0,
+      "icons": 5,
+      "presets": 0,
+      "charts": 0,
+      "tables": 0,
+      "formulas": 0,
+      "inline_emphasis_runs": 0,
+      "gradient_uses": 1,
+      "filter_uses": 1,
+      "text_effects": 0
+    },
+    "relationship_pages": 9,
+    "geometry_elements": {
+      "circle": 6,
+      "ellipse": 0,
+      "line": 1,
+      "path": 0,
+      "polygon": 0,
+      "polyline": 0,
+      "rect": 49
+    },
+    "preset_names": {},
+    "native_objects": {
+      "chart": 0,
+      "formula_block": 0,
+      "formula_inline": 0,
+      "other": 0,
+      "table": 0
+    },
+    "image_page_max_frame_share_range": []
+  },
+  "project_issues": {
+    "template": [],
+    "animation": [],
+    "illustration": [],
+    "communication_trace": [],
+    "pptx_structure": []
+  },
+  "files": [
+    {
+      "file": "01_cover.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\01_cover.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "27 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <circle> #3, <circle> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 12,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 3,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 2,
+            "filter_uses": 2,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 10,
+              "circle": 2,
+              "ellipse": 0,
+              "line": 1,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 12,
+        "tspan_elements": 4,
+        "contextual_values": {
+          "colors": [
+            "#000000",
+            "#1F5C00",
+            "#2B1800",
+            "#58CC02",
+            "#D7FFB8"
+          ]
+        },
+        "sparse_typography_sizes": {
+          "84": 1
+        }
+      },
+      "passed": true,
+      "source_sha256": "309f8cf363fe416105e9acaeb1838c2620dd0f695af661841860a1eb2e7971d1"
+    },
+    {
+      "file": "02_masalah_bps.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\02_masalah_bps.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 17,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 3,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 10,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 17,
+        "tspan_elements": 18,
+        "contextual_values": {
+          "colors": [
+            "#8A0F0F",
+            "#C81E1E",
+            "#FFDFE0"
+          ]
+        },
+        "sparse_typography_sizes": {
+          "32": 1,
+          "36": 1,
+          "48": 2
+        }
+      },
+      "passed": true,
+      "source_sha256": "7a4c06f8c0dc083b7290baa4f6bd711566b3c49390208d4fa147dc584ff3b20b"
+    },
+    {
+      "file": "03_celah_solusi.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\03_celah_solusi.svg",
+      "exists": true,
+      "errors": [
+        "spec_lock typography-size recurrence: undeclared font-size 21 (4 occurrences) exceeds the sparse-display limit of 2 occurrences. Structural text must return to its declared role band; a genuinely recurring display treatment needs a justified named role in the Design Spec and spec_lock."
+      ],
+      "warnings": [
+        "27 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 16,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 1,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 7,
+              "circle": 4,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 16,
+        "tspan_elements": 12,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#2B1800",
+            "#C81E1E",
+            "#D7FFB8",
+            "#FFECD1"
+          ]
+        },
+        "sparse_typography_sizes": {
+          "36": 1
+        }
+      },
+      "passed": false,
+      "source_sha256": "caa10c68cd09a3614bf01708e5b2f3147b1d7a2815d13cbd68abaac5bebe6178"
+    },
+    {
+      "file": "04_empat_modul_mvp.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\04_empat_modul_mvp.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 16,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 10,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 16,
+        "tspan_elements": 32,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#2B1800",
+            "#D7FFB8",
+            "#FFC800"
+          ]
+        },
+        "sparse_typography_sizes": {
+          "36": 1
+        }
+      },
+      "passed": true,
+      "source_sha256": "e5d89d5099dc2b2697e4981a3163ad81e73cc591ec9f9192edac7aa32221f397"
+    },
+    {
+      "file": "05_modul_1_2.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\05_modul_1_2.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 16,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 2,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 12,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 16,
+        "tspan_elements": 14,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#D7FFB8",
+            "#E6F4FA"
+          ]
+        },
+        "sparse_typography_sizes": {
+          "35": 1
+        }
+      },
+      "passed": true,
+      "source_sha256": "13c1d28776f0e7e0ae822358eb17942c3f6334ca1bda181a3a09d3b73f05b6d1"
+    }
+  ]
+}

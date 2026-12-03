@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="ending">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <g id="header" data-pptx-bounds="48 44 1184 90">
+    <rect x="48" y="44" width="276" height="32" rx="16" fill="#D7FFB8"/>
+    <text x="186" y="65" text-anchor="middle" font-size="16" font-weight="bold" fill="#1F5C00">RINGKASAN NILAI PITCH DAY</text>
+    <text x="48" y="120" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+      Isyara: Komunikasi Inklusif untuk Jakarta &amp; Jabar
+    </text>
+  </g>
+
+  <!-- 5 Jury Criteria Summary Cards -->
+  <g id="jury-row-1" data-pptx-bounds="48 156 1184 168">
+    <rect x="48" y="156" width="378" height="168" rx="16" fill="#F7F7F7" stroke="#2E7D00" stroke-width="2"/>
+    <text x="72" y="194" font-size="18" font-weight="bold" fill="#2E7D00">1. Relevansi &amp; Masalah • 25%</text>
+    <text x="72" y="226" font-size="18" fill="#3C3C3C">
+      <tspan x="72" dy="0">Data BPS 2,64% komuter DKI &amp; 17,8+</tspan>
+      <tspan x="72" dy="25">juta nasional; fokus tajam pada</tspan>
+      <tspan x="72" dy="25">BISINDO dinamis &amp; keselamatan.</tspan>
+    </text>
+
+    <rect x="451" y="156" width="378" height="168" rx="16" fill="#F7F7F7" stroke="#0077B6" stroke-width="2"/>
+    <text x="475" y="194" font-size="18" font-weight="bold" fill="#0077B6">2. Arsitektur Solusi AI • 25%</text>
+    <text x="475" y="226" font-size="18" fill="#3C3C3C">
+      <tspan x="475" dy="0">Dual-pipeline on-device: MediaPipe</tspan>
+      <tspan x="475" dy="25">(Hands/Pose/Face) + Bi-LSTM +</tspan>
+      <tspan x="475" dy="25">FastDTW + Gloss + YAMNet/FFT.</tspan>
+    </text>
+
+    <rect x="854" y="156" width="378" height="168" rx="16" fill="#F7F7F7" stroke="#FF9600" stroke-width="2"/>
+    <text x="878" y="194" font-size="18" font-weight="bold" fill="#2B1800">3. Responsible AI &amp; Etika • 20%</text>
+    <text x="878" y="226" font-size="18" fill="#3C3C3C">
+      <tspan x="878" dy="0">Zero-Raw-Data (RAM-only), Hapus</tspan>
+      <tspan x="878" dy="25">Sesi, mitigasi bias tangan kidal,</tspan>
+      <tspan x="878" dy="25">pencahayaan, &amp; rujukan komunitas.</tspan>
+    </text>
+  </g>
+
+  <g id="jury-row-2" data-pptx-bounds="48 346 1184 148">
+    <rect x="48" y="346" width="580" height="148" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <use data-icon="tabler-filled/accessible" x="72" y="372" width="32" height="32" fill="#2E7D00"/>
+    <text x="116" y="395" font-size="19" font-weight="bold" fill="#2E7D00">4. Aksesibilitas &amp; Inklusi LNOB • 15%</text>
+    <text x="72" y="428" font-size="18" fill="#3C3C3C">
+      <tspan x="72" dy="0">Visual-First, tombol ≥48 dp, kontras tinggi, Adaptive Pace,</tspan>
+      <tspan x="72" dy="26">Meja Bicara 180°, &amp; FeelSound murni HP maupun headset tulang.</tspan>
+    </text>
+
+    <rect x="652" y="346" width="580" height="148" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <use data-icon="tabler-filled/award" x="676" y="372" width="32" height="32" fill="#0077B6"/>
+    <text x="720" y="395" font-size="19" font-weight="bold" fill="#0077B6">5. Dampak &amp; Keberlanjutan • 15%</text>
+    <text x="676" y="428" font-size="18" fill="#3C3C3C">
+      <tspan x="676" dy="0">MVP Flutter luring tanpa biaya server, siap uji komunitas BPKK</tspan>
+      <tspan x="676" dy="26">Bekasi &amp; SLB, serta adopsi di kampus dan loket layanan publik.</tspan>
+    </text>
+  </g>
+
+  <!-- Team Footer Banner -->
+  <g id="team-banner" data-pptx-bounds="48 524 1184 128">
+    <rect x="48" y="524" width="1184" height="128" rx="18" fill="#2E7D00"/>
+    <text x="80" y="568" font-family="Trebuchet MS, sans-serif" font-size="28" font-weight="bold" fill="#FFFFFF">
+      Kelompok 24 — Isyara (AI4SDGs Lab Indonesia 2026)
+    </text>
+    <text x="80" y="606" font-size="20" fill="#D7FFB8">
+      Muhammad Rizal Anditama Nugraha • Muhamad Ainnul Yaqien • Debian Ambri Leslia
+    </text>
+    <text x="80" y="634" font-size="18" fill="#FFFFFF">
+      Mentor: Yopi Henderiansah • Lokasi Sasaran: DKI Jakarta &amp; Jawa Barat
+    </text>
+    <use data-icon="tabler-filled/circle-check" x="1144" y="556" width="64" height="64" fill="#FFC800"/>
+  </g>
+
+  <text id="page-num" data-pptx-role="page-number" x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">11</text>
+</svg>

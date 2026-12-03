@@ -1,0 +1,44 @@
+# === Transcripts, External Handbooks & Raw Archives (Excluded from Repo) ===
+*Transcript.txt
+AI4SDGs Lab Indonesia 2026 - Mentor Handbook.pdf
+Participant Handbook AI4SDGs Lab Indonesia 2026.pdf
+TEMPLATE PROPOSAL INOVASI AI4SDGs LAB 2026.pdf
+stitch_minimalist_duolingo_style_app.zip
+
+# === Python ML Environment & Generated Training Arrays ===
+ml_pipeline/.venv/
+ml_pipeline/__pycache__/
+**/__pycache__/
+*.pyc
+ml_pipeline/data/
+
+# === Flutter / Dart / Android Build & Local SDK Config ===
+**/.dart_tool/
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/build/
+**/coverage/
+**/android/local.properties
+**/android/.gradle/
+**/.gradle/
+**/.idea/
+**/*.iml
+**/*.ipr
+**/*.iws
+**/*.log
+**/app.*.symbols
+**/app.*.map.json
+*.apk
+*.aab
+
+# === Pitch Deck Working Backups & Live Preview Runtime ===
+projects/**/backup/
+projects/**/live_preview/
+projects/**/exports/isyara_pitch_deck_20261203_202745.pptx
+
+# === OS / Editor Files ===
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp

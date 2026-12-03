@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <defs>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#0077B6"/>
+    </marker>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#FF9600"/>
+    </marker>
+  </defs>
+
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <g id="header" data-pptx-bounds="48 40 1184 90">
+    <rect x="48" y="40" width="320" height="32" rx="16" fill="#E6F4FA"/>
+    <text x="208" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#0077B6">6. ARSITEKTUR SOLUSI AI (BOBOT 25%)</text>
+    <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+      Dual-Pipeline AI On-Device Tanpa Ketergantungan Cloud
+    </text>
+  </g>
+
+  <!-- Pipeline 1: Vision & Language -->
+  <g id="pipeline-vision" data-pptx-bounds="48 148 1184 236">
+    <rect x="48" y="148" width="1184" height="236" rx="18" fill="#F7F7F7" stroke="#0077B6" stroke-width="2"/>
+    <text x="72" y="184" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#0077B6">
+      Jalur 1: Computer Vision &amp; Penata Bahasa BISINDO (Flutter + TFLite)
+    </text>
+
+    <rect x="72" y="206" width="184" height="148" rx="14" fill="#FFFFFF" stroke="#0077B6" stroke-width="2"/>
+    <text x="164" y="250" text-anchor="middle" font-size="19" font-weight="bold" fill="#0077B6">1. Kamera HP</text>
+    <text x="164" y="282" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="164" dy="0">Stream real-time</tspan>
+      <tspan x="164" dy="22">hanya di RAM</tspan>
+      <tspan x="164" dy="22">(nol simpan video)</tspan>
+    </text>
+
+    <line x1="256" y1="280" x2="288" y2="280" stroke="#0077B6" stroke-width="3" marker-end="url(#arrowBlue)"/>
+
+    <rect x="292" y="206" width="218" height="148" rx="14" fill="#FFFFFF" stroke="#0077B6" stroke-width="2"/>
+    <text x="401" y="250" text-anchor="middle" font-size="19" font-weight="bold" fill="#0077B6">2. MediaPipe</text>
+    <text x="401" y="282" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="401" dy="0">Hands + Pose + Face</tspan>
+      <tspan x="401" dy="22">NMM (smoothing &amp;</tspan>
+      <tspan x="401" dy="22">confidence gating)</tspan>
+    </text>
+
+    <line x1="510" y1="280" x2="542" y2="280" stroke="#0077B6" stroke-width="3" marker-end="url(#arrowBlue)"/>
+
+    <rect x="546" y="206" width="206" height="148" rx="14" fill="#FFFFFF" stroke="#0077B6" stroke-width="2"/>
+    <text x="649" y="250" text-anchor="middle" font-size="19" font-weight="bold" fill="#0077B6">3. Sekuens &amp; DTW</text>
+    <text x="649" y="282" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="649" dy="0">30 frame ternormalisasi</tspan>
+      <tspan x="649" dy="22">bahu + Few-Shot</tspan>
+      <tspan x="649" dy="22">FastDTW dialek</tspan>
+    </text>
+
+    <line x1="752" y1="280" x2="784" y2="280" stroke="#0077B6" stroke-width="3" marker-end="url(#arrowBlue)"/>
+
+    <rect x="788" y="206" width="216" height="148" rx="14" fill="#FFFFFF" stroke="#0077B6" stroke-width="2"/>
+    <text x="896" y="250" text-anchor="middle" font-size="19" font-weight="bold" fill="#0077B6">4. Bi-LSTM &amp; NLP</text>
+    <text x="896" y="282" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="896" dy="0">WL-BISINDO TFLite</tspan>
+      <tspan x="896" dy="22">+ Gloss Rewriter</tspan>
+      <tspan x="896" dy="22">(&lt;5 ms slot engine)</tspan>
+    </text>
+
+    <line x1="1004" y1="280" x2="1036" y2="280" stroke="#0077B6" stroke-width="3" marker-end="url(#arrowBlue)"/>
+
+    <rect x="1040" y="206" width="168" height="148" rx="14" fill="#0077B6"/>
+    <text x="1124" y="250" text-anchor="middle" font-size="19" font-weight="bold" fill="#FFFFFF">5. Output UI</text>
+    <text x="1124" y="282" text-anchor="middle" font-size="16" fill="#FFFFFF">
+      <tspan x="1124" dy="0">AR Trajectory,</tspan>
+      <tspan x="1124" dy="22">skor koreksi,</tspan>
+      <tspan x="1124" dy="22">teks &amp; TTS lokal</tspan>
+    </text>
+  </g>
+
+  <!-- Pipeline 2: Audio & Haptic -->
+  <g id="pipeline-audio" data-pptx-bounds="48 408 1184 236">
+    <rect x="48" y="408" width="1184" height="236" rx="18" fill="#F7F7F7" stroke="#FF9600" stroke-width="2"/>
+    <text x="72" y="444" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#3C3C3C">
+      Jalur 2: Audio Lingkungan &amp; Haptik FeelSound (100% Offline)
+    </text>
+
+    <rect x="72" y="466" width="184" height="148" rx="14" fill="#FFFFFF" stroke="#FF9600" stroke-width="2"/>
+    <text x="164" y="510" text-anchor="middle" font-size="19" font-weight="bold" fill="#3C3C3C">1. Mikrofon</text>
+    <text x="164" y="542" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="164" dy="0">Cuplikan audio</tspan>
+      <tspan x="164" dy="22">16 kHz mono</tspan>
+      <tspan x="164" dy="22">di RAM perangkat</tspan>
+    </text>
+
+    <line x1="256" y1="540" x2="288" y2="540" stroke="#FF9600" stroke-width="3" marker-end="url(#arrowOrange)"/>
+
+    <rect x="292" y="466" width="218" height="148" rx="14" fill="#FFFFFF" stroke="#FF9600" stroke-width="2"/>
+    <text x="401" y="510" text-anchor="middle" font-size="19" font-weight="bold" fill="#3C3C3C">2. YAMNet TFLite</text>
+    <text x="401" y="542" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="401" dy="0">Klasifikasi 521</tspan>
+      <tspan x="401" dy="22">kelas AudioSet</tspan>
+      <tspan x="401" dy="22">(bahaya vs musik)</tspan>
+    </text>
+
+    <line x1="510" y1="540" x2="542" y2="540" stroke="#FF9600" stroke-width="3" marker-end="url(#arrowOrange)"/>
+
+    <rect x="546" y="466" width="206" height="148" rx="14" fill="#FFFFFF" stroke="#FF9600" stroke-width="2"/>
+    <text x="649" y="510" text-anchor="middle" font-size="19" font-weight="bold" fill="#3C3C3C">3. Sub-Bass FFT</text>
+    <text x="649" y="542" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="649" dy="0">Isolasi 20–250 Hz</tspan>
+      <tspan x="649" dy="22">&amp; deteksi ketukan</tspan>
+      <tspan x="649" dy="22">(throttle ~60 ms)</tspan>
+    </text>
+
+    <line x1="752" y1="540" x2="784" y2="540" stroke="#FF9600" stroke-width="3" marker-end="url(#arrowOrange)"/>
+
+    <rect x="788" y="466" width="216" height="148" rx="14" fill="#FFFFFF" stroke="#FF9600" stroke-width="2"/>
+    <text x="896" y="510" text-anchor="middle" font-size="19" font-weight="bold" fill="#3C3C3C">4. Pemilah Output</text>
+    <text x="896" y="542" text-anchor="middle" font-size="16" fill="#3C3C3C">
+      <tspan x="896" dy="0">Pola SOS berbeda,</tspan>
+      <tspan x="896" dy="22">LRA/ERM adaptif,</tspan>
+      <tspan x="896" dy="22">&amp; EQ 1–3 kHz</tspan>
+    </text>
+
+    <line x1="1004" y1="540" x2="1036" y2="540" stroke="#FF9600" stroke-width="3" marker-end="url(#arrowOrange)"/>
+
+    <rect x="1040" y="466" width="168" height="148" rx="14" fill="#FF9600"/>
+    <text x="1124" y="510" text-anchor="middle" font-size="19" font-weight="bold" fill="#2B1800">5. Sensorik</text>
+    <text x="1124" y="542" text-anchor="middle" font-size="16" fill="#2B1800">
+      <tspan x="1124" dy="0">Flash layar, getar</tspan>
+      <tspan x="1124" dy="22">HP, &amp; headset</tspan>
+      <tspan x="1124" dy="22">konduksi tulang</tspan>
+    </text>
+  </g>
+
+  <text id="page-num" data-pptx-role="page-number" x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">07</text>
+</svg>

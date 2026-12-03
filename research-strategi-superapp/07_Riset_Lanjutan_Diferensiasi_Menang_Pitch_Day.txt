@@ -1,0 +1,91 @@
+==========================================================================
+07. RISET LANJUTAN: 4 PENAMBAHAN KUNCI UNTUK MENANG DI PITCH DAY UNDP
+==========================================================================
+
+Konteks Waktu:
+- Menuju Innovation Pitch Day (12-13 Desember 2026), tambahan terbaik
+  bukan fitur yang melebar ke disabilitas lain, melainkan lapisan
+  kecerdasan linguistik, UX kamera, keselamatan darurat, dan BUKTI
+  validasi komunitas ("Nothing About Us Without Us") yang langsung
+  mengerek skor di 5 bobot juri UNDP.
+
+==========================================================================
+
+1. Two-Way BISINDO Gloss <-> Natural Indonesian Rewriter (Linguistic AI)
+--------------------------------------------------------------------------
+Masalah Nyata yang Sering Terlewat:
+- Tata bahasa BISINDO berbeda dari Bahasa Indonesia baku (sering memakai
+  pola Topic-Comment / Time-Subject-Object-Verb, tanpa imbuhan me-/di-).
+  Contoh: isyarat [KEMARIN] [SAYA] [KEPALA] [SAKIT] atau [STASIUN]
+  [DIMANA] [TOLONG].
+- Penerjemah biasa hanya menumpuk kata jadi kalimat kaku.
+
+Solusi Teknis Ringan (Two-Stage Cascaded Pipeline - 100% Offline):
+- Arah Sign-to-Text:
+  Kumpulkan token gloss hingga jeda singkat (~0.8 detik) -> jalankan
+  POS/Slot-Template Reordering Engine (<5ms, 0 MB overhead untuk MVP,
+  bisa di-upgrade ke Micro-Seq2Seq / LoRA Transformer pasca-MVP) -> hasil:
+  "Permisi, di mana arah menuju stasiun?" lalu dibacakan via TTS.
+- Arah Text/Speech-to-Sign:
+  Sebelum menampilkan kartu/peragaan BISINDO dari ucapan orang dengar,
+  engine memangkas kata sambung dan imbuhan agar tampil dalam urutan
+  isyarat BISINDO yang alami bagi Teman Tuli.
+
+==========================================================================
+
+2. AR Trajectory Ribbon Overlay ("Guitar Hero" untuk BISINDO di Kamera)
+--------------------------------------------------------------------------
+Temuan Riset UX (AR Camera Sign Language Learning):
+- Skeleton overlay saja terlalu abstrak bagi pemula (beban kognitif
+  tinggi melihat titik & garis sendi).
+- Ghost avatar penuh sering menutupi tangan pengguna sendiri di layar HP.
+- Solusi paling efektif secara riset UX: Trajectory Ribbon + Target Zone.
+
+Implementasi Praktis di Flutter (CustomPainter di atas CameraPreview):
+- Menggambar jalur panah / pita lintasan gerakan transparan di layar
+  berdasarkan koordinat referensi MediaPipe (mis. arah ayunan tangan dari
+  dada ke depan) + lingkaran target awal & akhir.
+- Pengguna tinggal menggerakkan tangan mengikuti lintasan di layar.
+- Keunggulan demo: sangat visual dan mudah dipahami juri dalam 5 detik,
+  tanpa butuh engine 3D berat!
+
+==========================================================================
+
+3. "Deaf Emergency Passport" & Mode Darurat 1-Tap (Offline Safety)
+--------------------------------------------------------------------------
+Menghubungkan Disability Inclusion dengan Public Service & Safety:
+- Satu tombol darurat merah (selalu mudah dijangkau di beranda):
+  1) Menampilkan Kartu Darurat Layar Penuh kontras tinggi (100% offline):
+     "SAYA TEMAN TULI. Mohon berkomunikasi lewat layar ini." + info medis
+     ringkas (alergi, golongan darah, kontak darurat).
+  2) Tombol Suara Darurat Keras (TTS): menyuarakan kalimat minta tolong
+     atau instruksi medis kepada orang sekitar saat pengguna panik/tidak
+     bisa berisyarat.
+  3) Mengaktifkan radar suara YAMNet (sirine/alarm) + flash layar.
+
+==========================================================================
+
+4. Ekosistem "Nothing About Us Without Us" (Penentu Menang di Juri UNDP!)
+--------------------------------------------------------------------------
+Temuan Riset Strategi Menang Hackathon Disabilitas UNDP:
+Juri UNDP sering menolak proyek mahasiswa IT yang dibuat "berdasarkan
+asumsi mahasiswa non-disabilitas", secanggih apa pun kodenya. Yang menang
+adalah tim yang membuktikan CO-DESIGN bersama penyandang disabilitas.
+
+Dua Hal yang Bisa Ditambahkan Sebelum 12 Desember:
+A. Fitur Governance di Aplikasi ("Verifikasi Skeleton Anonim"):
+   - Pada fitur Kamus Dialek Pribadi (FastDTW), pengguna/komunitas Tuli
+     dapat mengekspor gerakan baru dalam bentuk JSON koordinat skeleton
+     TANPA video wajah untuk divalidasi oleh Instruktur/Komunitas Tuli
+     (Gerkatin / Pusbisindo / BPKK Bekasi).
+   - Menjawab 3 hal sekaligus: mencegah bias bahasa isyarat, menjaga
+     privasi mutlak (zero video), dan menjadi mesin dataset berkelanjutan.
+
+B. Uji Coba & Metrik Validasi Nyata dengan Peserta PWD AI4SDGs:
+   - Program AI4SDGs Lab memiliki 50 peserta disabilitas (termasuk dari
+     BPKK Bekasi). Ajak 2-3 Teman Tuli mencoba prototipe kamu selama 10-15
+     menit dan catat 3 metrik nyata untuk Pitch Deck:
+     1) Waktu penyelesaian komunikasi (Task Completion Time) lewat Mode
+        Meja Bicara vs tanpa aplikasi.
+     2) Parity Akurasi AI (tangan kanan vs kidal, cahaya terang vs redup).
+     3) Kutipan testimoni asli & foto sesi uji coba di slide Pitch Day!

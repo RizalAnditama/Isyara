@@ -1,0 +1,96 @@
+===============================================================================================
+03. REKOMENDASI FINAL: ARSITEKTUR "SUPERAPP INKLUSI KOMUNIKASI & SENSORIK" (BUILD PLAN 10 HARI)
+===============================================================================================
+
+  CATATAN: Konsep Baru (Upgrade dari IsyaraAI):
+  CATATAN: Bukan lagi sekadar "Duolingo untuk Bahasa Isyarat", melainkan SuperApp Aksesibilitas Komunikasi & Keselamatan On-Device ("Isyara+" / "SapaInklusi" / "IsyaraAI SuperApp") dengan tagline:
+  CATATAN: "Satu Aplikasi On-Device untuk Mengerti Isyarat, Membantu Suara, dan Menjaga Keselamatan di Ruang Publik."
+
+========================================================================
+
+
+1. Empat Pilar Fitur Terpadu (Semua Terhubung dalam 1 Narasi Kuat)
+------------------------------------------------------------------
+
+Kenapa ke-4 pilar ini masuk akal digabung dalam satu aplikasi (tidak terpisah-pisah seperti Kelompok 22)?  
+Karena semuanya berada di satu benang merah: Memecah Hambatan Komunikasi & Keselamatan Sensorik di Kampus, Transportasi, dan Layanan Publik DKI Jakarta–Jawa Barat.
+
+
+  1. 1. Belajar BISINDO + AI Corrective Coach (Gamified ala Duolingo)
+     - Target Pengguna: Mahasiswa, keluarga, petugas loket, & Tuli dewasa yang baru belajar
+     - Teknologi AI On-Device: mediapipe_vision (Hands+Pose) + Bi-LSTM/GRU (.tflite) + Geometric Angle Feedback
+     - Waktu Bangun di Flutter: 2–3 hari (Core demo Mentoring 3)
+
+  2. 2. Jembatan Dua Arah: Sign-to-Text + Smart AAC ("Bantu Bicara")
+     - Target Pengguna: Teman Tuli & Teman Tunawicara / Non-Verbal / Stroke / CP
+     - Teknologi AI On-Device: BISINDO TFLite (Sign-to-Text) + Predictive AAC Intent Expander (2–3 tap kata kunci → kalimat utuh + TTS)
+     - Waktu Bangun di Flutter: 1–2 hari
+
+  3. **3. Radar Suara Bahaya & Panggilan (Ambient Safety)**
+     - Target Pengguna: Teman Tuli & Sulit Dengar di jalan raya, KRL, RS, kampus
+     - Teknologi AI On-Device: mediapipe_tasks_audio + yamnet.tflite (521 kelas AudioSet) → Flash layar + getaran SOS
+     - Waktu Bangun di Flutter: 1 hari (Model sudah jadi! Tinggal pasang!)
+
+  4. **4. Baca Mudah (Easy-Read OCR + TTS)**
+     - Target Pengguna: Disabilitas Kognitif, Low-Vision, & Teman Tuli di loket/kampus
+     - Teknologi AI On-Device: google_mlkit_text_recognition + AI Simplifier (ubah paragraf birokrasi jadi poin sederhana + suara)
+     - Waktu Bangun di Flutter: 1 hari
+
+
+========================================================================
+
+
+2. Mengapa Kombinasi Ini Mematikan di Mata Juri?
+------------------------------------------------
+
+1. Menjawab Peringatan Mentor Yopi 100%: Kelompok 21 & 22 hanya berkutat di belajar bahasa isyarat. Dengan adanya Smart AAC untuk Tunawicara, YAMNet Radar Suara Bahaya Offline, dan Baca Mudah OCR/Easy-Read, Kelompok 24 tidak lagi "sama" dengan siapa pun—kamu punya 4 modalitas AI nyata dalam 1 aplikasi.
+2. Bukan Vaporware (Semua Model Tersedia/Ringan):
+    - yamnet.tflite (Google/HuggingFace litert-community/MediaPipe-AudioClassifier-YAMNet): sudah pretrained 521 kelas suara (sirine, klakson, alarm, bel, teriakan). Kamu tidak perlu melatihnya dari awal.
+    - mediapipe_vision (google/flutter-mediapipe): sudah pretrained untuk 21 titik tangan & pose tubuh.
+    - WL-BISINDO / BISINDO-12: sudah ada dataset koordinat kata dinamis BISINDO untuk melatih model LSTM/GRU ringan (10–20 kata inti sudah cukup meyakinkan untuk demo).
+    - google_mlkit_text_recognition + flutter_tts: plug-and-play offline di Android/iOS.
+3. 100% Offline & Privacy-First (Skor Maksimal Responsible AI 20%):
+    - Kamera & mikrofon diproses langsung di HP (Dart Isolates + TFLite), zero video/audio cloud storage.
+    - Kelompok 23 butuh download model VLM Qwen/VPS; Kelompok 25 butuh internet untuk penyederhanaan istilah. Aplikasi kamu bisa didemokan dalam Airplane Mode di depan juri! (Demo Airplane Mode saat Pitch Day selalu membuat juri terpukau!)
+
+========================================================================
+
+
+3. Paket Referensi Teknis Siap Pakai (pubspec.yaml Stack)
+---------------------------------------------------------
+
+
+    dependencies:
+      camera: ^0.11.0
+      mediapipe_vision: ^latest       # Hand & Pose Landmarks on-device
+      mediapipe_tasks_audio: ^latest  # YAMNet 521-class Sound Alert on-device
+      tflite_flutter: ^0.11.0         # Sequence Bi-LSTM/GRU untuk BISINDO dinamis
+      google_mlkit_text_recognition: ^0.14.0  # OCR offline untuk modul Baca Mudah
+      flutter_tts: ^4.2.0             # Voice output untuk Smart AAC & Low-Vision
+      vibration: ^2.0.0               # Pola haptic SOS (sirine vs klakson vs bel)
+      shared_preferences: ^2.3.0      # Simpan XP, streak, & profil aksesibilitas lokal
+
+
+(Catatan teknis penting: jalankan inferensi MediaPipe dan YAMNet di Dart Isolate agar UI Flutter tetap 60 FPS, dan pasang toggle on/off per sensor agar baterai tetap hemat.)
+
+========================================================================
+
+
+4. Rencana Eksekusi Kilat: Target Mentoring 3 (3 Des) vs Pitch Day (12–13 Des)
+------------------------------------------------------------------------------
+
+
+[Target Wajib untuk Mentoring 3 (Lusa, 3 Desember 2026) — Minimal 2 Fitur AI Beneran Jalan!]
+Mentor Yopi bilang tidak harus semua sempurna dulu, yang penting ada prototipe nyata yang bisa didemokan:
+1. Hari ini – Besok (2 Des):
+    - Pasang UI Design System Duolingo-Inklusif (isyara_theme.dart) untuk Home SuperApp (4 kartu fitur jelas + Bottom Nav).
+    - Integrasikan Radar Suara Bahaya (YAMNet TFLite) terlebih dahulu (karena modelnya sudah siap pakai — dalam beberapa jam HP sudah bisa mendeteksi suara tepuk tangan/sirine/klakson dan menggetarkan + menyalakan flash alert!).
+    - Integrasikan Smart AAC ("Bantu Bicara") dengan 12–15 kartu situasi kampus/layanan publik + kalimat expander + flutter_tts.
+2. Malam 2 Des – Siang 3 Des:
+    - Integrasikan kamera + BISINDO Dinamis (minimal 5–8 kata kunci dari BISINDO-12/WL-BISINDO + Corrective Skeleton Overlay) agar saat Mentoring 3 kamu sudah bisa demo langsung di layar!
+
+
+[Target Penyempurnaan Menuju Pitch Day (12–13 Desember 2026):]
+- 4–7 Des: Lengkapi model BISINDO ke 15–25 kata dinamis + Geometric Angle Feedback + gamifikasi XP/Streak penuh.
+- 8–9 Des: Tambahkan modul **Baca Mudah (Easy-Read OCR + TTS)** untuk formulir/pengumuman + High Contrast Mode.
+- 10–11 Des: Uji coba langsung dengan 1–2 Teman Tuli / peserta disabilitas (mis. dari BPKK Bekasi) untuk dokumentasi validasi + rekam video backup demo dalam Airplane Mode.

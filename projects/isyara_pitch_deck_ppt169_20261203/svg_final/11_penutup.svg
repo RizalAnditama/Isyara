@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="ending">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF" />
+
+  <g id="header" data-pptx-bounds="48 44 1184 90">
+    <rect x="48" y="44" width="276" height="32" rx="16" fill="#D7FFB8" />
+    <text x="186" y="65" text-anchor="middle" font-size="16" font-weight="bold" fill="#1F5C00">RINGKASAN NILAI PITCH DAY</text>
+    <text x="48" y="120" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+      Isyara: Komunikasi Inklusif untuk Jakarta &amp; Jabar
+    </text>
+  </g>
+
+  
+  <g id="jury-row-1" data-pptx-bounds="48 156 1184 168">
+    <rect x="48" y="156" width="378" height="168" rx="16" fill="#F7F7F7" stroke="#2E7D00" stroke-width="2" />
+    <text x="72" y="194" font-size="18" font-weight="bold" fill="#2E7D00">1. Relevansi &amp; Masalah • 25%</text>
+    <text font-size="18" fill="#3C3C3C" x="72" y="226">
+      <tspan>Data BPS 2,64% komuter DKI &amp; 17,8+</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="72" y="251"><tspan>juta nasional; fokus tajam pada</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="72" y="276"><tspan>BISINDO dinamis &amp; keselamatan.</tspan>
+    </text><rect x="451" y="156" width="378" height="168" rx="16" fill="#F7F7F7" stroke="#0077B6" stroke-width="2" />
+    <text x="475" y="194" font-size="18" font-weight="bold" fill="#0077B6">2. Arsitektur Solusi AI • 25%</text>
+    <text font-size="18" fill="#3C3C3C" x="475" y="226">
+      <tspan>Dual-pipeline on-device: MediaPipe</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="475" y="251"><tspan>(Hands/Pose/Face) + Bi-LSTM +</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="475" y="276"><tspan>FastDTW + Gloss + YAMNet/FFT.</tspan>
+    </text><rect x="854" y="156" width="378" height="168" rx="16" fill="#F7F7F7" stroke="#FF9600" stroke-width="2" />
+    <text x="878" y="194" font-size="18" font-weight="bold" fill="#2B1800">3. Responsible AI &amp; Etika • 20%</text>
+    <text font-size="18" fill="#3C3C3C" x="878" y="226">
+      <tspan>Zero-Raw-Data (RAM-only), Hapus</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="878" y="251"><tspan>Sesi, mitigasi bias tangan kidal,</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="878" y="276"><tspan>pencahayaan, &amp; rujukan komunitas.</tspan>
+    </text></g>
+
+  <g id="jury-row-2" data-pptx-bounds="48 346 1184 148">
+    <rect x="48" y="346" width="580" height="148" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2" />
+    
+  <g transform="translate(72, 372) scale(1.33333)" fill="#2E7D00">
+    <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.051 6.844a1 1 0 0 0 -1.152 -.663l-.113 .03l-2.684 .895l-2.684 -.895l-.113 -.03a1 1 0 0 0 -.628 1.884l.109 .044l2.316 .771v.976l-1.832 2.75l-.06 .1a1 1 0 0 0 .237 1.21l.1 .076l.101 .06a1 1 0 0 0 1.21 -.237l.076 -.1l1.168 -1.752l1.168 1.752l.07 .093a1 1 0 0 0 1.653 -1.102l-.059 -.1l-1.832 -2.75v-.977l2.316 -.771l.109 -.044a1 1 0 0 0 .524 -1.221zm-3.949 -4.184a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0 -3" />
+  </g>
+    <text x="116" y="395" font-size="19" font-weight="bold" fill="#2E7D00">4. Aksesibilitas &amp; Inklusi LNOB • 15%</text>
+    <text font-size="18" fill="#3C3C3C" x="72" y="428">
+      <tspan>Visual-First, tombol ≥48 dp, kontras tinggi, Adaptive Pace,</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="72" y="454"><tspan>Meja Bicara 180°, &amp; FeelSound murni HP maupun headset tulang.</tspan>
+    </text><rect x="652" y="346" width="580" height="148" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2" />
+    
+  <g transform="translate(676, 372) scale(1.33333)" fill="#0077B6">
+    <path d="M19.496 13.983l1.966 3.406a1.001 1.001 0 0 1 -.705 1.488l-.113 .011l-.112 -.001l-2.933 -.19l-1.303 2.636a1.001 1.001 0 0 1 -1.608 .26l-.082 -.094l-.072 -.11l-1.968 -3.407a8.994 8.994 0 0 0 6.93 -3.999z" />
+    <path d="M11.43 17.982l-1.966 3.408a1.001 1.001 0 0 1 -1.622 .157l-.076 -.1l-.064 -.114l-1.304 -2.635l-2.931 .19a1.001 1.001 0 0 1 -1.022 -1.29l.04 -.107l.05 -.1l1.968 -3.409a8.994 8.994 0 0 0 6.927 4.001z" />
+    <path d="M12 2l.24 .004a7 7 0 0 1 6.76 6.996l-.003 .193l-.007 .192l-.018 .245l-.026 .242l-.024 .178a6.985 6.985 0 0 1 -.317 1.268l-.116 .308l-.153 .348a7.001 7.001 0 0 1 -12.688 -.028l-.13 -.297l-.052 -.133l-.08 -.217l-.095 -.294a6.96 6.96 0 0 1 -.093 -.344l-.06 -.271l-.049 -.271l-.02 -.139l-.039 -.323l-.024 -.365l-.006 -.292a7 7 0 0 1 6.76 -6.996l.24 -.004z" />
+  </g>
+    <text x="720" y="395" font-size="19" font-weight="bold" fill="#0077B6">5. Dampak &amp; Keberlanjutan • 15%</text>
+    <text font-size="18" fill="#3C3C3C" x="676" y="428">
+      <tspan>MVP Flutter luring tanpa biaya server, siap uji komunitas BPKK</tspan>
+      </text><text font-size="18" fill="#3C3C3C" x="676" y="454"><tspan>Bekasi &amp; SLB, serta adopsi di kampus dan loket layanan publik.</tspan>
+    </text></g>
+
+  
+  <g id="team-banner" data-pptx-bounds="48 524 1184 128">
+    <rect x="48" y="524" width="1184" height="128" rx="18" fill="#2E7D00" />
+    <text x="80" y="568" font-family="Trebuchet MS, sans-serif" font-size="28" font-weight="bold" fill="#FFFFFF">
+      Kelompok 24 — Isyara (AI4SDGs Lab Indonesia 2026)
+    </text>
+    <text x="80" y="606" font-size="20" fill="#D7FFB8">
+      Muhammad Rizal Anditama Nugraha • Muhamad Ainnul Yaqien • Debian Ambri Leslia
+    </text>
+    <text x="80" y="634" font-size="18" fill="#FFFFFF">
+      Mentor: Yopi Henderiansah • Lokasi Sasaran: DKI Jakarta &amp; Jawa Barat
+    </text>
+    
+  <g transform="translate(1144, 556) scale(2.66667)" fill="#FFC800">
+    <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z" />
+  </g>
+  </g>
+
+  <text id="page-num" data-pptx-role="page-number" x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">11</text>
+</svg>

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <g id="header" data-pptx-bounds="48 40 1184 90">
+    <rect x="48" y="40" width="332" height="32" rx="16" fill="#E6F4FA"/>
+    <text x="214" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#0077B6">8. RESPONSIBLE AI &amp; ETIKA (BOBOT 20%)</text>
+    <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+      Privasi Mutlak di RAM Perangkat &amp; Mitigasi Bias Komunitas
+    </text>
+  </g>
+
+  <!-- 3 Vertical Cards -->
+  <g id="card-zero-raw" data-pptx-bounds="48 156 378 486">
+    <rect x="48" y="156" width="378" height="486" rx="18" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <circle cx="104" cy="212" r="28" fill="#2E7D00"/>
+    <text x="104" y="222" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="26" font-weight="bold" fill="#FFFFFF">01</text>
+    <text x="72" y="280" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#2E7D00">
+      <tspan x="72" dy="0">Zero-Raw-Data</tspan>
+      <tspan x="72" dy="30">Storage</tspan>
+    </text>
+    <text x="72" y="362" font-size="19" fill="#3C3C3C">
+      <tspan x="72" dy="0">• Frame kamera &amp; audio 16 kHz</tspan>
+      <tspan x="88" dy="28">diproses sementara di RAM.</tspan>
+      <tspan x="72" dy="40">• Data mentah langsung dibuang</tspan>
+      <tspan x="88" dy="28">usai ekstraksi fitur.</tspan>
+      <tspan x="72" dy="40">• Nol video wajah atau rekaman</tspan>
+      <tspan x="88" dy="28">suara dikirim ke server cloud.</tspan>
+    </text>
+  </g>
+
+  <g id="card-anon-wipe" data-pptx-bounds="451 156 378 486">
+    <rect x="451" y="156" width="378" height="486" rx="18" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <circle cx="507" cy="212" r="28" fill="#0077B6"/>
+    <text x="507" y="222" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="26" font-weight="bold" fill="#FFFFFF">02</text>
+    <text x="475" y="280" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#0077B6">
+      <tspan x="475" dy="0">Koordinat Anonim</tspan>
+      <tspan x="475" dy="30">&amp; Hapus Sesi</tspan>
+    </text>
+    <text x="475" y="362" font-size="19" fill="#3C3C3C">
+      <tspan x="475" dy="0">• Model hanya mengolah vektor</tspan>
+      <tspan x="491" dy="28">sendi tangan, pose, &amp; wajah.</tspan>
+      <tspan x="475" dy="40">• Latar belakang ruangan dan</tspan>
+      <tspan x="491" dy="28">identitas visual diabaikan.</tspan>
+      <tspan x="475" dy="40">• Tombol Hapus Sesi di Meja</tspan>
+      <tspan x="491" dy="28">Bicara bersihkan layar instan.</tspan>
+    </text>
+  </g>
+
+  <g id="card-bias" data-pptx-bounds="854 156 378 486">
+    <rect x="854" y="156" width="378" height="486" rx="18" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+    <circle cx="910" cy="212" r="28" fill="#FF9600"/>
+    <text x="910" y="222" text-anchor="middle" font-family="Trebuchet MS, sans-serif" font-size="26" font-weight="bold" fill="#2B1800">03</text>
+    <text x="878" y="280" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">
+      <tspan x="878" dy="0">Mitigasi Bias &amp;</tspan>
+      <tspan x="878" dy="30">Etika Bahasa</tspan>
+    </text>
+    <text x="878" y="362" font-size="19" fill="#3C3C3C">
+      <tspan x="878" dy="0">• Augmentasi pencerminan agar</tspan>
+      <tspan x="894" dy="28">adil bagi tangan kanan &amp; kidal.</tspan>
+      <tspan x="878" dy="40">• Normalisasi jarak bahu serta</tspan>
+      <tspan x="894" dy="28">variasi cahaya &amp; sudut kamera.</tspan>
+      <tspan x="878" dy="40">• Rujukan BISINDO lokal agar</tspan>
+      <tspan x="894" dy="28">tidak memaksakan tata bahasa.</tspan>
+    </text>
+  </g>
+
+  <text id="page-num" data-pptx-role="page-number" x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">09</text>
+</svg>

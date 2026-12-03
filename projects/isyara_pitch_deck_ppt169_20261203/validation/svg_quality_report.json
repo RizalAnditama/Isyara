@@ -1,0 +1,999 @@
+{
+  "schema": "ppt-master.svg-quality-report.v1",
+  "stage": "final",
+  "target": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203",
+  "source_fingerprint": {
+    "algorithm": "sha256",
+    "digest": "66863b37a1aeea86d07cd49ef4156febe9c4b79ef6b34f2563d89ab6a195834b",
+    "file_count": 11,
+    "files": [
+      {
+        "file": "01_cover.svg",
+        "sha256": "ce44f6af7e4a07d1b4b92b4aea67d7382f173ea810a4dc4bd163351a0cfc7777"
+      },
+      {
+        "file": "02_masalah_bps.svg",
+        "sha256": "7eca3cdf5be9cb2307475d514766fc5cecb26583f00ec8607f634875770ecc45"
+      },
+      {
+        "file": "03_celah_solusi.svg",
+        "sha256": "fea09fa895b51a959d0b0b0f6062d7b07f33e9d1e62f501a8029591cf0ada135"
+      },
+      {
+        "file": "04_empat_modul_mvp.svg",
+        "sha256": "b7a4cf6be21d43c1180fb370086b031e42d85c32d63cd37c10c98372f41fc9f3"
+      },
+      {
+        "file": "05_modul_1_2.svg",
+        "sha256": "c270b0b5a3c17f40002e60c0a2f680da98c5319c4bbc5eabb4dc565c68da5d9e"
+      },
+      {
+        "file": "06_modul_3_4.svg",
+        "sha256": "9b27e4db711044216ed0667cf28555580308003ab5738435decd3d205973d7e9"
+      },
+      {
+        "file": "07_arsitektur_ai.svg",
+        "sha256": "fe5d4300c50f6f97bc340f1b9b823c13d7c81ea03c7f4d78e431f2214918d0f2"
+      },
+      {
+        "file": "08_aksesibilitas_lnob.svg",
+        "sha256": "ae6187ceb665f70bfd05ae563f1d7d5a113e43e805d128d82ff7f31dd1ce4cd0"
+      },
+      {
+        "file": "09_responsible_ai.svg",
+        "sha256": "58987fa3ccd2bf034448dc535bc67112142db23e37aa64dd20ea795efef5f4a2"
+      },
+      {
+        "file": "10_dampak_roadmap.svg",
+        "sha256": "23ae519127dad9fc9646c94d05988dafa5e96e82f62602b1076bf67789624438"
+      },
+      {
+        "file": "11_penutup.svg",
+        "sha256": "dbdea26ea79efa2a24bf4a5085e1b757d67eb556110268657c073c2ade01c1d1"
+      }
+    ]
+  },
+  "summary": {
+    "total": 11,
+    "passed": 6,
+    "warnings": 5,
+    "errors": 0
+  },
+  "issue_types": {},
+  "categories": {
+    "blocking": {
+      "count": 0,
+      "issues": []
+    },
+    "introduced": {
+      "count": 5,
+      "issues": [
+        {
+          "file": "01_cover.svg",
+          "message": "25 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <circle> #3, <rect> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "02_masalah_bps.svg",
+          "message": "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "03_celah_solusi.svg",
+          "message": "27 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "04_empat_modul_mvp.svg",
+          "message": "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+        },
+        {
+          "file": "05_modul_1_2.svg",
+          "message": "<text> (x=48, y=114; text='Panduan AR Trajector…') exceeds <g id=\"header\"> data-pptx-bounds on the horizontal axis: content (48.0, 81.7)-(1280.1, 127.3), container (48.0, 40.0)-(1232.0, 130.0), overflow horizontal 4.1%, vertical 0.0% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text; ≈23.2 px per Latin char at 38px incl. headroom; ≈50 chars fit in 1184 px"
+        }
+      ]
+    },
+    "inherited": {
+      "count": 0,
+      "issues": []
+    },
+    "source-import": {
+      "count": 0,
+      "summary": {
+        "warning_count": 0,
+        "by_code": {}
+      }
+    }
+  },
+  "drift": {
+    "colors": {
+      "#000000": [
+        "01_cover.svg"
+      ],
+      "#1F5C00": [
+        "01_cover.svg",
+        "03_celah_solusi.svg",
+        "04_empat_modul_mvp.svg",
+        "05_modul_1_2.svg",
+        "06_modul_3_4.svg",
+        "08_aksesibilitas_lnob.svg",
+        "10_dampak_roadmap.svg",
+        "11_penutup.svg"
+      ],
+      "#2B1800": [
+        "01_cover.svg",
+        "03_celah_solusi.svg",
+        "04_empat_modul_mvp.svg",
+        "06_modul_3_4.svg",
+        "07_arsitektur_ai.svg",
+        "09_responsible_ai.svg",
+        "10_dampak_roadmap.svg",
+        "11_penutup.svg"
+      ],
+      "#58CC02": [
+        "01_cover.svg"
+      ],
+      "#8A0F0F": [
+        "02_masalah_bps.svg",
+        "06_modul_3_4.svg"
+      ],
+      "#C81E1E": [
+        "02_masalah_bps.svg",
+        "03_celah_solusi.svg"
+      ],
+      "#D7FFB8": [
+        "01_cover.svg",
+        "03_celah_solusi.svg",
+        "04_empat_modul_mvp.svg",
+        "05_modul_1_2.svg",
+        "06_modul_3_4.svg",
+        "08_aksesibilitas_lnob.svg",
+        "10_dampak_roadmap.svg",
+        "11_penutup.svg"
+      ],
+      "#E6F4FA": [
+        "05_modul_1_2.svg",
+        "07_arsitektur_ai.svg",
+        "09_responsible_ai.svg"
+      ],
+      "#FFC800": [
+        "04_empat_modul_mvp.svg",
+        "08_aksesibilitas_lnob.svg",
+        "11_penutup.svg"
+      ],
+      "#FFDFE0": [
+        "02_masalah_bps.svg",
+        "06_modul_3_4.svg"
+      ],
+      "#FFECD1": [
+        "03_celah_solusi.svg",
+        "06_modul_3_4.svg"
+      ]
+    },
+    "fonts": {},
+    "sizes": {
+      "48": [
+        "02_masalah_bps.svg"
+      ],
+      "84": [
+        "01_cover.svg"
+      ]
+    }
+  },
+  "carrier_receipt": {
+    "scope": "informational-not-a-quota",
+    "pages": 11,
+    "totals": {
+      "text_elements": 176,
+      "image_placements": 6,
+      "icons": 21,
+      "svg_geometry_elements": 134,
+      "preset_shapes": 0,
+      "page_frame_elements": 11,
+      "marker_uses": 8,
+      "inline_emphasis_runs": 0,
+      "gradient_uses": 1,
+      "filter_uses": 1,
+      "text_effects": 0
+    },
+    "pages_with": {
+      "images": 4,
+      "icons": 8,
+      "presets": 0,
+      "charts": 0,
+      "tables": 0,
+      "formulas": 0,
+      "inline_emphasis_runs": 0,
+      "gradient_uses": 1,
+      "filter_uses": 1,
+      "text_effects": 0
+    },
+    "relationship_pages": 9,
+    "geometry_elements": {
+      "circle": 11,
+      "ellipse": 0,
+      "line": 10,
+      "path": 0,
+      "polygon": 0,
+      "polyline": 0,
+      "rect": 113
+    },
+    "preset_names": {},
+    "native_objects": {
+      "chart": 0,
+      "formula_block": 0,
+      "formula_inline": 0,
+      "other": 0,
+      "table": 0
+    },
+    "image_page_max_frame_share_range": [
+      0.0569,
+      0.1239
+    ]
+  },
+  "project_issues": {
+    "template": [],
+    "animation": [],
+    "illustration": [],
+    "communication_trace": [],
+    "pptx_structure": []
+  },
+  "files": [
+    {
+      "file": "01_cover.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\01_cover.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "25 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <circle> #3, <rect> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 11,
+          "images": {
+            "placements": 1,
+            "files": [
+              "home_learning_path.png"
+            ],
+            "max_frame_share": 0.1239
+          },
+          "icons": 1,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 1,
+            "filter_uses": 1,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 11,
+              "circle": 1,
+              "ellipse": 0,
+              "line": 1,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 11,
+        "tspan_elements": 4,
+        "contextual_values": {
+          "colors": [
+            "#000000",
+            "#1F5C00",
+            "#2B1800",
+            "#58CC02",
+            "#D7FFB8"
+          ]
+        },
+        "sparse_typography_sizes": {
+          "84": 1
+        }
+      },
+      "passed": true,
+      "source_sha256": "ce44f6af7e4a07d1b4b92b4aea67d7382f173ea810a4dc4bd163351a0cfc7777"
+    },
+    {
+      "file": "02_masalah_bps.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\02_masalah_bps.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 17,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 3,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 10,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 17,
+        "tspan_elements": 18,
+        "contextual_values": {
+          "colors": [
+            "#8A0F0F",
+            "#C81E1E",
+            "#FFDFE0"
+          ]
+        },
+        "sparse_typography_sizes": {
+          "48": 2
+        }
+      },
+      "passed": true,
+      "source_sha256": "7eca3cdf5be9cb2307475d514766fc5cecb26583f00ec8607f634875770ecc45"
+    },
+    {
+      "file": "03_celah_solusi.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\03_celah_solusi.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "27 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 16,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 1,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 7,
+              "circle": 4,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 16,
+        "tspan_elements": 12,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#2B1800",
+            "#C81E1E",
+            "#D7FFB8",
+            "#FFECD1"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "fea09fa895b51a959d0b0b0f6062d7b07f33e9d1e62f501a8029591cf0ada135"
+    },
+    {
+      "file": "04_empat_modul_mvp.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\04_empat_modul_mvp.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "29 ungrouped top-level Slide-local element(s) in svg_output (<rect> #2, <text> #3, <text> #4, ...); group only logical content units in a top-level <g id=\"...\">. Keep genuine static page framing as a root primitive and declare a supported data-pptx-role such as \"background\" or \"decoration\""
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 16,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 10,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 16,
+        "tspan_elements": 32,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#2B1800",
+            "#D7FFB8",
+            "#FFC800"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "b7a4cf6be21d43c1180fb370086b031e42d85c32d63cd37c10c98372f41fc9f3"
+    },
+    {
+      "file": "05_modul_1_2.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\05_modul_1_2.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "<text> (x=48, y=114; text='Panduan AR Trajector…') exceeds <g id=\"header\"> data-pptx-bounds on the horizontal axis: content (48.0, 81.7)-(1280.1, 127.3), container (48.0, 40.0)-(1232.0, 130.0), overflow horizontal 4.1%, vertical 0.0% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text; ≈23.2 px per Latin char at 38px incl. headroom; ≈50 chars fit in 1184 px"
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 16,
+          "images": {
+            "placements": 2,
+            "files": [
+              "lesson_ai_camera_practice.png",
+              "mode_jembatan_komunikasi.png"
+            ],
+            "max_frame_share": 0.0734
+          },
+          "icons": 2,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 16,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 16,
+        "tspan_elements": 17,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#D7FFB8",
+            "#E6F4FA"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "c270b0b5a3c17f40002e60c0a2f680da98c5319c4bbc5eabb4dc565c68da5d9e"
+    },
+    {
+      "file": "06_modul_3_4.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\06_modul_3_4.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 15,
+          "images": {
+            "placements": 2,
+            "files": [
+              "feelsound_radar_musik_taktil.png",
+              "mode_meja_bicara_180.png"
+            ],
+            "max_frame_share": 0.0569
+          },
+          "icons": 3,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 15,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 15,
+        "tspan_elements": 8,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#2B1800",
+            "#8A0F0F",
+            "#D7FFB8",
+            "#FFDFE0",
+            "#FFECD1"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "9b27e4db711044216ed0667cf28555580308003ab5738435decd3d205973d7e9"
+    },
+    {
+      "file": "07_arsitektur_ai.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\07_arsitektur_ai.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 25,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 0,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 14,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 8,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 8
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 25,
+        "tspan_elements": 30,
+        "contextual_values": {
+          "colors": [
+            "#2B1800",
+            "#E6F4FA"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "fe5d4300c50f6f97bc340f1b9b823c13d7c81ea03c7f4d78e431f2214918d0f2"
+    },
+    {
+      "file": "08_aksesibilitas_lnob.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\08_aksesibilitas_lnob.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 15,
+          "images": {
+            "placements": 1,
+            "files": [
+              "pengaturan_aksesibilitas.png"
+            ],
+            "max_frame_share": 0.112
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 10,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 15,
+        "tspan_elements": 13,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#D7FFB8",
+            "#FFC800"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "ae6187ceb665f70bfd05ae563f1d7d5a113e43e805d128d82ff7f31dd1ce4cd0"
+    },
+    {
+      "file": "09_responsible_ai.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\09_responsible_ai.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 12,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 0,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 5,
+              "circle": 3,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 12,
+        "tspan_elements": 24,
+        "contextual_values": {
+          "colors": [
+            "#2B1800",
+            "#E6F4FA"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "58987fa3ccd2bf034448dc535bc67112142db23e37aa64dd20ea795efef5f4a2"
+    },
+    {
+      "file": "10_dampak_roadmap.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\10_dampak_roadmap.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 17,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 0,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 7,
+              "circle": 3,
+              "ellipse": 0,
+              "line": 1,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 17,
+        "tspan_elements": 18,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#2B1800",
+            "#D7FFB8"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "23ae519127dad9fc9646c94d05988dafa5e96e82f62602b1076bf67789624438"
+    },
+    {
+      "file": "11_penutup.svg",
+      "path": "D:\\DATA RIZAL\\UNDP AI4SDGs\\projects\\isyara_pitch_deck_ppt169_20261203\\svg_output\\11_penutup.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 16,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 3,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 8,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 0,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 1,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Calibri, sans-serif",
+          "Trebuchet MS, sans-serif"
+        ],
+        "text_elements": 16,
+        "tspan_elements": 13,
+        "contextual_values": {
+          "colors": [
+            "#1F5C00",
+            "#2B1800",
+            "#D7FFB8",
+            "#FFC800"
+          ]
+        }
+      },
+      "passed": true,
+      "source_sha256": "dbdea26ea79efa2a24bf4a5085e1b757d67eb556110268657c073c2ade01c1d1"
+    }
+  ]
+}

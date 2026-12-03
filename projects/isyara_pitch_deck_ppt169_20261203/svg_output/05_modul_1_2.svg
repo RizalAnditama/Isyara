@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <g id="header" data-pptx-bounds="48 40 1184 90">
+    <rect x="48" y="40" width="276" height="32" rx="16" fill="#D7FFB8"/>
+    <text x="186" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#1F5C00">4. DEEP DIVE MODUL 1 &amp; 2</text>
+    <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+      Panduan AR Trajectory, Ekspresi Wajah (NMM), &amp; Gloss Rewriter
+    </text>
+  </g>
+
+  <!-- Left Panel: Modul 1 + Screenshot -->
+  <g id="modul-1-panel" data-pptx-bounds="48 148 576 500">
+    <rect x="48" y="148" width="576" height="500" rx="18" fill="#F7F7F7" stroke="#2E7D00" stroke-width="2"/>
+    <rect x="48" y="148" width="576" height="60" rx="18" fill="#2E7D00"/>
+    <use data-icon="tabler-filled/camera" x="68" y="162" width="30" height="30" fill="#FFFFFF"/>
+    <text x="108" y="185" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF">Modul 1: Belajar Aktif &amp; AR</text>
+
+    <!-- Text column inside Modul 1 -->
+    <rect x="64" y="224" width="322" height="128" rx="12" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="2"/>
+    <text x="80" y="252" font-size="18" font-weight="bold" fill="#2E7D00">AR Trajectory Ribbon</text>
+    <text x="80" y="280" font-size="16" fill="#3C3C3C">
+      <tspan x="80" dy="0">Jalur panah lintasan &amp; target</tspan>
+      <tspan x="80" dy="22">posisi tangan di kamera</tspan>
+      <tspan x="80" dy="22">(CustomPainter, ringan).</tspan>
+    </text>
+
+    <rect x="64" y="366" width="322" height="128" rx="12" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="2"/>
+    <text x="80" y="394" font-size="18" font-weight="bold" fill="#2E7D00">Corrective Coach &amp; XP</text>
+    <text x="80" y="422" font-size="16" fill="#3C3C3C">
+      <tspan x="80" dy="0">15–25 frasa dinamis, koreksi</tspan>
+      <tspan x="80" dy="22">sudut tangan real-time, XP,</tspan>
+      <tspan x="80" dy="22">streak, &amp; level Duolingo.</tspan>
+    </text>
+
+    <rect x="64" y="508" width="322" height="120" rx="12" fill="#D7FFB8"/>
+    <text x="80" y="538" font-size="18" font-weight="bold" fill="#1F5C00">Boss Level: AI Roleplay</text>
+    <text x="80" y="564" font-size="16" fill="#1F5C00">
+      <tspan x="80" dy="0">Simulasi loket kampus, RS,</tspan>
+      <tspan x="80" dy="22">&amp; KRL (2–3 gerakan beruntun).</tspan>
+    </text>
+
+    <!-- Phone Screenshot 1 -->
+    <rect x="402" y="224" width="204" height="394" rx="20" fill="#3C3C3C"/>
+    <rect x="410" y="234" width="188" height="360" rx="12" fill="#FFFFFF"/>
+    <image href="../images/lesson_ai_camera_practice.png" x="410" y="234" width="188" height="360" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+
+  <!-- Right Panel: Modul 2 + Screenshot -->
+  <g id="modul-2-panel" data-pptx-bounds="656 148 576 500">
+    <rect x="656" y="148" width="576" height="500" rx="18" fill="#F7F7F7" stroke="#0077B6" stroke-width="2"/>
+    <rect x="656" y="148" width="576" height="60" rx="18" fill="#0077B6"/>
+    <use data-icon="tabler-filled/building-bridge-2" x="676" y="162" width="30" height="30" fill="#FFFFFF"/>
+    <text x="716" y="185" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF">Modul 2: Jembatan Linguistik</text>
+
+    <!-- Text column inside Modul 2 -->
+    <rect x="672" y="224" width="322" height="156" rx="12" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="2"/>
+    <text x="688" y="252" font-size="18" font-weight="bold" fill="#0077B6">Non-Manual Markers (NMM)</text>
+    <text x="688" y="280" font-size="16" fill="#3C3C3C">
+      <tspan x="688" dy="0">MediaPipe Face &amp; Head Pose</tspan>
+      <tspan x="688" dy="22">membaca alis terangkat (Tanya)</tspan>
+      <tspan x="688" dy="22">&amp; gelengan kepala (Negasi)</tspan>
+      <tspan x="688" dy="22">dengan temporal smoothing.</tspan>
+    </text>
+
+    <rect x="672" y="394" width="322" height="234" rx="12" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="2"/>
+    <text x="688" y="422" font-size="18" font-weight="bold" fill="#0077B6">Two-Way Gloss Rewriter</text>
+    <text x="688" y="452" font-size="16" fill="#3C3C3C">
+      <tspan x="688" dy="0">• Sign→Text: Ubah pola gloss</tspan>
+      <tspan x="698" dy="22">Topic-Comment (&lt;5 ms) ke</tspan>
+      <tspan x="698" dy="22">kalimat wajar + TTS.</tspan>
+      <tspan x="688" dy="30">• Text→Sign: Pangkas imbuhan</tspan>
+      <tspan x="698" dy="22">ke urutan BISINDO alami.</tspan>
+    </text>
+    <rect x="688" y="576" width="290" height="36" rx="8" fill="#E6F4FA"/>
+    <text x="833" y="599" text-anchor="middle" font-size="14" font-weight="bold" fill="#0077B6">[STASIUN][DIMANA] → "Di mana stasiun?"</text>
+
+    <!-- Phone Screenshot 2 -->
+    <rect x="1010" y="224" width="204" height="394" rx="20" fill="#3C3C3C"/>
+    <rect x="1018" y="234" width="188" height="360" rx="12" fill="#FFFFFF"/>
+    <image href="../images/mode_jembatan_komunikasi.png" x="1018" y="234" width="188" height="360" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+
+  <text id="page-num" data-pptx-role="page-number" x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">05</text>
+</svg>

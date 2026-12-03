@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <!-- Header -->
+  <rect x="48" y="40" width="230" height="32" rx="16" fill="#FFDFE0"/>
+  <text x="163" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#8A0F0F">1. AKAR MASALAH (BOBOT 25%)</text>
+  <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+    Jutaan Penyandang Disabilitas Terhambat Komunikasi &amp; Keselamatan
+  </text>
+
+  <!-- 3 BPS Hero Metric Cards -->
+  <rect x="48" y="148" width="378" height="174" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+  <rect x="48" y="148" width="378" height="8" rx="4" fill="#2E7D00"/>
+  <text x="72" y="206" font-family="Trebuchet MS, sans-serif" font-size="48" font-weight="bold" fill="#2E7D00">17,8+ Juta</text>
+  <text x="72" y="242" font-size="20" font-weight="bold" fill="#3C3C3C">Penduduk Disabilitas Nasional</text>
+  <text x="72" y="274" font-size="18" fill="#595959">
+    <tspan x="72" dy="0">Sekitar sepertiga belum menamatkan</tspan>
+    <tspan x="72" dy="24">pendidikan dasar (BPS &amp; Kemenko PMK).</tspan>
+  </text>
+
+  <rect x="451" y="148" width="378" height="174" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+  <rect x="451" y="148" width="378" height="8" rx="4" fill="#0077B6"/>
+  <text x="475" y="206" font-family="Trebuchet MS, sans-serif" font-size="48" font-weight="bold" fill="#0077B6">2,64%</text>
+  <text x="475" y="242" font-size="20" font-weight="bold" fill="#3C3C3C">Komuter Disabilitas DKI Jakarta</text>
+  <text x="475" y="274" font-size="18" fill="#595959">
+    <tspan x="475" dy="0">Persentase tertinggi nasional menurut</tspan>
+    <tspan x="475" dy="24">Long Form Sensus Penduduk 2020 BPS.</tspan>
+  </text>
+
+  <rect x="854" y="148" width="378" height="174" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+  <rect x="854" y="148" width="378" height="8" rx="4" fill="#FF9600"/>
+  <use data-icon="tabler-filled/map-pin" x="878" y="170" width="40" height="40" fill="#FF9600"/>
+  <text x="928" y="202" font-family="Trebuchet MS, sans-serif" font-size="30" font-weight="bold" fill="#3C3C3C">Jawa Barat</text>
+  <text x="878" y="242" font-size="20" font-weight="bold" fill="#3C3C3C">Konsentrasi Rungu &amp; Wicara Tinggi</text>
+  <text x="878" y="274" font-size="18" fill="#595959">
+    <tspan x="878" dy="0">Tersebar padat di Bogor, Bandung,</tspan>
+    <tspan x="878" dy="24">dan Bekasi (termasuk BPKK Bekasi).</tspan>
+  </text>
+
+  <!-- 2 Impact Panels Below -->
+  <rect x="48" y="348" width="580" height="296" rx="16" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="2"/>
+  <use data-icon="tabler-filled/building-bridge-2" x="72" y="374" width="36" height="36" fill="#0077B6"/>
+  <text x="120" y="400" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#0077B6">Hambatan Komunikasi di Ruang Publik</text>
+  <text x="72" y="446" font-size="22" fill="#3C3C3C">
+    <tspan x="72" dy="0">• Hak aksesibilitas dijamin UU No. 8 Tahun 2016,</tspan>
+    <tspan x="88" dy="30">tetapi mayoritas masyarakat belum bisa BISINDO.</tspan>
+    <tspan x="72" dy="40">• Ketersediaan Juru Bahasa Isyarat (JBI) terbatas</tspan>
+    <tspan x="88" dy="30">di kampus, sekolah inklusif, dan loket publik.</tspan>
+    <tspan x="72" dy="40">• Tanpa JBI, Teman Tuli terpaksa bergantung pada</tspan>
+    <tspan x="88" dy="30">catatan tulis yang lambat dalam diskusi.</tspan>
+  </text>
+
+  <rect x="652" y="348" width="580" height="296" rx="16" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="2"/>
+  <use data-icon="tabler-filled/alert-triangle" x="676" y="374" width="36" height="36" fill="#C81E1E"/>
+  <text x="724" y="400" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#C81E1E">Risiko Keselamatan Mobilitas Harian</text>
+  <text x="676" y="446" font-size="22" fill="#3C3C3C">
+    <tspan x="676" dy="0">• Mobilitas komuter di KRL, TransJakarta, dan</tspan>
+    <tspan x="692" dy="30">jalan raya Jakarta–Jabar sangat padat.</tspan>
+    <tspan x="676" dy="40">• Teman Tuli tidak dapat mendengar langsung</tspan>
+    <tspan x="692" dy="30">klakson, sirine ambulans, atau alarm darurat.</tspan>
+    <tspan x="676" dy="40">• Dibutuhkan alat bantu komunikasi sekaligus</tspan>
+    <tspan x="692" dy="30">kewaspadaan suara sekitar yang terjangkau.</tspan>
+  </text>
+
+  <text x="48" y="684" font-size="16" fill="#595959">Sumber: BPS Long Form SP2020, Kemenko PMK, &amp; UU No. 8 Tahun 2016</text>
+  <text x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">02</text>
+</svg>

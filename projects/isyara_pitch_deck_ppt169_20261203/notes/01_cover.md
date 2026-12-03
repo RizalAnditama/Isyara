@@ -1,0 +1,1 @@
+Selamat pagi dan salam sejahtera dewan juri. Kami dari Kelompok 24 mempersembahkan Isyara—aplikasi mobile berbasis AI on-device yang menjembatani pembelajaran Bahasa Isyarat Indonesia (BISINDO) dinamis dan komunikasi dua arah bagi Teman Tuli serta pengguna kurang dengar konduktif di DKI Jakarta dan Jawa Barat.

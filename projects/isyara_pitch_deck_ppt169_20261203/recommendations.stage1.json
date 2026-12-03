@@ -1,0 +1,36 @@
+{
+  "stage": "stage1",
+  "lang": "id",
+  "primary_language": "id-ID",
+  "recommend": {
+    "canvas": "ppt169"
+  },
+  "audience": {
+    "value": "Dewan Juri Innovation Pitch Day (UNDP, Tencent Foundation, InfraDigital Foundation) serta Mentor Kelompok 24"
+  },
+  "communication_intent": {
+    "value": "Menjelaskan akar masalah komunikasi & keselamatan Teman Tuli di DKI Jakarta dan Jawa Barat, memaparkan arsitektur AI on-device Isyara beserta 4 modul MVP pembeda, serta membuktikan kelayakan dampak dan keberlanjutannya."
+  },
+  "audience_outcome": {
+    "value": "Juri dan mentor memahami keunikan Isyara dibanding solusi bahasa isyarat lain dan menilai kelompok layak lolos sebagai finalis serta penerima peluang magang."
+  },
+  "core_message": {
+    "value": "Isyara menyatukan pembelajaran BISINDO dinamis dengan AR Trajectory, jembatan komunikasi dua arah berbasis ekspresi wajah (NMM) & Gloss Rewriter, Mode Meja Bicara 180° + Kamus Dialek FastDTW, serta FeelSound (YAMNet & taktil/konduksi tulang) secara 100% on-device."
+  },
+  "delivery_context": {
+    "value": "Presentasi Pitch Day berdurasi 5–7 menit dengan penyaji langsung (presenter-led) serta sesi tanya jawab dewan juri; juga digunakan sebagai bahan tinjauan saat Mentoring 3."
+  },
+  "artifact_afterlife": {
+    "value": "Sebagai bahan evaluasi juri pasca-presentasi dan dokumentasi resmi inovasi Kelompok 24."
+  },
+  "content_divergence": {
+    "value": "Seimbang: mengikuti seluruh fakta, data BPS, dan 4 modul MVP dari proposal resmi secara akurat, disusun ulang menjadi alur pitch deck yang ringkas dan visual."
+  },
+  "template_options": {
+    "schema_version": 1,
+    "phase": "template",
+    "lang": "id",
+    "explicit_workspace_roots": [],
+    "default_mode": "free_design"
+  }
+}

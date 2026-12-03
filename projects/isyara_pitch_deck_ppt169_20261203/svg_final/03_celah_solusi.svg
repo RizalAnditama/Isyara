@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF" />
+
+  <rect x="48" y="40" width="248" height="32" rx="16" fill="#FFECD1" />
+  <text x="172" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#2B1800">2. CELAH SOLUSI SAAT INI</text>
+  <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+    Mengapa Aplikasi Belajar &amp; Alat Bantu Sekarang Belum Cukup?
+  </text>
+
+  
+  <rect x="48" y="148" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2" />
+  <circle cx="88" cy="188" r="20" fill="#C81E1E" />
+  <text x="88" y="195" text-anchor="middle" font-size="18" font-weight="bold" fill="#FFFFFF">1</text>
+  <text x="122" y="195" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Kamus Video &amp; Kelas Pasif</text>
+  <text font-size="22" fill="#3C3C3C" x="72" y="238">
+    <tspan>Kelas tatap muka terbatas dan berbiaya. Aplikasi</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="72" y="268"><tspan>seperti HearMe hanya menampilkan peragaan</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="72" y="298"><tspan>tanpa koreksi gerakan tangan pengguna di kamera.</tspan>
+  </text><rect x="652" y="148" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2" />
+  <circle cx="692" cy="188" r="20" fill="#C81E1E" />
+  <text x="692" y="195" text-anchor="middle" font-size="18" font-weight="bold" fill="#FFFFFF">2</text>
+  <text x="726" y="195" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Terpaku pada Abjad Statis (A–Z)</text>
+  <text font-size="22" fill="#3C3C3C" x="676" y="238">
+    <tspan>Percakapan harian Teman Tuli memakai BISINDO</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="676" y="268"><tspan>dinamis yang memadukan gerak tangan, tubuh,</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="676" y="298"><tspan>serta ekspresi wajah (non-manual markers).</tspan>
+  </text><rect x="48" y="366" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2" />
+  <circle cx="88" cy="406" r="20" fill="#FF9600" />
+  <text x="88" y="413" text-anchor="middle" font-size="18" font-weight="bold" fill="#2B1800">3</text>
+  <text x="122" y="413" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Abaikan Tata Bahasa &amp; Dialek Lokal</text>
+  <text font-size="22" fill="#3C3C3C" x="72" y="456">
+    <tspan>Penerjemah kata-per-kata menghasilkan kalimat</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="72" y="486"><tspan>kaku, dan model statis gagal mengenali dialek</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="72" y="516"><tspan>Jakarta, Bekasi, Bandung, atau isyarat nama.</tspan>
+  </text><rect x="652" y="366" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2" />
+  <circle cx="692" cy="406" r="20" fill="#FF9600" />
+  <text x="692" y="413" text-anchor="middle" font-size="18" font-weight="bold" fill="#2B1800">4</text>
+  <text x="726" y="413" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Alat Dengar Mahal &amp; Ekosistem Tertutup</text>
+  <text font-size="22" fill="#3C3C3C" x="676" y="456">
+    <tspan>Alat bantu dengar konduksi tulang medis mahal.</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="676" y="486"><tspan>Apple Music Haptics hanya berjalan di iPhone</tspan>
+    </text><text font-size="22" fill="#3C3C3C" x="676" y="516"><tspan>tertentu dan tidak memproses suara sekitar Android.</tspan>
+  </text><rect x="48" y="586" width="1184" height="68" rx="16" fill="#D7FFB8" stroke="#2E7D00" stroke-width="2" />
+  
+  <g transform="translate(72, 604) scale(1.33333)" fill="#2E7D00">
+    <path d="M4 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z" />
+    <path d="M12 2a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z" />
+    <path d="M21 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z" />
+    <path d="M4.893 4.893a1 1 0 0 1 1.32 -.083l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 0 -1.414z" />
+    <path d="M17.693 4.893a1 1 0 0 1 1.497 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7z" />
+    <path d="M14 18a1 1 0 0 1 1 1a3 3 0 0 1 -6 0a1 1 0 0 1 .883 -.993l.117 -.007h4z" />
+    <path d="M12 6a6 6 0 0 1 3.6 10.8a1 1 0 0 1 -.471 .192l-.129 .008h-6a1 1 0 0 1 -.6 -.2a6 6 0 0 1 3.6 -10.8z" />
+  </g>
+  <text x="118" y="627" font-size="22" font-weight="bold" fill="#1F5C00">
+    Peluang Isyara: Membawa AI BISINDO dinamis, dialek lokal, dan kewaspadaan suara ke ponsel Android luring.
+  </text>
+
+  <text x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">03</text>
+</svg>

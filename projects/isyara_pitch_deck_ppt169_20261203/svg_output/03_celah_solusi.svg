@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Calibri, sans-serif" data-pptx-page-role="content">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+
+  <rect x="48" y="40" width="248" height="32" rx="16" fill="#FFECD1"/>
+  <text x="172" y="61" text-anchor="middle" font-size="16" font-weight="bold" fill="#2B1800">2. CELAH SOLUSI SAAT INI</text>
+  <text x="48" y="114" font-family="Trebuchet MS, sans-serif" font-size="38" font-weight="bold" fill="#3C3C3C">
+    Mengapa Aplikasi Belajar &amp; Alat Bantu Sekarang Belum Cukup?
+  </text>
+
+  <!-- 2x2 Gap Cards -->
+  <rect x="48" y="148" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+  <circle cx="88" cy="188" r="20" fill="#C81E1E"/>
+  <text x="88" y="195" text-anchor="middle" font-size="18" font-weight="bold" fill="#FFFFFF">1</text>
+  <text x="122" y="195" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Kamus Video &amp; Kelas Pasif</text>
+  <text x="72" y="238" font-size="22" fill="#3C3C3C">
+    <tspan x="72" dy="0">Kelas tatap muka terbatas dan berbiaya. Aplikasi</tspan>
+    <tspan x="72" dy="30">seperti HearMe hanya menampilkan peragaan</tspan>
+    <tspan x="72" dy="30">tanpa koreksi gerakan tangan pengguna di kamera.</tspan>
+  </text>
+
+  <rect x="652" y="148" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+  <circle cx="692" cy="188" r="20" fill="#C81E1E"/>
+  <text x="692" y="195" text-anchor="middle" font-size="18" font-weight="bold" fill="#FFFFFF">2</text>
+  <text x="726" y="195" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Terpaku pada Abjad Statis (A–Z)</text>
+  <text x="676" y="238" font-size="22" fill="#3C3C3C">
+    <tspan x="676" dy="0">Percakapan harian Teman Tuli memakai BISINDO</tspan>
+    <tspan x="676" dy="30">dinamis yang memadukan gerak tangan, tubuh,</tspan>
+    <tspan x="676" dy="30">serta ekspresi wajah (non-manual markers).</tspan>
+  </text>
+
+  <rect x="48" y="366" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+  <circle cx="88" cy="406" r="20" fill="#FF9600"/>
+  <text x="88" y="413" text-anchor="middle" font-size="18" font-weight="bold" fill="#2B1800">3</text>
+  <text x="122" y="413" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Abaikan Tata Bahasa &amp; Dialek Lokal</text>
+  <text x="72" y="456" font-size="22" fill="#3C3C3C">
+    <tspan x="72" dy="0">Penerjemah kata-per-kata menghasilkan kalimat</tspan>
+    <tspan x="72" dy="30">kaku, dan model statis gagal mengenali dialek</tspan>
+    <tspan x="72" dy="30">Jakarta, Bekasi, Bandung, atau isyarat nama.</tspan>
+  </text>
+
+  <rect x="652" y="366" width="580" height="196" rx="16" fill="#F7F7F7" stroke="#E5E5E5" stroke-width="2"/>
+  <circle cx="692" cy="406" r="20" fill="#FF9600"/>
+  <text x="692" y="413" text-anchor="middle" font-size="18" font-weight="bold" fill="#2B1800">4</text>
+  <text x="726" y="413" font-family="Trebuchet MS, sans-serif" font-size="24" font-weight="bold" fill="#3C3C3C">Alat Dengar Mahal &amp; Ekosistem Tertutup</text>
+  <text x="676" y="456" font-size="22" fill="#3C3C3C">
+    <tspan x="676" dy="0">Alat bantu dengar konduksi tulang medis mahal.</tspan>
+    <tspan x="676" dy="30">Apple Music Haptics hanya berjalan di iPhone</tspan>
+    <tspan x="676" dy="30">tertentu dan tidak memproses suara sekitar Android.</tspan>
+  </text>
+
+  <!-- Takeaway Band -->
+  <rect x="48" y="586" width="1184" height="68" rx="16" fill="#D7FFB8" stroke="#2E7D00" stroke-width="2"/>
+  <use data-icon="tabler-filled/bulb" x="72" y="604" width="32" height="32" fill="#2E7D00"/>
+  <text x="118" y="627" font-size="22" font-weight="bold" fill="#1F5C00">
+    Peluang Isyara: Membawa AI BISINDO dinamis, dialek lokal, dan kewaspadaan suara ke ponsel Android luring.
+  </text>
+
+  <text x="1232" y="684" text-anchor="end" font-size="16" font-weight="bold" fill="#595959">03</text>
+</svg>

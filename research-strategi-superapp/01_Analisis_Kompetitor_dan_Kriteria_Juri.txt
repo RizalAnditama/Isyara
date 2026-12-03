@@ -1,0 +1,88 @@
+===========================================================================
+01. ANALISIS KOMPETITOR, DATA INDONESIA, & STRATEGI MENANG DI KRITERIA JURI
+===========================================================================
+
+  CATATAN: Tujuan Dokumen: Audit objektif posisi Kelompok 24 berdasarkan Mentoring Sesi 2 Transcript.txt, TEMPLATE PROPOSAL INOVASI AI4SDGs LAB 2026.pdf, dan data disabilitas Indonesia.
+
+========================================================================
+
+
+1. Realita di Lapangan: Peta Kelompok 21–25 (Mentor Yopi Hendriansah)
+---------------------------------------------------------------------
+
+
+  1. Kelompok 21
+     - Tema / Konsep: Belajar bahasa isyarat berbasis jenjang sekolah (SD–SMA) + rencana video/teks ke suara
+     - Status di Mentoring 2 (1 Des): Belum ada proposal & prototipe
+     - Kelebihan Mereka: Menyasar konteks pendidikan berjenjang
+     - Celah & Kelemahan Mereka: Arsitektur AI tidak jelas (sempat menyebut video call / Google Cloud tanpa spesifikasi teknis)
+
+  2. Kelompok 22
+     - Tema / Konsep: 3 fitur terpisah: website abjad isyarat statis + chatbot kognitif + navigasi trotoar tunanetra
+     - Status di Mentoring 2 (1 Des): Baru konsep & draft gambar abjad
+     - Kelebihan Mereka: Cakupan disabilitas luas
+     - Celah & Kelemahan Mereka: Ditegur Mentor Yopi karena terlalu melebar (3 topik tidak terhubung), bahasa isyarat masih abjad statis tanpa kamera
+
+  3. Kelompok 23
+     - Tema / Konsep: Deteksi warna untuk buta warna parsial (screening + kamera VLM Qwen di React Native)
+     - Status di Mentoring 2 (1 Des): Sudah punya prototipe emulator (belum ada proposal)
+     - Kelebihan Mereka: Demo berjalan di emulator
+     - Celah & Kelemahan Mereka: Model VLM Qwen berat (butuh download model besar / VPS), hanya menyasar 1 niche (buta warna)
+
+  4. Kelompok 25
+     - Tema / Konsep: Jembatan Kata AI: transkrip anti-bising rumah sakit + OCR dokumen tunanetra + getaran antrian/sirine
+     - Status di Mentoring 2 (1 Des): Sudah punya wireframe/demo interaktif (belum ada proposal)
+     - Kelebihan Mereka: Cerita kasus ruang publik kuat (RS/stasiun)
+     - Celah & Kelemahan Mereka: Masih hybrid/butuh internet untuk AI penyederhanaan istilah; tidak punya Bahasa Isyarat maupun Tunawicara (AAC)
+
+  5. Kelompok 24 (Kamu)
+     - Tema / Konsep: IsyaraAI: Duolingo BISINDO dinamis + Sign-to-Text
+     - Status di Mentoring 2 (1 Des): Proposal & PRD sudah lengkap (belum ada prototipe)
+     - Kelebihan Mereka: Satu-satunya yang sudah punya PRD & proposal rapi
+     - Celah & Kelemahan Mereka: Peringatan Mentor Yopi: Ide belajar bahasa isyarat mirip 21 & 22; butuh fitur & inovasi pembeda yang jauh lebih kuat + prototipe segera
+
+
+
+[Pelajaran Kritis dari Mentoring 2:]
+1. Hanya "Duolingo Bahasa Isyarat" TIDAK CUKUP: Tiga dari lima kelompok sudah membicarakan bahasa isyarat. Juri dan mentor bisa menganggap idenya pasaran jika hanya berkutat di belajar kosakata + gamification.
+2. Jangan Jatuh ke Jebakan Kelompok 22 ("SuperApp Asal Campur"): Mentor Yopi secara eksplisit memperingatkan Kelompok 22 bahwa menggabungkan fitur yang tidak nyambung (abjad + chatbot kognitif + trotoar) berisiko tidak selesai sebelum Pitch Day (12–13 Des) dan mengundang pertanyaan juri di luar skop.
+3. Solusinya bukan menambah fitur acak, tapi membuat "Unified Sensory & Communication AI Hub": Satu arsitektur AI on-device yang melayani 4 kebutuhan komunikasi & keselamatan nyata secara terhubung (Tuli, Tunawicara/Non-Verbal, Kognitif/Easy-Read, & Keselamatan Ruang Publik).
+
+========================================================================
+
+
+2. Data Empiris Masalah di Indonesia, DKI Jakarta, & Jawa Barat
+---------------------------------------------------------------
+
+Berdasarkan data makro BPS (termasuk Long Form Sensus Penduduk 2020 & pemutakhiran Susenas/Kemenko PMK 2024–2025):
+- Skala Nasional: Estimasi total penyandang disabilitas di Indonesia mencapai lebih dari 17,8 juta jiwa (sekitar 2%–6%+ tergantung ambang batas keparahan fungsi). Sekitar sepertiga penyandang disabilitas di Indonesia belum menamatkan pendidikan dasar.
+- DKI Jakarta (Karakteristik Komuter Tinggi): Menurut analisis Long Form SP2020 BPS, DKI Jakarta mencatat persentase penduduk disabilitas berstatus komuter tertinggi secara nasional (2,64%) — artinya mobilitas mereka ke kampus, tempat kerja, transportasi (TransJakarta/KRL), dan layanan publik sangat tinggi, sehingga membutuhkan alat komunikasi & keselamatan mobile yang bekerja di ruang ramai dan bahkan saat sinyal tidak stabil.
+- Jawa Barat (Volume Absolut Tinggi): Merupakan provinsi dengan jumlah penduduk terbesar, dengan ribuan penyandang disabilitas sensorik (rungu/wicara dan tunanetra) tersebar padat di wilayah aglomerasi seperti Kabupaten Bogor, Bandung, dan Bekasi (termasuk peserta BPKK Bekasi di program AI4SDGs ini).
+- Validasi Nyata di Depan Mata (Transkrip Mentoring 2): Peserta sendiri mengungkap bahwa Teman Tuli di program AI4SDGs ini kesulitan berpartisipasi aktif saat sesi online/mentoring dan hanya bisa mengetik di kolom komentar karena ketiadaan juru bahasa isyarat (JBI).
+
+========================================================================
+
+
+3. Cara Mengunci Skor Maksimal di 5 Kriteria Juri (Bobot 100%)
+--------------------------------------------------------------
+
+
+  1. 1. Relevansi SDGs & Masalah
+     - Bobot: 25%
+     - Apa yang Harus Dibuktikan oleh Fitur Tambahan: Jangan cuma soal "orang belajar bahasa isyarat". Angkat data komuter disabilitas Jakarta (2,64%), jutaan penyandang rungu-wicara/non-verbal/kognitif di Jabar, serta hambatan nyata partisipasi Teman Tuli di acara/kampus/layanan publik.
+
+  2. 2. Arsitektur Solusi AI
+     - Bobot: 25%
+     - Apa yang Harus Dibuktikan oleh Fitur Tambahan: Buktikan keaslian & kualitas teknis: bukan sekadar panggil API GPT/VLM (seperti 23/25), tapi Multi-Modal Edge AI Pipeline (MediaPipe Hands/Pose + LSTM untuk BISINDO dinamis PLUS YAMNet 521-class Audio AI PLUS Smart AAC Intent Expansion) yang berjalan 100% on-device.
+
+  3. 3. Responsible AI & Etika
+     - Bobot: 20%
+     - Apa yang Harus Dibuktikan oleh Fitur Tambahan: Arsitektur Zero-Raw-Data Storage: frame video & audio lingkungan diproses di RAM lalu langsung dibuang (tidak ada video wajah atau rekaman suara percakapan yang dikirim ke cloud). Dilengkapi mitigasi bias (tangan kidal/kanan, variasi pencahayaan, Adaptive Pace, serta indikator confidence transparan).
+
+  4. 4. Aksesibilitas & Inklusi LNOB
+     - Bobot: 15%
+     - Apa yang Harus Dibuktikan oleh Fitur Tambahan: Tidak hanya membantu satu kelompok: melayani Teman Tuli (BISINDO + Radar Suara Bahaya), Teman Tunawicara/Non-Verbal (Smart AAC Intent-to-Speech), Disabilitas Kognitif/Low-Literacy (Penyederhana Teks Easy Read), dan Orang Dengar (Duolingo BISINDO).
+
+  5. 5. Dampak, Keberlanjutan & Peluang Magang
+     - Bobot: 15%
+     - Apa yang Harus Dibuktikan oleh Fitur Tambahan: Prototipe Flutter + TFLite yang benar-benar berjalan di HP saat Pitch Day (tanpa perlu server mahal/VPS seperti Kelompok 23, sehingga biaya operasionalnya hampir nol dan siap dipakai mitra kampus/Pemda/CSR).
