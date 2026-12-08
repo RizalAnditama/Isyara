@@ -9,13 +9,28 @@ import '../widgets/isyara_components.dart';
 class ProfilPenggunaScreen extends StatelessWidget {
   const ProfilPenggunaScreen({super.key});
 
+  Future<void> _logout(BuildContext context) async {
+    await context.read<AppState>().logout();
+    if (!context.mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, '/auth', (_) => false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
     final textTheme = Theme.of(context).textTheme;
+    final user = appState.currentUser;
     final totalWords = BisindoCurriculum.allWords.length;
-    final masteredWords = appState.completedWordIds.length;
+    final masteredWords = appState.completedWordIds
+        .where((id) => BisindoCurriculum.allWords.any((w) => w.id == id))
+        .length;
+
+    final displayName =
+        (user != null && user.name.isNotEmpty) ? user.name : 'Pengguna';
+    final displayHandle = (user != null && user.username.isNotEmpty)
+        ? '@${user.username} • Level ${appState.level}'
+        : 'Level ${appState.level}';
 
     return Scaffold(
       backgroundColor: p.surface,
@@ -27,104 +42,138 @@ class ProfilPenggunaScreen extends StatelessWidget {
             const IsyaraGamifiedHeader(),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Identity Card
-                    Semantics(
-                      label: 'Identitas Pengguna',
-                      child: Row(
-                        children: [
-                          const IsyaraMascotAvatar(size: 80),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Nadia Putri',
-                                  style: textTheme.displaySmall?.copyWith(
-                                    color: p.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '@nadiaputri • Level ${appState.level}',
-                                  style: textTheme.bodyMedium?.copyWith(
-                                    color: p.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                    // Real Logged-In Identity Card
+                    Row(
+                      children: [
+                        Container(
+                          width: 76,
+                          height: 76,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: p.primaryContainer,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.primaryBright, width: 3),
+                            boxShadow: [
+                              BoxShadow(
+                                color: p.primaryShadow,
+                                offset: const Offset(0, 4),
+                                blurRadius: 0,
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            user?.initials ?? 'I',
+                            style: TextStyle(
+                              fontFamily: 'Fredoka',
+                              fontSize: 28,
+                              fontWeight: FontWeight.w700,
+                              color: p.onPrimaryContainer,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.displaySmall?.copyWith(
+                                  color: p.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                displayHandle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: p.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-
                     const SizedBox(height: 24),
 
-                    // 2x2 Gamified Stat Grid (IntrinsicHeight prevents overflow at 150% scale)
-                    Semantics(
-                      label: 'Statistik Belajar',
-                      child: Column(
-                        children: [
-                          IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  child: _StatCard(
-                                    icon: Icons.local_fire_department_rounded,
-                                    iconColor: p.streak,
-                                    value: '${appState.streak}',
-                                    label: 'Hari Streak',
+                    // 2x2 Interactive Stat Grid
+                    Column(
+                      children: [
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _StatCard(
+                                  icon: Icons.local_fire_department_rounded,
+                                  iconColor: p.streak,
+                                  value: '${appState.streak}',
+                                  label: 'Hari Streak',
+                                  onTap: () =>
+                                      Navigator.pushNamed(context, '/streak'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _StatCard(
+                                  icon: Icons.bolt_rounded,
+                                  iconColor: p.bee,
+                                  value: '${appState.xp}',
+                                  label: 'Total XP',
+                                  onTap: () => Navigator.pushNamed(
+                                    context,
+                                    '/leaderboard',
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _StatCard(
-                                    icon: Icons.bolt_rounded,
-                                    iconColor: p.bee,
-                                    value: '${appState.xp}',
-                                    label: 'Total XP',
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 12),
-                          IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  child: _StatCard(
-                                    icon: Icons.check_circle_rounded,
-                                    iconColor: p.primary,
-                                    value: '$masteredWords/$totalWords',
-                                    label: 'Kosakata',
+                        ),
+                        const SizedBox(height: 12),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _StatCard(
+                                  icon: Icons.check_circle_rounded,
+                                  iconColor: p.primary,
+                                  value: '$masteredWords/$totalWords',
+                                  label: 'Kosakata',
+                                  onTap: () =>
+                                      Navigator.pushNamed(context, '/kamus'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _StatCard(
+                                  icon: Icons.emoji_events_rounded,
+                                  iconColor: p.beetle,
+                                  value: appState.leagueName,
+                                  label: 'Liga',
+                                  onTap: () => Navigator.pushNamed(
+                                    context,
+                                    '/leaderboard',
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _StatCard(
-                                    icon: Icons.emoji_events_rounded,
-                                    iconColor: p.beetle,
-                                    value: appState.leagueName,
-                                    label: 'Liga',
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-
                     const SizedBox(height: 24),
 
-                    // Quick Access Rows
+                    // Clean Navigation Rows
                     _QuickAccessRow(
                       icon: Icons.accessibility_new_rounded,
                       iconColor: p.secondary,
@@ -144,43 +193,20 @@ class ProfilPenggunaScreen extends StatelessWidget {
                     _QuickAccessRow(
                       icon: Icons.graphic_eq_rounded,
                       iconColor: p.streak,
-                      label: 'FeelSound Radar & Musik Taktil',
+                      label: 'FeelSound',
                       onTap: () => Navigator.pushNamed(context, '/feelsound'),
                     ),
+                    const SizedBox(height: 20),
 
-                    const SizedBox(height: 24),
-
-                    // Footer Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.surfaceContainer,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: p.outline, width: 2),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.verified_rounded,
-                            size: 18,
-                            color: p.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              'Isyara • AI4SDGs Lab Indonesia 2026 (Kelompok 24)',
-                              textAlign: TextAlign.center,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: p.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    IsyaraTactileButton(
+                      label: 'Keluar',
+                      icon: Icons.logout_rounded,
+                      backgroundColor: p.errorContainer,
+                      shadowColor: p.errorShadow,
+                      textColor: p.onErrorContainer,
+                      borderColor: p.error,
+                      fullWidth: true,
+                      onPressed: () => _logout(context),
                     ),
                   ],
                 ),
@@ -198,12 +224,14 @@ class _StatCard extends StatelessWidget {
   final Color iconColor;
   final String value;
   final String label;
+  final VoidCallback onTap;
 
   const _StatCard({
     required this.icon,
     required this.iconColor,
     required this.value,
     required this.label,
+    required this.onTap,
   });
 
   @override
@@ -213,6 +241,7 @@ class _StatCard extends StatelessWidget {
 
     return IsyaraCard(
       padding: const EdgeInsets.all(14),
+      onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -225,9 +254,7 @@ class _StatCard extends StatelessWidget {
               children: [
                 Text(
                   value,
-                  style: textTheme.headlineSmall?.copyWith(
-                    color: p.onSurface,
-                  ),
+                  style: textTheme.headlineSmall?.copyWith(color: p.onSurface),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -279,9 +306,7 @@ class _QuickAccessRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: textTheme.titleMedium?.copyWith(
-                    color: p.onSurface,
-                  ),
+                  style: textTheme.titleMedium?.copyWith(color: p.onSurface),
                 ),
               ),
               const SizedBox(width: 8),

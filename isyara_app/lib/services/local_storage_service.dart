@@ -6,27 +6,39 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/accessibility_settings.dart';
 import '../models/recognition_models.dart';
+import '../models/user_profile.dart';
 
 /// Privacy-by-design local storage:
-/// Only stores XP, streak, completed lesson IDs, accessibility preferences,
-/// and anonymized normalized skeleton sequences for Kamus Dialek Pribadi.
+/// Only stores local user profile metadata, XP, streak, completed lesson IDs,
+/// accessibility preferences, and anonymized skeleton sequences.
 /// Never stores raw video frames, images, or audio recordings.
 class LocalStorageService {
-  static const _kXpKey = 'isyara_xp';
-  static const _kStreakKey = 'isyara_streak';
-  static const _kLastPracticeDateKey = 'isyara_last_practice_date';
-  static const _kCompletedWordsKey = 'isyara_completed_words';
+  static const _kAccountsKey = 'isyara_accounts_v1';
+  static const _kCurrentUserKey = 'isyara_current_user_v1';
   static const _kSettingsKey = 'isyara_accessibility_settings';
 
   SharedPreferences? _prefs;
   Database? _db;
+
+  // In-memory fallbacks when running in headless widget tests without platform channels.
+  final Map<String, UserProfile> _memoryAccounts = {};
+  String? _memoryCurrentUser;
+  final Map<String, int> _memoryXp = {};
+  final Map<String, int> _memoryStreak = {};
+  final Map<String, String> _memoryLastDate = {};
+  final Map<String, Set<String>> _memoryPracticeDates = {};
+  final Map<String, Set<String>> _memoryCompletedWords = {};
+  AccessibilitySettings _memorySettings = const AccessibilitySettings();
+
   final List<CustomDialectEntry> _memoryDialects = [];
   int _memoryNextId = 1;
 
   Future<void> init() async {
     try {
       _prefs ??= await SharedPreferences.getInstance();
-    } catch (_) {}
+    } catch (_) {
+      _prefs = null;
+    }
     if (_db == null) {
       try {
         final dbDir = await getDatabasesPath();
@@ -52,51 +64,154 @@ class LocalStorageService {
     }
   }
 
-  int getXp() => _prefs?.getInt(_kXpKey) ?? 340;
-
-  Future<void> setXp(int xp) async {
-    await _prefs?.setInt(_kXpKey, xp);
-  }
-
-  int getStreak() => _prefs?.getInt(_kStreakKey) ?? 7;
-
-  Future<void> setStreak(int streak) async {
-    await _prefs?.setInt(_kStreakKey, streak);
-  }
-
-  String? getLastPracticeDate() => _prefs?.getString(_kLastPracticeDateKey);
-
-  Future<void> setLastPracticeDate(String isoDate) async {
-    await _prefs?.setString(_kLastPracticeDateKey, isoDate);
-  }
-
-  Set<String> getCompletedWords() {
-    final list = _prefs?.getStringList(_kCompletedWordsKey);
-    if (list == null) {
-      return {'halo', 'terima_kasih'};
+  /// Salted deterministic password digest so plaintext passwords are never saved.
+  static String hashPassword(String username, String password) {
+    final input = '${username.trim().toLowerCase()}::$password::isyara_local';
+    var h1 = 0x811c9dc5;
+    var h2 = 0x9e3779b9;
+    for (var round = 0; round < 32; round++) {
+      for (final code in utf8.encode(input)) {
+        h1 ^= (code + round) & 0xff;
+        h1 = (h1 * 0x01000193) & 0xffffffff;
+        h2 ^= (h1 >> 3) ^ (code << (round % 5));
+        h2 = ((h2 << 7) | ((h2 >> 25) & 0x7f)) & 0xffffffff;
+      }
     }
-    return list.toSet();
+    return '${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}';
   }
 
-  Future<void> setCompletedWords(Set<String> words) async {
-    await _prefs?.setStringList(_kCompletedWordsKey, words.toList());
+  String _userScope(String username) => username.trim().toLowerCase();
+
+  Map<String, UserProfile> getAccounts() {
+    final raw = _prefs?.getString(_kAccountsKey);
+    if (raw == null || raw.isEmpty) {
+      return Map<String, UserProfile>.from(_memoryAccounts);
+    }
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final out = <String, UserProfile>{};
+      for (final entry in decoded.entries) {
+        if (entry.value is Map<String, dynamic>) {
+          final profile = UserProfile.fromMap(
+            entry.value as Map<String, dynamic>,
+          );
+          if (profile.username.isNotEmpty) {
+            out[profile.username] = profile;
+          }
+        }
+      }
+      return out;
+    } catch (_) {
+      return Map<String, UserProfile>.from(_memoryAccounts);
+    }
+  }
+
+  Future<void> saveAccount(UserProfile user) async {
+    final key = _userScope(user.username);
+    final accounts = getAccounts();
+    accounts[key] = user;
+    _memoryAccounts[key] = user;
+    final encoded = jsonEncode(
+      accounts.map((k, v) => MapEntry(k, v.toMap())),
+    );
+    await _prefs?.setString(_kAccountsKey, encoded);
+  }
+
+  String? getCurrentUsername() {
+    final stored = _prefs?.getString(_kCurrentUserKey);
+    if (stored != null && stored.isNotEmpty) return stored;
+    return _memoryCurrentUser;
+  }
+
+  Future<void> setCurrentUsername(String? username) async {
+    final normalized = username?.trim().toLowerCase();
+    _memoryCurrentUser =
+        (normalized == null || normalized.isEmpty) ? null : normalized;
+    if (_memoryCurrentUser == null) {
+      await _prefs?.remove(_kCurrentUserKey);
+    } else {
+      await _prefs?.setString(_kCurrentUserKey, _memoryCurrentUser!);
+    }
+  }
+
+  int getXp(String username) {
+    final u = _userScope(username);
+    return _prefs?.getInt('isyara_xp_$u') ?? _memoryXp[u] ?? 0;
+  }
+
+  Future<void> setXp(String username, int xp) async {
+    final u = _userScope(username);
+    _memoryXp[u] = xp;
+    await _prefs?.setInt('isyara_xp_$u', xp);
+  }
+
+  int getStreak(String username) {
+    final u = _userScope(username);
+    return _prefs?.getInt('isyara_streak_$u') ?? _memoryStreak[u] ?? 0;
+  }
+
+  Future<void> setStreak(String username, int streak) async {
+    final u = _userScope(username);
+    _memoryStreak[u] = streak;
+    await _prefs?.setInt('isyara_streak_$u', streak);
+  }
+
+  String? getLastPracticeDate(String username) {
+    final u = _userScope(username);
+    return _prefs?.getString('isyara_last_date_$u') ?? _memoryLastDate[u];
+  }
+
+  Future<void> setLastPracticeDate(String username, String isoDate) async {
+    final u = _userScope(username);
+    _memoryLastDate[u] = isoDate;
+    await _prefs?.setString('isyara_last_date_$u', isoDate);
+  }
+
+  Set<String> getActivePracticeDates(String username) {
+    final u = _userScope(username);
+    final list = _prefs?.getStringList('isyara_dates_$u');
+    if (list != null) return list.toSet();
+    return Set<String>.from(_memoryPracticeDates[u] ?? const {});
+  }
+
+  Future<void> setActivePracticeDates(
+    String username,
+    Set<String> dates,
+  ) async {
+    final u = _userScope(username);
+    _memoryPracticeDates[u] = Set<String>.from(dates);
+    await _prefs?.setStringList('isyara_dates_$u', dates.toList());
+  }
+
+  Set<String> getCompletedWords(String username) {
+    final u = _userScope(username);
+    final list = _prefs?.getStringList('isyara_words_$u');
+    if (list != null) return list.toSet();
+    return Set<String>.from(_memoryCompletedWords[u] ?? const {});
+  }
+
+  Future<void> setCompletedWords(String username, Set<String> words) async {
+    final u = _userScope(username);
+    _memoryCompletedWords[u] = Set<String>.from(words);
+    await _prefs?.setStringList('isyara_words_$u', words.toList());
   }
 
   AccessibilitySettings getSettings() {
     final raw = _prefs?.getString(_kSettingsKey);
     if (raw == null || raw.isEmpty) {
-      return const AccessibilitySettings();
+      return _memorySettings;
     }
     try {
       return AccessibilitySettings.fromMap(
         jsonDecode(raw) as Map<String, dynamic>,
       );
     } catch (_) {
-      return const AccessibilitySettings();
+      return _memorySettings;
     }
   }
 
   Future<void> saveSettings(AccessibilitySettings settings) async {
+    _memorySettings = settings;
     await _prefs?.setString(_kSettingsKey, jsonEncode(settings.toMap()));
   }
 

@@ -13,6 +13,7 @@ import '../services/sign_recognition_service.dart';
 import '../services/tts_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
+import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
 class ModeJembatanKomunikasiScreen extends StatefulWidget {
@@ -29,65 +30,45 @@ class _ModeJembatanKomunikasiScreenState
     'Halo',
     'Terima Kasih',
     'Tolong',
-    'Maaf',
-    'Permisi',
-  ];
-
-  static const List<({String label, String gloss, NmmMarker nmm})>
-      _demoGlossChips = [
-    (label: 'Halo', gloss: 'HALO', nmm: NmmMarker.neutral),
-    (label: 'Permisi', gloss: 'PERMISI', nmm: NmmMarker.neutral),
-    (label: 'Di Mana', gloss: 'DIMANA', nmm: NmmMarker.question),
-    (label: 'Terima Kasih', gloss: 'TERIMA KASIH', nmm: NmmMarker.neutral),
-    (label: 'Tolong', gloss: 'TOLONG', nmm: NmmMarker.neutral),
-    (label: 'Tidak', gloss: 'TIDAK', nmm: NmmMarker.negation),
-  ];
-
-  static const List<String> _simulationCycleIds = [
-    'permisi',
-    'dimana',
-    'terima_kasih',
-    'tolong',
   ];
 
   int _activeTab = 0;
 
-  // Services
   SignRecognitionService? _recognitionService;
   late GlossRewriterService _rewriter;
   late TtsService _tts;
 
-  // Camera & Live Sign-to-Text state
   CameraController? _cameraController;
   bool _cameraReady = false;
-  bool _cameraAttempted = false;
-  List<Offset> _latestHandPoints = const [];
+  List<List<Offset>> _latestHands2D = const [];
+  double? _frameAspectRatio;
   final List<String> _glossTokens = [];
   NmmMarker _lastNmm = NmmMarker.neutral;
   String _translatedText = '';
   String? _lastStreamGloss;
   DateTime? _lastStreamAt;
-  bool _isSimulating = false;
-  int _simulationIndex = 0;
 
   StreamSubscription<LandmarkFrame>? _landmarkSub;
   StreamSubscription<SignRecognitionResult>? _resultSub;
 
-  // Text-to-Sign state
   late final TextEditingController _textController;
   List<String> _outputGlosses = const [];
-  int _selectedGlossIndex = 0;
   double _playbackSpeed = 1.0;
 
   @override
   void initState() {
     super.initState();
     _textController = TextEditingController(text: 'Terima kasih banyak');
-    _rewriter = _readOrFallback(() => context.read<GlossRewriterService>(),
-        fallback: GlossRewriterService());
-    _tts = _readOrFallback(() => context.read<TtsService>(),
-        fallback: TtsService());
-    _recognitionService = _readOrNull(() => context.read<SignRecognitionService>());
+    _rewriter = _readOrFallback(
+      () => context.read<GlossRewriterService>(),
+      fallback: GlossRewriterService(),
+    );
+    _tts = _readOrFallback(
+      () => context.read<TtsService>(),
+      fallback: TtsService(),
+    );
+    _recognitionService =
+        _readOrNull(() => context.read<SignRecognitionService>());
 
     _syncTextToSign(_textController.text);
     _attachRecognitionStreams();
@@ -117,7 +98,8 @@ class _ModeJembatanKomunikasiScreenState
     _landmarkSub = service.landmarkStream.listen((frame) {
       if (!mounted) return;
       setState(() {
-        _latestHandPoints = frame.handPoints2D;
+        _latestHands2D = frame.hands2D;
+        _frameAspectRatio = frame.frameAspectRatio;
       });
     });
 
@@ -154,12 +136,7 @@ class _ModeJembatanKomunikasiScreenState
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
-        if (mounted) {
-          setState(() {
-            _cameraReady = false;
-            _cameraAttempted = true;
-          });
-        }
+        if (mounted) setState(() => _cameraReady = false);
         return;
       }
 
@@ -182,26 +159,19 @@ class _ModeJembatanKomunikasiScreenState
       }
 
       _cameraController = controller;
-      setState(() {
-        _cameraReady = true;
-        _cameraAttempted = true;
-      });
+      setState(() => _cameraReady = true);
 
       try {
         await controller.startImageStream((image) {
           _recognitionService?.processCameraImage(
             image,
             front.sensorOrientation,
+            isFrontCamera: front.lensDirection == CameraLensDirection.front,
           );
         });
       } catch (_) {}
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _cameraReady = false;
-          _cameraAttempted = true;
-        });
-      }
+      if (mounted) setState(() => _cameraReady = false);
     }
   }
 
@@ -244,57 +214,6 @@ class _ModeJembatanKomunikasiScreenState
     });
   }
 
-  Future<void> _simulateSign({
-    BisindoWord? word,
-    String? fallbackGloss,
-    NmmMarker? overrideNmm,
-  }) async {
-    if (_isSimulating) return;
-    setState(() => _isSimulating = true);
-    HapticFeedback.selectionClick();
-
-    final target = word ??
-        BisindoCurriculum.findById(
-          _simulationCycleIds[_simulationIndex % _simulationCycleIds.length],
-        );
-    if (word == null) {
-      _simulationIndex++;
-    }
-
-    try {
-      final service = _recognitionService;
-      if (service != null) {
-        final beforeCount = _glossTokens.length;
-        // Clear duplicate throttle so explicit simulation taps always register.
-        _lastStreamGloss = null;
-        final res = await service.runInteractivePreviewCheck(
-          targetWord: target,
-          overrideNmm: overrideNmm,
-        );
-        if (mounted && _glossTokens.length == beforeCount) {
-          _appendGlossToken(
-            fallbackGloss ?? res.gloss,
-            nmm: overrideNmm ?? res.nmm,
-          );
-        }
-      } else {
-        _appendGlossToken(
-          fallbackGloss ?? target.gloss,
-          nmm: overrideNmm ?? target.expectedNmm,
-        );
-      }
-    } catch (_) {
-      _appendGlossToken(
-        fallbackGloss ?? target.gloss,
-        nmm: overrideNmm ?? target.expectedNmm,
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSimulating = false);
-      }
-    }
-  }
-
   void _clearTranslation() {
     HapticFeedback.lightImpact();
     _recognitionService?.clearBuffer();
@@ -302,7 +221,6 @@ class _ModeJembatanKomunikasiScreenState
       _glossTokens.clear();
       _lastNmm = NmmMarker.neutral;
       _translatedText = '';
-      _latestHandPoints = const [];
       _lastStreamGloss = null;
       _lastStreamAt = null;
     });
@@ -310,14 +228,7 @@ class _ModeJembatanKomunikasiScreenState
 
   Future<void> _speakTranslation() async {
     final text = _translatedText.trim();
-    if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Peragakan atau simulasi isyarat terlebih dahulu.'),
-        ),
-      );
-      return;
-    }
+    if (text.isEmpty) return;
     HapticFeedback.mediumImpact();
     await _tts.speak(text);
   }
@@ -326,9 +237,6 @@ class _ModeJembatanKomunikasiScreenState
     final glosses = _rewriter.rewriteIndonesianToGloss(raw);
     setState(() {
       _outputGlosses = glosses;
-      if (_selectedGlossIndex >= _outputGlosses.length) {
-        _selectedGlossIndex = 0;
-      }
     });
   }
 
@@ -336,8 +244,7 @@ class _ModeJembatanKomunikasiScreenState
     if (_outputGlosses.isEmpty) {
       return BisindoCurriculum.findById('terima_kasih');
     }
-    final idx = _selectedGlossIndex.clamp(0, _outputGlosses.length - 1);
-    final gloss = _outputGlosses[idx];
+    final gloss = _outputGlosses.first;
     final match = BisindoCurriculum.findByLabelOrGloss(gloss);
     if (match != null) return match;
 
@@ -348,8 +255,8 @@ class _ModeJembatanKomunikasiScreenState
       unitId: 'preview',
       category: WordCategory.umum,
       handsRequired: 1,
-      description: 'Peragaan isyarat untuk kata "$gloss".',
-      coachingTip: 'Peragakan dengan jelas di depan tubuh.',
+      description: '',
+      coachingTip: '',
       iconKey: 'sign_language',
       trajectoryPoints: const [
         Offset(0.35, 0.56),
@@ -368,6 +275,7 @@ class _ModeJembatanKomunikasiScreenState
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             const IsyaraGamifiedHeader(),
@@ -406,7 +314,7 @@ class _ModeJembatanKomunikasiScreenState
         children: [
           Expanded(
             child: _ModeTabButton(
-              label: 'Isyara → Teks',
+              label: 'Isyarat → Teks',
               selected: _activeTab == 0,
               onTap: () => setState(() => _activeTab = 0),
             ),
@@ -428,123 +336,43 @@ class _ModeJembatanKomunikasiScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Camera Viewport + Privacy Badge + Skeleton Overlay
-        Container(
-          height: 216,
-          decoration: BoxDecoration(
-            color: p.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: p.outline, width: 2),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (_cameraReady && _cameraController != null)
-                FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: _cameraController!.value.previewSize?.height ?? 320,
-                    height: _cameraController!.value.previewSize?.width ?? 240,
-                    child: CameraPreview(_cameraController!),
-                  ),
-                )
-              else
-                _buildCameraFallback(p),
-              if (showSkeleton && _latestHandPoints.isNotEmpty)
-                IgnorePointer(
-                  child: CustomPaint(
-                    painter: _HandPointsOverlayPainter(
-                      points: _latestHandPoints,
-                      color: p.primaryBright,
-                    ),
-                  ),
-                ),
-              const Positioned(
-                top: 10,
-                left: 10,
-                right: 10,
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: IsyaraPrivacyBadge(),
-                ),
-              ),
-            ],
-          ),
+        // Unobstructed Camera Viewport
+        IsyaraCameraViewport(
+          controller: _cameraController,
+          isReady: _cameraReady,
+          height: 224,
+          borderColor: p.outline,
+          borderWidth: 2,
+          hands2D: _latestHands2D,
+          frameAspectRatio: _frameAspectRatio,
+          showSkeleton: showSkeleton,
         ),
-        if (!_cameraReady) ...[
-          const SizedBox(height: 12),
-          _buildSimulationBar(p),
-        ],
         const SizedBox(height: 16),
-        // High-Contrast Sign-to-Text Output Card
+
+        // Large High-Contrast Sign-to-Text Output Card (exact Stitch layout)
         IsyaraCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        'TERJEMAHAN LIVE',
-                        style: TextStyle(
-                          fontFamily: 'Nunito',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                          color: p.secondary,
-                        ),
-                      ),
-                      _NmmBadge(nmm: _lastNmm),
-                    ],
+                  Text(
+                    'TERJEMAHAN LIVE',
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: p.secondary,
+                    ),
                   ),
                   _ClearTextButton(onPressed: _clearTranslation),
                 ],
               ),
-              if (_glossTokens.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _glossTokens
-                      .map(
-                        (token) => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.surfaceContainer,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: p.outline, width: 1.5),
-                          ),
-                          child: Text(
-                            token,
-                            style: TextStyle(
-                              fontFamily: 'Nunito',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: p.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ],
               const SizedBox(height: 12),
               Text(
-                _translatedText.isEmpty
-                    ? 'Peragakan isyarat di kamera untuk diterjemahkan.'
-                    : '"$_translatedText"',
+                _translatedText.isEmpty ? '...' : '"$_translatedText"',
                 style: TextStyle(
                   fontFamily: 'Fredoka',
                   fontSize: 28,
@@ -596,90 +424,18 @@ class _ModeJembatanKomunikasiScreenState
     );
   }
 
-  Widget _buildCameraFallback(IsyaraPalette p) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 44, 16, 16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.sign_language_rounded,
-              size: 40,
-              color: p.secondary,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _cameraAttempted
-                  ? 'Kamera tidak tersedia — gunakan Simulasi Isyarat'
-                  : 'Menyiapkan kamera on-device...',
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: p.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSimulationBar(IsyaraPalette p) {
-    return IsyaraCard(
-      backgroundColor: p.surfaceContainer,
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          IsyaraTactileButton(
-            label: _isSimulating ? 'Memproses Isyarat...' : 'Simulasi Isyarat',
-            icon: Icons.play_circle_fill_rounded,
-            fullWidth: true,
-            backgroundColor: p.primary,
-            shadowColor: p.primaryShadow,
-            textColor: p.onPrimary,
-            onPressed: _isSimulating ? null : () => _simulateSign(),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _demoGlossChips.map((chip) {
-              return _DemoGlossChip(
-                label: chip.label,
-                onTap: () {
-                  final match = BisindoCurriculum.findByLabelOrGloss(chip.gloss);
-                  _simulateSign(
-                    word: match,
-                    fallbackGloss: chip.gloss,
-                    overrideNmm: chip.nmm,
-                  );
-                },
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildTextToSignPanel(IsyaraPalette p) {
     final previewWord = _resolvePreviewWord();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Quick Phrase Chips
+        // Quick Phrase Buttons
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: _quickPhrases.map((phrase) {
-            return _DemoGlossChip(
+            return _QuickPhraseButton(
               label: phrase,
               onTap: () {
                 HapticFeedback.selectionClick();
@@ -687,13 +443,13 @@ class _ModeJembatanKomunikasiScreenState
                 _textController.selection = TextSelection.fromPosition(
                   TextPosition(offset: phrase.length),
                 );
-                _selectedGlossIndex = 0;
                 _syncTextToSign(phrase);
               },
             );
           }).toList(),
         ),
         const SizedBox(height: 12),
+
         // Text Input
         TextField(
           controller: _textController,
@@ -743,74 +499,9 @@ class _ModeJembatanKomunikasiScreenState
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        // Ordered BISINDO Gloss Sequence
-        if (_outputGlosses.isNotEmpty) ...[
-          Text(
-            'URUTAN GLOSS BISINDO',
-            style: TextStyle(
-              fontFamily: 'Nunito',
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-              color: p.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: List.generate(_outputGlosses.length, (i) {
-              final selected = i == _selectedGlossIndex;
-              final gloss = _outputGlosses[i];
-              return Semantics(
-                button: true,
-                selected: selected,
-                label: 'Pratinjau isyarat $gloss',
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _selectedGlossIndex = i);
-                  },
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? p.primaryContainer : p.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: selected ? p.primaryBright : p.outline,
-                        width: 2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${i + 1}. $gloss',
-                          style: TextStyle(
-                            fontFamily: 'Nunito',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: selected
-                                ? p.onPrimaryContainer
-                                : p.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 12),
-        ],
-        // Sign Playback Card
+        const SizedBox(height: 14),
+
+        // Sign Playback Card (no extra descriptive paragraph)
         IsyaraCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -821,17 +512,6 @@ class _ModeJembatanKomunikasiScreenState
                 isPlaying: true,
                 loop: true,
                 height: 200,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                previewWord.description,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: p.onSurfaceVariant,
-                ),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -958,40 +638,6 @@ class _ModeTabButton extends StatelessWidget {
   }
 }
 
-class _NmmBadge extends StatelessWidget {
-  final NmmMarker nmm;
-
-  const _NmmBadge({required this.nmm});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = IsyaraPalette.of(context);
-    final (String label, Color bg, Color fg) = switch (nmm) {
-      NmmMarker.question => ('Tanya (?)', p.beetle, p.onBeetle),
-      NmmMarker.negation => ('Negasi (X)', p.errorContainer, p.onErrorContainer),
-      NmmMarker.neutral => ('Netral', p.surfaceContainer, p.onSurfaceVariant),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: p.isHighContrast ? Border.all(color: p.outline, width: 1.5) : null,
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'Nunito',
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          color: fg,
-        ),
-      ),
-    );
-  }
-}
-
 class _ClearTextButton extends StatelessWidget {
   final VoidCallback onPressed;
 
@@ -1094,11 +740,11 @@ class _ShortcutActionButton extends StatelessWidget {
   }
 }
 
-class _DemoGlossChip extends StatelessWidget {
+class _QuickPhraseButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _DemoGlossChip({required this.label, required this.onTap});
+  const _QuickPhraseButton({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1108,13 +754,13 @@ class _DemoGlossChip extends StatelessWidget {
       label: label,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: p.surface,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: p.outline, width: 2),
             boxShadow: [
               BoxShadow(
@@ -1136,35 +782,5 @@ class _DemoGlossChip extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _HandPointsOverlayPainter extends CustomPainter {
-  final List<Offset> points;
-  final Color color;
-
-  const _HandPointsOverlayPainter({
-    required this.points,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final fillPaint = Paint()..color = color;
-    final strokePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-
-    for (final pt in points) {
-      final offset = Offset(pt.dx * size.width, pt.dy * size.height);
-      canvas.drawCircle(offset, 5, fillPaint);
-      canvas.drawCircle(offset, 5, strokePaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _HandPointsOverlayPainter oldDelegate) {
-    return oldDelegate.points != points || oldDelegate.color != color;
   }
 }

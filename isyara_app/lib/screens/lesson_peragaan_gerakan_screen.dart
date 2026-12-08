@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/bisindo_word.dart';
 import '../theme/isyara_theme.dart';
@@ -52,7 +52,7 @@ class _LessonPeragaanGerakanScreenState
       body: SafeArea(
         child: Column(
           children: [
-            // Task Flow Header: Close + Chunky Progress Bar + XP Pill
+            // Task Flow Header: Close + Chunky Progress Bar + XP Counter
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
@@ -91,7 +91,8 @@ class _LessonPeragaanGerakanScreenState
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: p.primaryHighlight.withValues(alpha: 0.75),
+                                  color:
+                                      p.primaryHighlight.withValues(alpha: 0.75),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                               ),
@@ -102,107 +103,53 @@ class _LessonPeragaanGerakanScreenState
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: p.outline, width: 2),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.bolt_rounded, color: p.bee, size: 18),
-                        const SizedBox(width: 4),
-                        Text(
-                          '+${word.xpReward} XP',
-                          style: TextStyle(
-                            fontFamily: 'Nunito',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: p.onSurface,
-                          ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.bolt_rounded, color: p.bee, size: 22),
+                      const SizedBox(width: 2),
+                      Text(
+                        '+${word.xpReward}',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: p.onSurface,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
 
-            // Scrollable Main Demonstration
+            // Main Demonstration Content
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Word Title + Hands Pill
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'KOSAKATA BARU',
-                                style: TextStyle(
-                                  fontFamily: 'Nunito',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                  color: p.secondary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                word.label,
-                                style: Theme.of(context).textTheme.displaySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.surfaceContainer,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: p.outline, width: 2),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.front_hand_rounded,
-                                size: 18,
-                                color: p.secondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                word.handsLabel,
-                                style: TextStyle(
-                                  fontFamily: 'Nunito',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: p.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'KOSAKATA BARU',
+                      style: TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: p.secondary,
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 2),
+                    Text(
+                      word.label,
+                      style: Theme.of(context).textTheme.displaySmall,
+                    ),
+                    const SizedBox(height: 18),
 
-                    // Elevated Demonstration Card
+                    // Clean Stitch Demonstration Card
                     IsyaraCard(
                       padding: EdgeInsets.zero,
                       child: Column(
@@ -211,18 +158,18 @@ class _LessonPeragaanGerakanScreenState
                           Stack(
                             children: [
                               Padding(
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.all(16),
                                 child: IsyaraSignIllustration(
                                   word: word,
                                   speed: _speed,
                                   isPlaying: _isPlaying,
                                   loop: _loop,
-                                  height: 220,
+                                  height: 240,
                                 ),
                               ),
                               Positioned(
-                                bottom: 12,
-                                right: 12,
+                                bottom: 14,
+                                right: 14,
                                 child: Semantics(
                                   button: true,
                                   label: _isPlaying
@@ -280,64 +227,29 @@ class _LessonPeragaanGerakanScreenState
                                 bottom: Radius.circular(18),
                               ),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 6,
+                                  runSpacing: 6,
                                   children: [
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        for (final spd in [0.5, 0.75, 1.0])
-                                          _SpeedChipButton(
-                                            label: spd == 0.75
-                                                ? '0.75x'
-                                                : '${spd.toStringAsFixed(1)}x',
-                                            selected: _speed == spd,
-                                            onTap: () => _setSpeed(spd),
-                                          ),
-                                      ],
-                                    ),
-                                    _LoopToggleButton(
-                                      active: _loop,
-                                      onTap: _toggleLoop,
-                                    ),
+                                    for (final spd in [0.5, 0.75, 1.0])
+                                      _SpeedChipButton(
+                                        label: spd == 0.75
+                                            ? '0.75x'
+                                            : '${spd.toStringAsFixed(1)}x',
+                                        selected: _speed == spd,
+                                        onTap: () => _setSpeed(spd),
+                                      ),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: p.surface,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: p.outline, width: 1.5),
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(
-                                        Icons.info_outline_rounded,
-                                        size: 20,
-                                        color: p.secondary,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          word.description,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(color: p.onSurface),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                _LoopToggleButton(
+                                  active: _loop,
+                                  onTap: _toggleLoop,
                                 ),
                               ],
                             ),

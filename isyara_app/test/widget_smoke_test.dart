@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:isyara_app/main.dart';
 import 'package:isyara_app/screens/feelsound_musik_taktil_screen.dart';
+import 'package:isyara_app/screens/leaderboard_screen.dart';
 import 'package:isyara_app/screens/mode_jembatan_komunikasi_screen.dart';
 import 'package:isyara_app/screens/mode_meja_bicara_screen.dart';
 import 'package:isyara_app/screens/pengaturan_aksesibilitas_screen.dart';
+import 'package:isyara_app/screens/streak_screen.dart';
 import 'package:isyara_app/services/feelsound_service.dart';
 import 'package:isyara_app/services/gloss_rewriter_service.dart';
 import 'package:isyara_app/services/local_storage_service.dart';
@@ -20,6 +22,7 @@ Widget _wrapWithAppProviders({
   required AppState appState,
   required Widget child,
   bool highContrast = false,
+  double textScale = 1.0,
 }) {
   return MultiProvider(
     providers: [
@@ -39,6 +42,13 @@ Widget _wrapWithAppProviders({
     ],
     child: MaterialApp(
       theme: highContrast ? IsyaraTheme.highContrast() : IsyaraTheme.light(),
+      builder: (context, widgetChild) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(textScale)),
+          child: widgetChild ?? const SizedBox.shrink(),
+        );
+      },
       home: child,
     ),
   );
@@ -49,7 +59,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('HomeLearningPathScreen renders Units and zero IsyaraAI text',
+  testWidgets(
+      'First launch opens AuthScreen with no pre-filled profile; registering opens clean Home',
       (tester) async {
     final storage = LocalStorageService();
     final appState = AppState(storage: storage);
@@ -66,12 +77,74 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('Sapaan Dasar'), findsOneWidget);
+    expect(appState.isAuthenticated, isFalse);
+    expect(find.text('Isyara'), findsOneWidget);
+    expect(find.text('DAFTAR'), findsNWidgets(2));
+    expect(find.text('Nadia Putri'), findsNothing);
+
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(3));
+    await tester.enterText(fields.at(0), 'Rizal Anditama');
+    await tester.enterText(fields.at(1), 'rizal');
+    await tester.enterText(fields.at(2), '12345');
+    await tester.tap(find.text('DAFTAR').last);
+    await tester.pumpAndSettle();
+
+    expect(appState.isAuthenticated, isTrue);
+    expect(appState.xp, 0);
+    expect(appState.streak, 0);
+    expect(find.text('Sapaan Dasar'), findsOneWidget);
+    expect(find.text('BISINDO'), findsNothing);
+    expect(find.textContaining('Kartu Darurat Tuli'), findsNothing);
     expect(find.textContaining('IsyaraAI'), findsNothing);
-    expect(find.text('Belajar'), findsWidgets);
+    expect(find.text('Belajar'), findsOneWidget);
     expect(find.text('Jembatan'), findsOneWidget);
     expect(find.text('Kamus'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
+
+    // Tapping unit banner displays unit switcher list with Units 1-3
+    await tester.tap(find.text('Sapaan Dasar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daftar Unit'), findsOneWidget);
+    expect(find.text('Keluarga & Identitas'), findsOneWidget);
+    expect(find.text('Layanan Publik'), findsOneWidget);
+  });
+
+  testWidgets('StreakScreen and LeaderboardScreen render cleanly at 1.5x text scale',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+    await appState.register(
+      name: 'Rizal Anditama',
+      username: 'rizal',
+      password: 'secret',
+    );
+    await appState.completeLesson('halo', 15);
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        textScale: 1.5,
+        child: const StreakScreen(),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Streak'), findsOneWidget);
+    expect(find.text('Hari Streak'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        textScale: 1.5,
+        child: const LeaderboardScreen(),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Papan Peringkat'), findsOneWidget);
+    expect(find.text('Rizal Anditama'), findsOneWidget);
+    expect(find.text('15 XP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ModeMejaBicaraScreen performs Instant Privacy Wipe',
@@ -110,7 +183,6 @@ void main() {
 
     expect(appState.settings.highContrast, isFalse);
     expect(find.text('Kontras Tinggi'), findsOneWidget);
-    expect(find.textContaining('non-medis'), findsWidgets);
 
     final firstSwitch = find.byType(Switch).first;
     await tester.tap(firstSwitch);
@@ -119,7 +191,7 @@ void main() {
     expect(appState.settings.highContrast, isTrue);
   });
 
-  testWidgets('FeelSoundMusikTaktilScreen renders in High Contrast & shows non-medical disclaimer',
+  testWidgets('FeelSoundMusikTaktilScreen renders clean Stitch layout in High Contrast',
       (tester) async {
     final appState = AppState(storage: LocalStorageService());
     await appState.init();
@@ -133,9 +205,10 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('SUB-BASS FFT'), findsOneWidget);
-    expect(find.textContaining('Catatan Non-Medis'), findsOneWidget);
-    expect(find.textContaining('Conductive EQ'), findsOneWidget);
+    expect(find.text('SUB-BASS 20–250 HZ'), findsOneWidget);
+    expect(find.text('Conductive EQ (1–3 kHz)'), findsOneWidget);
+    expect(find.text('RASAKAN GETARAN'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ModeJembatanKomunikasiScreen switches to Teks -> Isyarat tab',

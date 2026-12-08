@@ -35,6 +35,14 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
     private var poseLandmarker: PoseLandmarker? = null
     private var faceLandmarker: FaceLandmarker? = null
     private var isInitialized = false
+    private var frameCounter = 0
+
+    private val lastPose18 = DoubleArray(18)
+    private var lastBrowUp = 0.0
+    private var lastBrowDown = 0.0
+    private var lastHeadPitch = 0.0
+    private var lastHeadYaw = 0.0
+    private var lastFaceConfidence = 0.0
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -60,8 +68,9 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                         BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build()
                     )
                     .setNumHands(2)
-                    .setMinHandDetectionConfidence(0.45f)
-                    .setMinHandPresenceConfidence(0.45f)
+                    .setMinHandDetectionConfidence(0.40f)
+                    .setMinHandPresenceConfidence(0.40f)
+                    .setMinTrackingConfidence(0.40f)
                     .setRunningMode(RunningMode.IMAGE)
                     .build()
                 handLandmarker = HandLandmarker.createFromOptions(context, handOpts)
@@ -104,6 +113,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         val width = call.argument<Int>("width") ?: 0
         val height = call.argument<Int>("height") ?: 0
         val rotation = call.argument<Int>("rotation") ?: 0
+        val isFrontCamera = call.argument<Boolean>("isFrontCamera") ?: true
         val yBytes = call.argument<ByteArray>("yBytes")
         val uBytes = call.argument<ByteArray>("uBytes")
         val vBytes = call.argument<ByteArray>("vBytes")
@@ -140,8 +150,15 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                         return@execute
                     }
 
-                rotatedBitmap = if (rotation != 0) {
-                    val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+                val matrix = Matrix().apply {
+                    if (rotation != 0) {
+                        postRotate(rotation.toFloat())
+                    }
+                    if (isFrontCamera) {
+                        postScale(-1f, 1f)
+                    }
+                }
+                rotatedBitmap = if (rotation != 0 || isFrontCamera) {
                     Bitmap.createBitmap(
                         rawBitmap,
                         0,
@@ -157,91 +174,108 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
 
                 val mpImage = BitmapImageBuilder(rotatedBitmap).build()
                 val features = DoubleArray(144)
-                val handPoints2D = ArrayList<Double>(42)
+                val hands2D = ArrayList<List<Double>>(2)
 
-                // 1. Hands (21 * 3 * 2 = 126)
+                // 1. Hands (up to 2 hands * 21 landmarks * 3 = 126) on every frame
                 val handResult = handLandmarker?.detect(mpImage)
                 if (handResult != null) {
                     val hands = handResult.landmarks()
                     for (h in 0 until minOf(2, hands.size)) {
                         val lmList = hands[h]
                         val base = h * 63
+                        val pts = ArrayList<Double>(42)
                         for (i in 0 until minOf(21, lmList.size)) {
                             val lm = lmList[i]
                             features[base + i * 3] = lm.x().toDouble()
                             features[base + i * 3 + 1] = lm.y().toDouble()
                             features[base + i * 3 + 2] = lm.z().toDouble()
-                            if (h == 0) {
-                                handPoints2D.add(lm.x().toDouble())
-                                handPoints2D.add(lm.y().toDouble())
+                            pts.add(lm.x().toDouble())
+                            pts.add(lm.y().toDouble())
+                        }
+                        hands2D.add(pts)
+                    }
+                }
+
+                val runHeavyModels = (frameCounter % 2 == 0)
+                frameCounter++
+
+                // 2. Upper Pose (6 landmarks: 11..16 = 18 floats) every 2nd frame
+                if (runHeavyModels) {
+                    val poseResult = poseLandmarker?.detect(mpImage)
+                    if (poseResult != null && poseResult.landmarks().isNotEmpty()) {
+                        val pose = poseResult.landmarks()[0]
+                        val upperIndices = intArrayOf(11, 12, 13, 14, 15, 16)
+                        for (idxPos in upperIndices.indices) {
+                            val lmIdx = upperIndices[idxPos]
+                            if (lmIdx < pose.size) {
+                                val lm = pose[lmIdx]
+                                lastPose18[idxPos * 3] = lm.x().toDouble()
+                                lastPose18[idxPos * 3 + 1] = lm.y().toDouble()
+                                lastPose18[idxPos * 3 + 2] = lm.z().toDouble()
                             }
                         }
                     }
                 }
-
-                // 2. Upper Pose (6 landmarks: 11..16 = 18 floats)
-                val poseResult = poseLandmarker?.detect(mpImage)
-                if (poseResult != null && poseResult.landmarks().isNotEmpty()) {
-                    val pose = poseResult.landmarks()[0]
-                    val upperIndices = intArrayOf(11, 12, 13, 14, 15, 16)
-                    for (idxPos in upperIndices.indices) {
-                        val lmIdx = upperIndices[idxPos]
-                        if (lmIdx < pose.size) {
-                            val lm = pose[lmIdx]
-                            features[126 + idxPos * 3] = lm.x().toDouble()
-                            features[126 + idxPos * 3 + 1] = lm.y().toDouble()
-                            features[126 + idxPos * 3 + 2] = lm.z().toDouble()
-                        }
-                    }
+                for (i in 0 until 18) {
+                    features[126 + i] = lastPose18[i]
                 }
 
-                // 3. Face Non-Manual Markers (NMM: brow + head pitch/yaw)
-                var browUp = 0.0
-                var browDown = 0.0
-                var headPitch = 0.0
-                var headYaw = 0.0
-                var faceConfidence = 0.0
+                // 3. Face Non-Manual Markers (NMM: brow + head pitch/yaw) every 2nd frame
+                if (runHeavyModels) {
+                    var browUp = 0.0
+                    var browDown = 0.0
+                    var headPitch = 0.0
+                    var headYaw = 0.0
+                    var faceConfidence = 0.0
 
-                val faceResult = faceLandmarker?.detect(mpImage)
-                if (faceResult != null && faceResult.faceLandmarks().isNotEmpty()) {
-                    faceConfidence = 0.9
-                    val blendOpt = faceResult.faceBlendshapes()
-                    if (blendOpt.isPresent && blendOpt.get().isNotEmpty()) {
-                        val cats = blendOpt.get()[0]
-                        var downSum = 0.0
-                        var downCount = 0
-                        for (c in cats) {
-                            when (c.categoryName()) {
-                                "browInnerUp" -> browUp = maxOf(browUp, c.score().toDouble())
-                                "browOuterUpLeft", "browOuterUpRight" ->
-                                    browUp = maxOf(browUp, c.score().toDouble())
-                                "browDownLeft", "browDownRight" -> {
-                                    downSum += c.score().toDouble()
-                                    downCount++
+                    val faceResult = faceLandmarker?.detect(mpImage)
+                    if (faceResult != null && faceResult.faceLandmarks().isNotEmpty()) {
+                        faceConfidence = 0.9
+                        val blendOpt = faceResult.faceBlendshapes()
+                        if (blendOpt.isPresent && blendOpt.get().isNotEmpty()) {
+                            val cats = blendOpt.get()[0]
+                            var downSum = 0.0
+                            var downCount = 0
+                            for (c in cats) {
+                                when (c.categoryName()) {
+                                    "browInnerUp" -> browUp = maxOf(browUp, c.score().toDouble())
+                                    "browOuterUpLeft", "browOuterUpRight" ->
+                                        browUp = maxOf(browUp, c.score().toDouble())
+                                    "browDownLeft", "browDownRight" -> {
+                                        downSum += c.score().toDouble()
+                                        downCount++
+                                    }
                                 }
                             }
+                            if (downCount > 0) browDown = downSum / downCount
                         }
-                        if (downCount > 0) browDown = downSum / downCount
-                    }
 
-                    val matOpt = faceResult.facialTransformationMatrixes()
-                    if (matOpt.isPresent && matOpt.get().isNotEmpty()) {
-                        val m = matOpt.get()[0]
-                        if (m.size >= 11) {
-                            headPitch = Math.toDegrees(asin((-m[6]).toDouble().coerceIn(-1.0, 1.0)))
-                            headYaw = Math.toDegrees(atan2(m[2].toDouble(), m[10].toDouble()))
+                        val matOpt = faceResult.facialTransformationMatrixes()
+                        if (matOpt.isPresent && matOpt.get().isNotEmpty()) {
+                            val m = matOpt.get()[0]
+                            if (m.size >= 11) {
+                                headPitch = Math.toDegrees(asin((-m[6]).toDouble().coerceIn(-1.0, 1.0)))
+                                headYaw = Math.toDegrees(atan2(m[2].toDouble(), m[10].toDouble()))
+                            }
                         }
                     }
+                    lastBrowUp = browUp
+                    lastBrowDown = browDown
+                    lastHeadPitch = headPitch
+                    lastHeadYaw = headYaw
+                    lastFaceConfidence = faceConfidence
                 }
 
                 val payload = hashMapOf<String, Any>(
                     "features144" to features.toList(),
-                    "handPoints2D" to handPoints2D,
-                    "browUp" to browUp,
-                    "browDown" to browDown,
-                    "headPitch" to headPitch,
-                    "headYaw" to headYaw,
-                    "faceConfidence" to faceConfidence
+                    "hands2D" to hands2D,
+                    "imageWidth" to rotatedBitmap.width,
+                    "imageHeight" to rotatedBitmap.height,
+                    "browUp" to lastBrowUp,
+                    "browDown" to lastBrowDown,
+                    "headPitch" to lastHeadPitch,
+                    "headYaw" to lastHeadYaw,
+                    "faceConfidence" to lastFaceConfidence
                 )
                 mainHandler.post { result.success(payload) }
             } catch (e: Exception) {

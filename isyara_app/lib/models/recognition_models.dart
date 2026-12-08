@@ -35,11 +35,14 @@ class NmmSignal {
 }
 
 class LandmarkFrame {
-  /// 144 features: 21*3 left hand + 21*3 right hand + 6*3 upper pose
+  /// 144 features: 21*3 hand 1 + 21*3 hand 2 + 6*3 upper pose
   final List<double> features144;
 
-  /// Normalized 2D overlay points (0..1) for primary/secondary hands
-  final List<Offset> handPoints2D;
+  /// Normalized 2D overlay points (0..1) per detected hand (up to 2 hands)
+  final List<List<Offset>> hands2D;
+
+  /// Aspect ratio (width / height) of the upright camera analysis frame
+  final double? frameAspectRatio;
 
   /// Facial Non-Manual Marker signal
   final NmmSignal nmmSignal;
@@ -49,12 +52,15 @@ class LandmarkFrame {
 
   const LandmarkFrame({
     required this.features144,
-    required this.handPoints2D,
+    required this.hands2D,
+    this.frameAspectRatio,
     required this.nmmSignal,
     required this.timestampMs,
   });
 
-  bool get hasHand => handPoints2D.isNotEmpty;
+  List<Offset> get handPoints2D => hands2D.expand((h) => h).toList();
+  bool get hasHand => hands2D.any((h) => h.isNotEmpty);
+  int get detectedHandCount => hands2D.where((h) => h.isNotEmpty).length;
 }
 
 class SignRecognitionResult {

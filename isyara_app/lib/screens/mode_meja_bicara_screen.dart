@@ -17,7 +17,6 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   static const List<({String label, String message})> _listenerQuickChips = [
     (label: 'Sebentar', message: 'Mohon tunggu sebentar, ya.'),
     (label: 'Silakan Duduk', message: 'Silakan duduk terlebih dahulu.'),
-    (label: 'Tunggu Antrian', message: 'Silakan tunggu nomor antrian Anda.'),
   ];
 
   static const List<({String label, String message, bool primary})>
@@ -30,11 +29,6 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
     (
       label: 'Ulangi',
       message: 'Mohon ulangi sekali lagi.',
-      primary: false,
-    ),
-    (
-      label: 'Tulis Saja',
-      message: 'Boleh tolong tuliskan saja?',
       primary: false,
     ),
   ];
@@ -100,22 +94,12 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Balas untuk Teman Tuli',
+                  'Balas',
                   style: TextStyle(
                     fontFamily: 'Fredoka',
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
                     color: p.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Teks langsung tampil besar di sisi bawah tanpa disimpan ke disk.',
-                  style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: p.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -357,8 +341,8 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                   color: p.primary,
                                 ),
                               ),
-                              Wrap(
-                                spacing: 6,
+                                Wrap(
+                                spacing: 10,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   _VoiceToggleIconButton(
@@ -368,41 +352,25 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                           !_speakDeafMessages,
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: p.primaryContainer,
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: p.isHighContrast
-                                          ? Border.all(
-                                              color: p.primaryBright,
-                                              width: 1.5,
-                                            )
-                                          : null,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.hearing_rounded,
-                                          size: 16,
-                                          color: p.onPrimaryContainer,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.hearing_rounded,
+                                        size: 18,
+                                        color: p.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Aktif',
+                                        style: TextStyle(
+                                          fontFamily: 'Nunito',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: p.primary,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'Aktif',
-                                          style: TextStyle(
-                                            fontFamily: 'Nunito',
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                            color: p.onPrimaryContainer,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),

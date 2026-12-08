@@ -23,17 +23,9 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
   FeelSoundEvent? _latestEvent;
   bool _isListening = false;
   bool _isFlashing = false;
-  int _testCycleIndex = 0;
 
   late AnimationController _flashController;
   Timer? _flashStopTimer;
-
-  static const List<SoundAlertCategory> _testCycleOrder = [
-    SoundAlertCategory.vehicleHorn,
-    SoundAlertCategory.sirenAlarm,
-    SoundAlertCategory.doorbellKnock,
-    SoundAlertCategory.voiceCall,
-  ];
 
   @override
   void initState() {
@@ -99,33 +91,14 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
       final status = await Permission.microphone.request();
       granted = status.isGranted;
     } catch (_) {
-      // Allow graceful fallback in headless/test environments without plugin.
       granted = true;
     }
 
-    if (!granted) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Izin mikrofon diperlukan untuk mengaktifkan Radar YAMNet.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
+    if (!granted) return;
 
     await feelSound.startListening();
     if (!mounted) return;
     setState(() => _isListening = feelSound.isListening);
-  }
-
-  Future<void> _triggerVibrationTest() async {
-    final feelSound = context.read<FeelSoundService>();
-    final category = _testCycleOrder[_testCycleIndex % _testCycleOrder.length];
-    _testCycleIndex++;
-    await feelSound.emitTestAlert(category);
   }
 
   @override
@@ -148,34 +121,62 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
       body: Stack(
         children: [
           SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(p, appState.settings.hapticEnabled),
-                  const SizedBox(height: 16),
-                  _buildModeSwitcher(p),
-                  const SizedBox(height: 16),
-                  _buildActiveAlertBanner(p),
-                  const SizedBox(height: 16),
-                  _buildYamnetToggleButton(p),
-                  const SizedBox(height: 16),
-                  _buildRadarStatusCard(p, feelSound),
-                  const SizedBox(height: 16),
-                  _buildPrivacyLine(p),
-                  const SizedBox(height: 12),
-                  IsyaraTactileButton(
-                    label: 'Uji Getaran',
-                    icon: Icons.graphic_eq_rounded,
-                    backgroundColor: p.primary,
-                    shadowColor: p.primaryShadow,
-                    textColor: p.onPrimary,
-                    fullWidth: true,
-                    onPressed: _triggerVibrationTest,
+            child: Column(
+              children: [
+                // Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(
+                    children: [
+                      IsyaraIconButton(
+                        icon: Icons.arrow_back_rounded,
+                        semanticLabel: 'Kembali',
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'FeelSound',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(color: p.onSurface),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildModeSwitcher(p),
+                        const SizedBox(height: 16),
+                        _buildActiveAlertBanner(p),
+                        const SizedBox(height: 16),
+                        _buildRadarListCard(p, feelSound),
+                      ],
+                    ),
+                  ),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: IsyaraTactileButton(
+                    label: _isListening ? 'Hentikan Radar' : 'Mulai Radar',
+                    icon: _isListening
+                        ? Icons.mic_off_rounded
+                        : Icons.graphic_eq_rounded,
+                    backgroundColor: _isListening ? p.error : p.primary,
+                    shadowColor:
+                        _isListening ? p.errorShadow : p.primaryShadow,
+                    textColor: _isListening ? p.onError : p.onPrimary,
+                    fullWidth: true,
+                    onPressed: _toggleYamnetRadar,
+                  ),
+                ),
+              ],
             ),
           ),
           if (_isFlashing) _buildScreenFlashOverlay(p),
@@ -206,65 +207,6 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
     );
   }
 
-  Widget _buildHeader(IsyaraPalette p, bool hapticEnabled) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IsyaraIconButton(
-              icon: Icons.arrow_back_rounded,
-              semanticLabel: 'Kembali',
-              onPressed: () => Navigator.maybePop(context),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'FeelSound',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: p.onSurface,
-                  ),
-            ),
-          ],
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: hapticEnabled ? p.primaryContainer : p.surfaceContainer,
-            borderRadius: BorderRadius.circular(999),
-            border: p.isHighContrast
-                ? Border.all(color: p.outline, width: 1.5)
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.vibration_rounded,
-                size: 16,
-                color: hapticEnabled ? p.onPrimaryContainer : p.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                hapticEnabled ? 'Haptic Aktif' : 'Haptic Nonaktif',
-                style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color:
-                      hapticEnabled ? p.onPrimaryContainer : p.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildModeSwitcher(IsyaraPalette p) {
     return Container(
       padding: const EdgeInsets.all(4),
@@ -279,7 +221,7 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
             child: Semantics(
               button: true,
               selected: true,
-              label: 'Mode Radar Suara aktif',
+              label: 'Radar Suara aktif',
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 alignment: Alignment.center,
@@ -314,7 +256,7 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
             child: Semantics(
               button: true,
               selected: false,
-              label: 'Pindah ke mode Musik Taktil',
+              label: 'Pindah ke Musik Taktil',
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () => Navigator.pushReplacementNamed(
@@ -359,25 +301,18 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
         ? p.onSurface
         : (isDanger ? p.onErrorContainer : p.onPrimaryContainer);
 
-    final String title = event?.title ?? 'Radar Siaga Aktif';
-    final String subtitle = event == null
-        ? (_isListening
-            ? 'Mendengarkan sekitar secara real-time di RAM'
-            : 'Ketuk salah satu kategori di bawah atau Uji Getaran')
-        : '${event.hapticSignatureName} • ${event.shouldFlashScreen ? "Flash Layar" : "Tanpa Flash"}';
+    final String title =
+        event?.title ?? (_isListening ? 'Mendengarkan' : 'Radar Siaga');
 
     return Semantics(
       liveRegion: true,
-      label: '$title. $subtitle',
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
+      label: title,
+      child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: border, width: 2.5),
+          border: Border.all(color: border, width: 2),
           boxShadow: [
             BoxShadow(
               color: border,
@@ -397,24 +332,11 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: fg,
-                        ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: fg,
-                          fontWeight: FontWeight.w800,
-                        ),
-                  ),
-                ],
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: fg,
+                    ),
               ),
             ),
           ],
@@ -423,21 +345,7 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
     );
   }
 
-  Widget _buildYamnetToggleButton(IsyaraPalette p) {
-    return IsyaraTactileButton(
-      label: _isListening
-          ? 'Hentikan Radar YAMNet'
-          : 'Mulai Radar YAMNet',
-      icon: _isListening ? Icons.mic_off_rounded : Icons.mic_rounded,
-      backgroundColor: _isListening ? p.error : p.secondary,
-      shadowColor: _isListening ? p.errorShadow : p.secondaryShadow,
-      textColor: _isListening ? p.onError : p.onSecondary,
-      fullWidth: true,
-      onPressed: _toggleYamnetRadar,
-    );
-  }
-
-  Widget _buildRadarStatusCard(
+  Widget _buildRadarListCard(
     IsyaraPalette p,
     FeelSoundService feelSound,
   ) {
@@ -447,28 +355,18 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
         label: 'Sirine & Alarm',
         icon: Icons.campaign_rounded,
         color: p.error,
-        signature: 'SOS Panjang',
       ),
       (
         category: SoundAlertCategory.vehicleHorn,
         label: 'Klakson Jalan',
         icon: Icons.directions_car_rounded,
         color: p.streak,
-        signature: '2 Denyut Kuat',
       ),
       (
         category: SoundAlertCategory.doorbellKnock,
-        label: 'Bel Pintu & Ketukan',
+        label: 'Bel Pintu',
         icon: Icons.doorbell_rounded,
         color: p.secondary,
-        signature: '3 Ketukan',
-      ),
-      (
-        category: SoundAlertCategory.voiceCall,
-        label: 'Panggilan Suara',
-        icon: Icons.record_voice_over_rounded,
-        color: p.beetle,
-        signature: 'Getar Singkat',
       ),
     ];
 
@@ -482,7 +380,7 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
             children: [
               Semantics(
                 button: true,
-                label: 'Uji getaran ${row.label}, pola ${row.signature}',
+                label: row.label,
                 child: InkWell(
                   borderRadius: BorderRadius.vertical(
                     top: i == 0 ? const Radius.circular(18) : Radius.zero,
@@ -496,55 +394,29 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
-                        vertical: 12,
+                        vertical: 14,
                       ),
                       child: Row(
                         children: [
                           Icon(row.icon, size: 24, color: row.color),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  row.label,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(color: p.onSurface),
-                                ),
-                                Text(
-                                  'Pola: ${row.signature} • Ketuk untuk uji',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
-                                      ?.copyWith(color: p.onSurfaceVariant),
-                                ),
-                              ],
+                            child: Text(
+                              row.label,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(color: p.onSurface),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isActive
-                                  ? p.errorContainer
-                                  : p.primaryContainer,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              isActive ? 'Terdeteksi' : 'Siaga',
-                              style: TextStyle(
-                                fontFamily: 'Nunito',
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: isActive
-                                    ? p.onErrorContainer
-                                    : p.onPrimaryContainer,
-                              ),
+                          Text(
+                            isActive ? 'Terdeteksi' : 'Siaga',
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: isActive ? p.error : p.primary,
                             ),
                           ),
                         ],
@@ -558,32 +430,6 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
             ],
           );
         }),
-      ),
-    );
-  }
-
-  Widget _buildPrivacyLine(IsyaraPalette p) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: p.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.outline, width: 2),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.lock_rounded, size: 18, color: p.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Audio 16 kHz diproses di RAM, tidak direkam',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: p.onSurface,
-                    fontWeight: FontWeight.w800,
-                  ),
-            ),
-          ),
-        ],
       ),
     );
   }

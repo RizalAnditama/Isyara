@@ -266,7 +266,7 @@ class IsyaraCard extends StatelessWidget {
   }
 }
 
-/// Shared Gamified Top Bar: BISINDO pill, Streak pill, XP pill, Accessibility shortcut.
+/// Shared Duolingo-style Top Bar: tappable Streak & Leaderboard counters, Accessibility button.
 class IsyaraGamifiedHeader extends StatelessWidget {
   const IsyaraGamifiedHeader({super.key});
 
@@ -274,45 +274,34 @@ class IsyaraGamifiedHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
+    final hasStreak = appState.streak > 0;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: p.surface,
         border: Border(bottom: BorderSide(color: p.outline, width: 2)),
       ),
       child: Row(
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _StatusPill(
-                    icon: Icons.sign_language_rounded,
-                    iconColor: p.secondary,
-                    label: 'BISINDO',
-                    backgroundColor: p.surfaceContainer,
-                  ),
-                  const SizedBox(width: 8),
-                  _StatusPill(
-                    icon: Icons.local_fire_department_rounded,
-                    iconColor: p.streak,
-                    label: '${appState.streak}',
-                    semanticLabel: 'Streak ${appState.streak} hari',
-                  ),
-                  const SizedBox(width: 8),
-                  _StatusPill(
-                    icon: Icons.bolt_rounded,
-                    iconColor: p.bee,
-                    label: '${appState.xp}',
-                    semanticLabel: '${appState.xp} XP',
-                  ),
-                ],
-              ),
-            ),
+          _HeaderMetricButton(
+            icon: Icons.local_fire_department_rounded,
+            iconColor: hasStreak ? p.streak : p.disabled,
+            value: '${appState.streak}',
+            valueColor: hasStreak ? p.streak : p.onSurfaceVariant,
+            semanticLabel: 'Streak ${appState.streak} hari',
+            onTap: () => Navigator.pushNamed(context, '/streak'),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
+          _HeaderMetricButton(
+            icon: Icons.emoji_events_rounded,
+            iconColor: p.bee,
+            value: '${appState.xp}',
+            valueColor: p.onSurface,
+            semanticLabel: '${appState.xp} XP, Papan Peringkat',
+            onTap: () => Navigator.pushNamed(context, '/leaderboard'),
+          ),
+          const Spacer(),
           IsyaraIconButton(
             icon: Icons.accessibility_new_rounded,
             semanticLabel: 'Pengaturan Aksesibilitas',
@@ -324,48 +313,54 @@ class IsyaraGamifiedHeader extends StatelessWidget {
   }
 }
 
-class _StatusPill extends StatelessWidget {
+class _HeaderMetricButton extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
-  final String label;
-  final Color? backgroundColor;
-  final String? semanticLabel;
+  final String value;
+  final Color valueColor;
+  final String semanticLabel;
+  final VoidCallback onTap;
 
-  const _StatusPill({
+  const _HeaderMetricButton({
     required this.icon,
     required this.iconColor,
-    required this.label,
-    this.backgroundColor,
-    this.semanticLabel,
+    required this.value,
+    required this.valueColor,
+    required this.semanticLabel,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final p = IsyaraPalette.of(context);
     return Semantics(
-      label: semanticLabel ?? label,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: backgroundColor ?? p.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: p.outline, width: 2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: iconColor, size: 18),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: p.onSurface,
+      button: true,
+      label: semanticLabel,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: iconColor, size: 26),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: valueColor,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -458,49 +453,6 @@ class IsyaraBottomNav extends StatelessWidget {
             );
           }),
         ),
-      ),
-    );
-  }
-}
-
-/// On-device Privacy Badge shown on camera/audio viewports.
-class IsyaraPrivacyBadge extends StatelessWidget {
-  final String text;
-
-  const IsyaraPrivacyBadge({
-    super.key,
-    this.text = 'On-Device AI • Video Tidak Disimpan',
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = IsyaraPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: p.surface.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: p.outline, width: 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.lock_rounded, size: 14, color: p.primary),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: p.onSurface,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -642,32 +594,6 @@ class _IsyaraSignIllustrationState extends State<IsyaraSignIllustration>
               word: widget.word,
               progress: _controller.value,
               palette: p,
-            ),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.surfaceContainer,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: p.outline, width: 1.5),
-                  ),
-                  child: Text(
-                    'GLOSS: ${widget.word.gloss}',
-                    style: TextStyle(
-                      fontFamily: 'Nunito',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: p.secondary,
-                    ),
-                  ),
-                ),
-              ),
             ),
           );
         },

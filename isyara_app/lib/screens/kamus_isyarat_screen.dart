@@ -19,7 +19,7 @@ class KamusIsyaratScreen extends StatefulWidget {
 }
 
 class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
-  static const List<({ _KamusCategory id, String label })> _categories = [
+  static const List<({_KamusCategory id, String label})> _categories = [
     (id: _KamusCategory.semua, label: 'Semua'),
     (id: _KamusCategory.sapaan, label: 'Sapaan'),
     (id: _KamusCategory.keluarga, label: 'Keluarga'),
@@ -37,29 +37,14 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
     super.dispose();
   }
 
-  List<_DictionaryTileItem> _buildFilteredItems(
-    Set<String> completedIds,
-    List<CustomDialectEntry> customDialects,
-  ) {
+  List<_DictionaryTileItem> _buildFilteredItems(AppState appState) {
     final q = _query.trim().toLowerCase();
     final items = <_DictionaryTileItem>[];
 
-    // Determine first uncompleted curriculum word as the "Aktif" highlight.
-    String? activeWordId;
-    for (final w in BisindoCurriculum.allWords) {
-      if (!completedIds.contains(w.id)) {
-        activeWordId = w.id;
-        break;
-      }
-    }
-
     if (_selectedCategory == _KamusCategory.semua ||
         _selectedCategory == _KamusCategory.dialekku) {
-      for (final dialect in customDialects) {
-        final matchesQuery = q.isEmpty ||
-            dialect.word.toLowerCase().contains(q) ||
-            dialect.regionTag.toLowerCase().contains(q);
-        if (matchesQuery) {
+      for (final dialect in appState.customDialects) {
+        if (q.isEmpty || dialect.word.toLowerCase().contains(q)) {
           items.add(_DialectTileItem(dialect));
         }
       }
@@ -78,14 +63,16 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
 
         final matchesQuery = q.isEmpty ||
             word.label.toLowerCase().contains(q) ||
-            word.gloss.toLowerCase().contains(q) ||
-            word.description.toLowerCase().contains(q);
+            word.gloss.toLowerCase().contains(q);
         if (matchesQuery) {
+          final isMastered = appState.isWordCompleted(word.id);
+          final isUnlocked = appState.isWordUnlocked(word.id);
           items.add(
             _BisindoTileItem(
               word: word,
-              isMastered: completedIds.contains(word.id),
-              isActive: word.id == activeWordId,
+              isMastered: isMastered,
+              isUnlocked: isUnlocked,
+              isActive: isUnlocked && !isMastered,
             ),
           );
         }
@@ -99,14 +86,12 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
-    final filteredItems = _buildFilteredItems(
-      appState.completedWordIds,
-      appState.customDialects,
-    );
+    final filteredItems = _buildFilteredItems(appState);
 
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             const IsyaraGamifiedHeader(),
@@ -187,7 +172,7 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Horizontal Category Filter Chips (minHeight 48dp)
+                  // Category Filter Buttons
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.only(bottom: 4),
@@ -210,7 +195,6 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // 2-Column Word & Dialect Grid (IntrinsicHeight rows prevent 150% scale overflow)
                   if (filteredItems.isEmpty)
                     _buildEmptyState(p)
                   else
@@ -258,12 +242,15 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
       _BisindoTileItem b => _BisindoWordCard(
           word: b.word,
           isMastered: b.isMastered,
+          isUnlocked: b.isUnlocked,
           isActive: b.isActive,
-          onTap: () => Navigator.pushNamed(
-            context,
-            '/lesson-demo',
-            arguments: b.word,
-          ),
+          onTap: b.isUnlocked
+              ? () => Navigator.pushNamed(
+                    context,
+                    '/lesson-demo',
+                    arguments: b.word,
+                  )
+              : null,
         ),
       _DialectTileItem d => _CustomDialectCard(
           entry: d.entry,
@@ -286,9 +273,7 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            isDialekTab
-                ? 'Belum ada Dialek Pribadi tersimpan'
-                : 'Kosakata tidak ditemukan',
+            isDialekTab ? 'Belum ada Dialek' : 'Tidak ditemukan',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Fredoka',
@@ -297,22 +282,9 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
               color: p.onSurface,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            isDialekTab
-                ? 'Rekam hingga 3 sampel isyarat lokal Anda untuk dikenali secara on-device.'
-                : 'Coba kata kunci lain atau tampilkan semua kategori.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Nunito',
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: p.onSurfaceVariant,
-            ),
-          ),
           const SizedBox(height: 14),
           IsyaraTactileButton(
-            label: isDialekTab ? 'Rekam Dialek Baru' : 'Tampilkan Semua',
+            label: isDialekTab ? 'Rekam Dialek' : 'Tampilkan Semua',
             icon: isDialekTab ? Icons.add_rounded : Icons.refresh_rounded,
             fullWidth: true,
             backgroundColor: isDialekTab ? p.primary : p.secondary,
@@ -343,11 +315,13 @@ sealed class _DictionaryTileItem {
 class _BisindoTileItem extends _DictionaryTileItem {
   final BisindoWord word;
   final bool isMastered;
+  final bool isUnlocked;
   final bool isActive;
 
   const _BisindoTileItem({
     required this.word,
     required this.isMastered,
+    required this.isUnlocked,
     required this.isActive,
   });
 }
@@ -431,13 +405,13 @@ class _CategoryFilterChip extends StatelessWidget {
       label: 'Kategori $label',
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: p.isHighContrast && selected ? p.outline : borderColor,
               width: 2,
@@ -468,12 +442,14 @@ class _CategoryFilterChip extends StatelessWidget {
 class _BisindoWordCard extends StatelessWidget {
   final BisindoWord word;
   final bool isMastered;
+  final bool isUnlocked;
   final bool isActive;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _BisindoWordCard({
     required this.word,
     required this.isMastered,
+    required this.isUnlocked,
     required this.isActive,
     required this.onTap,
   });
@@ -481,18 +457,24 @@ class _BisindoWordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
-    final Color bg = isActive ? p.primaryContainer : p.surface;
+    final Color bg = !isUnlocked
+        ? p.surfaceContainer
+        : (isActive ? p.primaryContainer : p.surface);
     final Color border = isActive ? p.primaryBright : p.outline;
     final Color shadow = isActive ? p.primaryShadow : p.outline;
-    final Color titleColor = isActive ? p.onPrimaryContainer : p.onSurface;
-    final Color iconColor = isActive
-        ? p.onPrimaryContainer
-        : switch (word.category) {
-            WordCategory.sapaan => p.primary,
-            WordCategory.keluarga => p.beetle,
-            WordCategory.layanan => p.secondary,
-            WordCategory.umum => p.streak,
-          };
+    final Color titleColor = !isUnlocked
+        ? p.onSurfaceVariant
+        : (isActive ? p.onPrimaryContainer : p.onSurface);
+    final Color iconColor = !isUnlocked
+        ? p.disabled
+        : (isActive
+            ? p.onPrimaryContainer
+            : switch (word.category) {
+                WordCategory.sapaan => p.primary,
+                WordCategory.keluarga => p.beetle,
+                WordCategory.layanan => p.secondary,
+                WordCategory.umum => p.streak,
+              });
 
     return IsyaraCard(
       backgroundColor: bg,
@@ -500,7 +482,7 @@ class _BisindoWordCard extends StatelessWidget {
       shadowColor: shadow,
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 96),
+        constraints: const BoxConstraints(minHeight: 84),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -522,54 +504,28 @@ class _BisindoWordCard extends StatelessWidget {
                       color: p.primary,
                     ),
                   )
-                else if (isActive)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.primary,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Aktif',
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: p.onPrimary,
-                      ),
+                else if (!isUnlocked)
+                  Semantics(
+                    label: 'Terkunci',
+                    child: Icon(
+                      Icons.lock_rounded,
+                      size: 18,
+                      color: p.disabled,
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  word.label,
-                  style: TextStyle(
-                    fontFamily: 'Fredoka',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: titleColor,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  word.handsLabel,
-                  style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: isActive
-                        ? p.onPrimaryContainer
-                        : p.onSurfaceVariant,
-                  ),
-                ),
-              ],
+            Text(
+              word.label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Fredoka',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: titleColor,
+              ),
             ),
           ],
         ),
@@ -596,68 +552,27 @@ class _CustomDialectCard extends StatelessWidget {
       shadowColor: p.outline,
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 96),
+        constraints: const BoxConstraints(minHeight: 84),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(
-                  Icons.fingerprint_rounded,
-                  size: 26,
-                  color: p.beetle,
-                ),
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.beetle,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Few-Shot',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: p.onBeetle,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            Icon(
+              Icons.fingerprint_rounded,
+              size: 26,
+              color: p.beetle,
             ),
             const SizedBox(height: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.word,
-                  style: TextStyle(
-                    fontFamily: 'Fredoka',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: p.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${entry.regionTag} • ${entry.samples.length} sampel',
-                  style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: p.onSurfaceVariant,
-                  ),
-                ),
-              ],
+            Text(
+              entry.word,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Fredoka',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: p.onSurface,
+              ),
             ),
           ],
         ),

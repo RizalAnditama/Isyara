@@ -12,6 +12,7 @@ import '../services/fast_dtw_engine.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
+import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
 class KamusDialekPribadiScreen extends StatefulWidget {
@@ -23,23 +24,16 @@ class KamusDialekPribadiScreen extends StatefulWidget {
 }
 
 class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
-  static const List<String> _regionOptions = ['Jakarta', 'Bekasi', 'Bandung'];
-
   final TextEditingController _wordController = TextEditingController();
   final List<List<List<double>>> _recordedTakes = [];
 
-  String? _selectedRegion;
   CameraController? _cameraController;
   bool _cameraReady = false;
-  bool _cameraInitializing = true;
   bool _isRecordingTake = false;
   bool _isSaving = false;
-  bool _dialectsExpanded = true;
-  String? _cameraFallbackReason;
 
   StreamSubscription<LandmarkFrame>? _landmarkSub;
   LandmarkFrame? _latestLandmark;
-  List<Offset> _syntheticOverlayPoints = const [];
 
   @override
   void initState() {
@@ -68,24 +62,14 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
       final status = await Permission.camera.request();
       if (!status.isGranted) {
         if (!mounted) return;
-        setState(() {
-          _cameraInitializing = false;
-          _cameraReady = false;
-          _cameraFallbackReason =
-              'Izin kamera belum aktif. Mode simulasi RAM siap dipakai.';
-        });
+        setState(() => _cameraReady = false);
         return;
       }
 
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
         if (!mounted) return;
-        setState(() {
-          _cameraInitializing = false;
-          _cameraReady = false;
-          _cameraFallbackReason =
-              'Kamera tidak tersedia. Rekaman contoh tetap berjalan di RAM.';
-        });
+        setState(() => _cameraReady = false);
         return;
       }
 
@@ -107,22 +91,18 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
       }
 
       _cameraController = controller;
-      setState(() {
-        _cameraReady = true;
-        _cameraInitializing = false;
-      });
+      setState(() => _cameraReady = true);
 
       await controller.startImageStream((image) {
-        signService.processCameraImage(image, front.sensorOrientation);
+        signService.processCameraImage(
+          image,
+          front.sensorOrientation,
+          isFrontCamera: front.lensDirection == CameraLensDirection.front,
+        );
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _cameraInitializing = false;
-        _cameraReady = false;
-        _cameraFallbackReason =
-            'Pratinjau kamera offline. Simulasi kerangka 126-dim siap dipakai.';
-      });
+      setState(() => _cameraReady = false);
     }
   }
 
@@ -155,19 +135,15 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     if (_recordedTakes.length >= 3) {
       setState(() {
         _recordedTakes.clear();
-        _syntheticOverlayPoints = const [];
       });
       return;
     }
 
-    setState(() {
-      _isRecordingTake = true;
-    });
+    setState(() => _isRecordingTake = true);
 
     final signService = context.read<SignRecognitionService>();
     final takeIndex = _recordedTakes.length;
 
-    // Brief capture feedback window when live camera isn't feeding buffered frames
     var seq = signService.extractRecentHandSequence126(maxFrames: 30);
     if (seq.length < 10) {
       final wordSeed = _wordController.text.trim().isEmpty
@@ -177,12 +153,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
         seedText: wordSeed,
         takeIndex: takeIndex,
       );
-      if (mounted) {
-        setState(() {
-          _syntheticOverlayPoints = _buildPreviewHandDots(takeIndex);
-        });
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 180));
+      await Future<void>.delayed(const Duration(milliseconds: 160));
     }
 
     if (!mounted) return;
@@ -190,18 +161,6 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     setState(() {
       _recordedTakes.add(seq);
       _isRecordingTake = false;
-    });
-  }
-
-  List<Offset> _buildPreviewHandDots(int takeIndex) {
-    final offset = takeIndex * 0.04;
-    return List<Offset>.generate(12, (i) {
-      final col = i % 4;
-      final row = i ~/ 4;
-      return Offset(
-        (0.36 + col * 0.08 + offset).clamp(0.15, 0.85),
-        (0.34 + row * 0.09).clamp(0.15, 0.85),
-      );
     });
   }
 
@@ -231,14 +190,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
   Future<void> _saveDialect() async {
     final word = _wordController.text.trim();
-    if (word.isEmpty) {
-      _showSnack('Masukkan nama kata atau isyarat terlebih dahulu.');
-      return;
-    }
-    if (_recordedTakes.isEmpty) {
-      _showSnack('Rekam minimal 1 contoh gerakan (disarankan 3/3).');
-      return;
-    }
+    if (word.isEmpty || _recordedTakes.isEmpty) return;
 
     setState(() => _isSaving = true);
     try {
@@ -247,7 +199,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
       final entry = CustomDialectEntry(
         word: word,
-        regionTag: _selectedRegion ?? 'Dialek Lokal',
+        regionTag: 'Lokal',
         samples: List<List<List<double>>>.from(_recordedTakes),
         createdAt: DateTime.now(),
       );
@@ -260,25 +212,10 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
       if (!mounted) return;
       _wordController.clear();
-      setState(() {
-        _recordedTakes.clear();
-        _syntheticOverlayPoints = const [];
-        _dialectsExpanded = true;
-      });
-      _showSnack('Dialek "$word" tersimpan lokal tanpa video.');
+      setState(() => _recordedTakes.clear());
     } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
-  }
-
-  Future<void> _copyAnonymousJson(CustomDialectEntry entry) async {
-    final appState = context.read<AppState>();
-    final jsonText = appState.exportDialectJson(entry);
-    await Clipboard.setData(ClipboardData(text: jsonText));
-    if (!mounted) return;
-    _showSnack('JSON anonim "${entry.word}" disalin ke clipboard.');
   }
 
   Future<void> _deleteDialect(CustomDialectEntry entry) async {
@@ -291,17 +228,6 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     signService.updateConfig(
       adaptivePace: appState.settings.adaptivePace,
       customDialects: appState.customDialects,
-    );
-    if (!mounted) return;
-    _showSnack('Dialek "${entry.word}" dihapus.');
-  }
-
-  void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
     );
   }
 
@@ -316,7 +242,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     final recordLabel = _isRecordingTake
         ? 'Merekam $nextTake/3...'
         : (_recordedTakes.length >= 3
-            ? 'Rekam Ulang (3/3 Selesai)'
+            ? 'Rekam Ulang'
             : 'Rekam Contoh $nextTake/3');
 
     return Scaffold(
@@ -327,16 +253,145 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildHeader(p),
+              // Clean Header
+              Row(
+                children: [
+                  IsyaraIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    semanticLabel: 'Kembali ke Kamus',
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Dialek Pribadi',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: p.onSurface,
+                        ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
-              _buildWordInput(p),
-              const SizedBox(height: 12),
-              _buildRegionChips(p),
-              const SizedBox(height: 16),
-              _buildTakeProgressPills(p),
-              const SizedBox(height: 16),
-              _buildCameraViewport(p, showSkeleton),
-              const SizedBox(height: 16),
+
+              // Word Input
+              Text(
+                'NAMA KATA',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: p.onSurfaceVariant,
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _wordController,
+                textInputAction: TextInputAction.done,
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: p.onSurface,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Kantin Teknik...',
+                  hintStyle: TextStyle(
+                    fontFamily: 'Nunito',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: p.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: p.surfaceContainer,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: p.outline, width: 2),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: p.secondary, width: 2.5),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // 3-Take Step Boxes
+              Row(
+                children: List.generate(3, (index) {
+                  final isDone = index < _recordedTakes.length;
+                  final isActive = index == _recordedTakes.length;
+
+                  final Color bg = isDone
+                      ? p.primaryContainer
+                      : (isActive ? p.surface : p.surfaceContainer);
+                  final Color border = isDone
+                      ? p.primaryBright
+                      : (isActive ? p.secondary : p.outline);
+                  final Color fg = isDone
+                      ? p.onPrimaryContainer
+                      : (isActive ? p.secondary : p.onSurfaceVariant);
+
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: index < 2 ? 8 : 0),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        decoration: BoxDecoration(
+                          color: bg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: border, width: 2),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (isDone) ...[
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 18,
+                                color: fg,
+                              ),
+                              const SizedBox(width: 4),
+                            ] else if (isActive) ...[
+                              Icon(
+                                Icons.radio_button_checked_rounded,
+                                size: 18,
+                                color: fg,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              '${index + 1}/3',
+                              style: TextStyle(
+                                fontFamily: 'Nunito',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: fg,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 14),
+
+              // Unobstructed Camera Viewport
+              IsyaraCameraViewport(
+                controller: _cameraController,
+                isReady: _cameraReady,
+                height: 270,
+                borderColor: p.secondary,
+                borderWidth: 4,
+                hands2D: _latestLandmark?.hands2D ?? const [],
+                frameAspectRatio: _latestLandmark?.frameAspectRatio,
+                showSkeleton: showSkeleton,
+              ),
+              const SizedBox(height: 14),
+
+              // Record & Save CTAs
               IsyaraTactileButton(
                 label: recordLabel,
                 icon: _recordedTakes.length >= 3
@@ -348,621 +403,62 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
                 fullWidth: true,
                 onPressed: _isRecordingTake ? null : _recordTake,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               IsyaraTactileButton(
                 label: _isSaving ? 'Menyimpan...' : 'Simpan ke Kamus',
-                icon: Icons.save_rounded,
                 backgroundColor: p.primary,
                 shadowColor: p.primaryShadow,
                 textColor: p.onPrimary,
                 fullWidth: true,
                 onPressed: _isSaving ? null : _saveDialect,
               ),
-              const SizedBox(height: 20),
-              _buildSavedDialectsSection(p, dialects),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
-  Widget _buildHeader(IsyaraPalette p) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IsyaraIconButton(
-              icon: Icons.arrow_back_rounded,
-              semanticLabel: 'Kembali ke Kamus',
-              onPressed: () => Navigator.maybePop(context),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Dialek Pribadi',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: p.onSurface,
-                  ),
-            ),
-          ],
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: p.beetle,
-            borderRadius: BorderRadius.circular(999),
-            border: p.isHighContrast
-                ? Border.all(color: p.outline, width: 1.5)
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.bolt_rounded, size: 16, color: p.onBeetle),
-              const SizedBox(width: 4),
-              Text(
-                'Few-Shot',
-                style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: p.onBeetle,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildWordInput(IsyaraPalette p) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'NAMA KATA / ISYARAT NAMA',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: p.onSurfaceVariant,
-                fontWeight: FontWeight.w800,
-              ),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _wordController,
-          textInputAction: TextInputAction.done,
-          style: TextStyle(
-            fontFamily: 'Nunito',
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: p.onSurface,
-          ),
-          decoration: InputDecoration(
-            hintText: 'Mis. Kantin Teknik / Isyarat Nama...',
-            hintStyle: TextStyle(
-              fontFamily: 'Nunito',
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: p.onSurfaceVariant,
-            ),
-            filled: true,
-            fillColor: p.surfaceContainer,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: p.outline, width: 2),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: p.secondary, width: 2.5),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRegionChips(IsyaraPalette p) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'TAG WILAYAH (OPSIONAL)',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: p.onSurfaceVariant,
-                fontWeight: FontWeight.w800,
-              ),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _regionOptions.map((region) {
-            final selected = _selectedRegion == region;
-            return Semantics(
-              button: true,
-              selected: selected,
-              label: 'Tag wilayah $region',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () {
-                  setState(() {
-                    _selectedRegion = selected ? null : region;
-                  });
-                },
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: selected ? p.primaryContainer : p.surfaceContainer,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: selected ? p.primaryBright : p.outline,
-                      width: 2,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+              if (dialects.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                IsyaraCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
                     children: [
-                      Icon(
-                        selected
-                            ? Icons.check_circle_rounded
-                            : Icons.location_on_outlined,
-                        size: 18,
-                        color: selected
-                            ? p.onPrimaryContainer
-                            : p.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        region,
-                        style: TextStyle(
-                          fontFamily: 'Nunito',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: selected ? p.onPrimaryContainer : p.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTakeProgressPills(IsyaraPalette p) {
-    return Semantics(
-      label: 'Progres rekaman ${_recordedTakes.length} dari 3 contoh',
-      child: Row(
-        children: List.generate(3, (index) {
-          final isDone = index < _recordedTakes.length;
-          final isActive = index == _recordedTakes.length;
-
-          final Color bg = isDone
-              ? p.primaryContainer
-              : (isActive ? p.surface : p.surfaceContainer);
-          final Color border = isDone
-              ? p.primaryBright
-              : (isActive ? p.secondary : p.outline);
-          final Color fg = isDone
-              ? p.onPrimaryContainer
-              : (isActive ? p.secondary : p.onSurfaceVariant);
-
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(right: index < 2 ? 8 : 0),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: border, width: 2),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (isDone) ...[
-                      Icon(Icons.check_circle_rounded, size: 18, color: fg),
-                      const SizedBox(width: 4),
-                    ] else if (isActive) ...[
-                      Icon(Icons.radio_button_checked_rounded,
-                          size: 18, color: fg),
-                      const SizedBox(width: 4),
-                    ],
-                    Flexible(
-                      child: Text(
-                        '${index + 1}/3',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Nunito',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: fg,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget _buildCameraViewport(IsyaraPalette p, bool showSkeleton) {
-    final handPoints = (_latestLandmark?.handPoints2D.isNotEmpty ?? false)
-        ? _latestLandmark!.handPoints2D
-        : _syntheticOverlayPoints;
-
-    return Container(
-      height: 260,
-      decoration: BoxDecoration(
-        color: p.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: p.secondary, width: 4),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_cameraReady && _cameraController != null)
-            FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: _cameraController!.value.previewSize?.height ?? 360,
-                height: _cameraController!.value.previewSize?.width ?? 480,
-                child: CameraPreview(_cameraController!),
-              ),
-            )
-          else
-            _buildCameraFallback(p),
-          if (showSkeleton && handPoints.isNotEmpty)
-            IgnorePointer(
-              child: CustomPaint(
-                painter: _HandSkeletonOverlayPainter(
-                  points: handPoints,
-                  dotColor: p.primaryBright,
-                  lineColor: p.secondary,
-                ),
-              ),
-            ),
-          Positioned(
-            top: 12,
-            left: 12,
-            right: 12,
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: p.surface.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: p.outline, width: 2),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.hub_rounded,
-                      size: 14,
-                      color: handPoints.isNotEmpty ? p.primary : p.secondary,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        handPoints.isNotEmpty
-                            ? 'Kerangka Tangan 126-D Aktif'
-                            : 'Siap Lacak Kerangka 126-D',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Nunito',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: p.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const Positioned(
-            bottom: 12,
-            left: 12,
-            right: 12,
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: IsyaraPrivacyBadge(
-                text: 'Tersimpan Lokal • Tanpa Video',
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCameraFallback(IsyaraPalette p) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              _cameraInitializing
-                  ? Icons.videocam_outlined
-                  : Icons.sign_language_rounded,
-              size: 48,
-              color: p.secondary,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              _cameraInitializing
-                  ? 'Menyiapkan kamera lokal...'
-                  : (_cameraFallbackReason ??
-                      'Kamera mode offline siap merekam koordinat 126-dim.'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: p.onSurfaceVariant,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSavedDialectsSection(
-    IsyaraPalette p,
-    List<CustomDialectEntry> dialects,
-  ) {
-    return IsyaraCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => setState(() => _dialectsExpanded = !_dialectsExpanded),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    Icon(Icons.folder_special_rounded, color: p.secondary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Dialek Tersimpan (${dialects.length})',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: p.onSurface,
-                            ),
-                      ),
-                    ),
-                    Icon(
-                      _dialectsExpanded
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      color: p.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (_dialectsExpanded) ...[
-            Divider(height: 2, thickness: 2, color: p.outline),
-            if (dialects.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Belum ada dialek pribadi. Rekam 3 contoh gerakan untuk membuat isyarat baru di perangkat ini.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: p.onSurfaceVariant,
-                      ),
-                ),
-              )
-            else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: dialects.length,
-                separatorBuilder: (_, _) =>
-                    Divider(height: 2, thickness: 2, color: p.outline),
-                itemBuilder: (context, index) {
-                  final entry = dialects[index];
-                  return Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    entry.word,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(color: p.onSurface),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 4,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: p.primaryContainer,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: Text(
-                                          entry.regionTag,
-                                          style: TextStyle(
-                                            fontFamily: 'Nunito',
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                            color: p.onPrimaryContainer,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        '${entry.samples.length} contoh • 126-D',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall
-                                            ?.copyWith(
-                                              color: p.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                      for (var i = 0; i < dialects.length; i++) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  dialects[i].word,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(color: p.onSurface),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            IsyaraIconButton(
-                              icon: Icons.delete_outline_rounded,
-                              semanticLabel: 'Hapus dialek ${entry.word}',
-                              iconColor: p.error,
-                              borderColor: p.outline,
-                              onPressed: entry.id == null
-                                  ? null
-                                  : () => _deleteDialect(entry),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Semantics(
-                          button: true,
-                          label: 'Salin JSON Anonim untuk ${entry.word}',
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () => _copyAnonymousJson(entry),
-                            child: Container(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
+                              IsyaraIconButton(
+                                icon: Icons.delete_outline_rounded,
+                                semanticLabel: 'Hapus ${dialects[i].word}',
+                                iconColor: p.error,
+                                borderColor: p.outline,
+                                onPressed: dialects[i].id == null
+                                    ? null
+                                    : () => _deleteDialect(dialects[i]),
                               ),
-                              decoration: BoxDecoration(
-                                color: p.surfaceContainer,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: p.outline, width: 2),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.copy_rounded,
-                                    size: 18,
-                                    color: p.secondary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      'Salin JSON Anonim',
-                                      style: TextStyle(
-                                        fontFamily: 'Nunito',
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                        color: p.onSurface,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            ],
                           ),
                         ),
+                        if (i < dialects.length - 1)
+                          Divider(height: 2, thickness: 2, color: p.outline),
                       ],
-                    ),
-                  );
-                },
-              ),
-          ],
-        ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
-  }
-}
-
-class _HandSkeletonOverlayPainter extends CustomPainter {
-  final List<Offset> points;
-  final Color dotColor;
-  final Color lineColor;
-
-  const _HandSkeletonOverlayPainter({
-    required this.points,
-    required this.dotColor,
-    required this.lineColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) return;
-
-    final linePaint = Paint()
-      ..color = lineColor.withValues(alpha: 0.75)
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-
-    for (var i = 1; i < points.length; i++) {
-      final a = Offset(
-        points[i - 1].dx * size.width,
-        points[i - 1].dy * size.height,
-      );
-      final b = Offset(
-        points[i].dx * size.width,
-        points[i].dy * size.height,
-      );
-      canvas.drawLine(a, b, linePaint);
-    }
-
-    final dotPaint = Paint()..color = dotColor;
-    for (final pt in points) {
-      canvas.drawCircle(
-        Offset(pt.dx * size.width, pt.dy * size.height),
-        5,
-        dotPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _HandSkeletonOverlayPainter oldDelegate) {
-    return oldDelegate.points != points ||
-        oldDelegate.dotColor != dotColor ||
-        oldDelegate.lineColor != lineColor;
   }
 }

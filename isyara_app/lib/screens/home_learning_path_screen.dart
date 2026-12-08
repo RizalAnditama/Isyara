@@ -1,10 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/bisindo_curriculum.dart';
 import '../models/bisindo_word.dart';
-import '../services/tts_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
@@ -12,24 +11,62 @@ import '../widgets/isyara_components.dart';
 class HomeLearningPathScreen extends StatelessWidget {
   const HomeLearningPathScreen({super.key});
 
-  String? _findActiveWordId(Set<String> completedIds) {
-    for (final unit in BisindoCurriculum.units) {
-      for (final word in unit.words) {
-        if (!completedIds.contains(word.id)) {
-          return word.id;
-        }
+  String? _findActiveWordIdInUnit(LearningUnit unit, AppState appState) {
+    for (final word in unit.words) {
+      if (appState.isWordUnlocked(word.id) && !appState.isWordCompleted(word.id)) {
+        return word.id;
       }
     }
     return null;
   }
 
-  void _openEmergencyPassport(BuildContext context) {
-    HapticFeedback.mediumImpact();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => const _DeafEmergencyPassportModal(),
+  void _showUnitListSheet(BuildContext context, AppState appState) {
+    HapticFeedback.selectionClick();
+    final units = BisindoCurriculum.units;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: IsyaraPalette.of(context).surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (sheetCtx) {
+        final p = IsyaraPalette.of(sheetCtx);
+        final textTheme = Theme.of(sheetCtx).textTheme;
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Daftar Unit',
+                  style: textTheme.headlineSmall?.copyWith(color: p.onSurface),
+                ),
+                const SizedBox(height: 14),
+                for (var i = 0; i < units.length; i++) ...[
+                  _UnitPickerTile(
+                    unit: units[i],
+                    unlocked: appState.isUnitUnlocked(i),
+                    completed: appState.isUnitCompleted(i),
+                    selected: appState.selectedUnitIndex == i,
+                    completedWords: appState.completedCountInUnit(units[i]),
+                    onTap: appState.isUnitUnlocked(i)
+                        ? () {
+                            appState.selectUnit(i);
+                            Navigator.pop(sheetCtx);
+                          }
+                        : null,
+                  ),
+                  if (i < units.length - 1) const SizedBox(height: 10),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -37,9 +74,13 @@ class HomeLearningPathScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
-    final completedIds = appState.completedWordIds;
-    final activeWordId = _findActiveWordId(completedIds);
     final units = BisindoCurriculum.units;
+    final activeUnitIndex =
+        appState.selectedUnitIndex.clamp(0, units.length - 1);
+    final unit = units[activeUnitIndex];
+    final activeWordId = _findActiveWordIdInUnit(unit, appState);
+    final nextUnitIndex = activeUnitIndex + 1;
+    final hasNextUnit = nextUnitIndex < units.length;
 
     return Scaffold(
       backgroundColor: p.surface,
@@ -54,17 +95,26 @@ class HomeLearningPathScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _EmergencyPassportTopCard(
-                      onOpen: () => _openEmergencyPassport(context),
+                    _UnitBannerCard(
+                      unit: unit,
+                      onOpenUnitList: () =>
+                          _showUnitListSheet(context, appState),
+                      onOpenDictionary: () =>
+                          Navigator.pushNamed(context, '/kamus'),
                     ),
-                    const SizedBox(height: 20),
-                    for (var uIdx = 0; uIdx < units.length; uIdx++) ...[
-                      _UnitSection(
-                        unit: units[uIdx],
-                        completedIds: completedIds,
-                        activeWordId: activeWordId,
+                    const SizedBox(height: 24),
+                    _UnitNodePath(
+                      unit: unit,
+                      activeWordId: activeWordId,
+                      appState: appState,
+                    ),
+                    if (hasNextUnit) ...[
+                      const SizedBox(height: 28),
+                      _NextUnitTeaser(
+                        nextUnit: units[nextUnitIndex],
+                        unlocked: appState.isUnitUnlocked(nextUnitIndex),
+                        onTap: () => appState.selectUnit(nextUnitIndex),
                       ),
-                      if (uIdx < units.length - 1) const SizedBox(height: 24),
                     ],
                   ],
                 ),
@@ -78,110 +128,18 @@ class HomeLearningPathScreen extends StatelessWidget {
   }
 }
 
-class _EmergencyPassportTopCard extends StatelessWidget {
-  final VoidCallback onOpen;
-
-  const _EmergencyPassportTopCard({required this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = IsyaraPalette.of(context);
-    return IsyaraCard(
-      backgroundColor: p.errorContainer,
-      borderColor: p.error,
-      shadowColor: p.errorShadow,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: onOpen,
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: p.error,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              Icons.health_and_safety_rounded,
-              color: p.onError,
-              size: 26,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Kartu Darurat Tuli',
-                  style: TextStyle(
-                    fontFamily: 'Fredoka',
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: p.onErrorContainer,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Layar besar offline + suara bantuan instan',
-                  style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: p.onErrorContainer,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 64),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: p.error, width: 2),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'BUKA',
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: p.error,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UnitSection extends StatelessWidget {
+class _UnitBannerCard extends StatelessWidget {
   final LearningUnit unit;
-  final Set<String> completedIds;
-  final String? activeWordId;
+  final VoidCallback onOpenUnitList;
+  final VoidCallback onOpenDictionary;
 
-  const _UnitSection({
+  const _UnitBannerCard({
     required this.unit,
-    required this.completedIds,
-    required this.activeWordId,
+    required this.onOpenUnitList,
+    required this.onOpenDictionary,
   });
 
-  static const List<double> _windingOffsets = [
-    -36,
-    36,
-    -24,
-    38,
-    -32,
-    32,
-    0,
-  ];
-
-  (Color bg, Color fg, Color shadow) _bannerColors(IsyaraPalette p) {
+  (Color bg, Color fg, Color shadow) _colors(IsyaraPalette p) {
     switch (unit.number) {
       case 1:
         return (p.primaryBright, p.onPrimaryBright, p.primaryShadow);
@@ -195,114 +153,241 @@ class _UnitSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
-    final (bannerBg, bannerFg, bannerShadow) = _bannerColors(p);
+    final (bannerBg, bannerFg, bannerShadow) = _colors(p);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (unit.number > 1) ...[
-          Row(
-            children: [
-              Expanded(child: Container(height: 2, color: p.outline)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  'Unit ${unit.number} • ${unit.title}',
-                  style: TextStyle(
-                    fontFamily: 'Fredoka',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: p.onSurfaceVariant,
+    return Semantics(
+      button: true,
+      label: 'Unit ${unit.number}: ${unit.title}, ketuk untuk daftar unit',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onOpenUnitList,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: bannerBg,
+              borderRadius: BorderRadius.circular(20),
+              border: p.isHighContrast
+                  ? Border.all(color: p.outline, width: 2)
+                  : null,
+              boxShadow: [
+                BoxShadow(
+                  color: bannerShadow,
+                  offset: const Offset(0, 4),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'UNIT ${unit.number}',
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: bannerFg.withValues(alpha: 0.85),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: bannerFg.withValues(alpha: 0.85),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        unit.title,
+                        style: TextStyle(
+                          fontFamily: 'Fredoka',
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: bannerFg,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              Expanded(child: Container(height: 2, color: p.outline)),
-            ],
-          ),
-          const SizedBox(height: 14),
-        ],
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: bannerBg,
-            borderRadius: BorderRadius.circular(20),
-            border: p.isHighContrast
-                ? Border.all(color: p.outline, width: 2)
-                : null,
-            boxShadow: [
-              BoxShadow(
-                color: bannerShadow,
-                offset: const Offset(0, 4),
-                blurRadius: 0,
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'UNIT ${unit.number}',
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: bannerFg.withValues(alpha: 0.85),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      unit.title,
-                      style: TextStyle(
-                        fontFamily: 'Fredoka',
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: bannerFg,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      unit.subtitle,
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: bannerFg.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                IsyaraIconButton(
+                  icon: Icons.menu_book_rounded,
+                  semanticLabel: 'Panduan Unit ${unit.number}',
+                  backgroundColor: p.surface,
+                  iconColor: p.primary,
+                  borderColor: bannerShadow,
+                  onPressed: onOpenDictionary,
                 ),
-              ),
-              const SizedBox(width: 12),
-              IsyaraIconButton(
-                icon: Icons.menu_book_rounded,
-                semanticLabel: 'Panduan Unit ${unit.number}',
-                backgroundColor: p.surface,
-                iconColor: p.primary,
-                borderColor: bannerShadow,
-                onPressed: () => Navigator.pushNamed(context, '/kamus'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 22),
-        Column(
+      ),
+    );
+  }
+}
+
+class _UnitPickerTile extends StatelessWidget {
+  final LearningUnit unit;
+  final bool unlocked;
+  final bool completed;
+  final bool selected;
+  final int completedWords;
+  final VoidCallback? onTap;
+
+  const _UnitPickerTile({
+    required this.unit,
+    required this.unlocked,
+    required this.completed,
+    required this.selected,
+    required this.completedWords,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    final total = unit.words.length;
+
+    return Semantics(
+      button: unlocked,
+      selected: selected,
+      enabled: unlocked,
+      label: 'Unit ${unit.number}: ${unit.title}',
+      child: IsyaraCard(
+        backgroundColor: unlocked
+            ? (selected ? p.primaryContainer : p.surface)
+            : p.surfaceContainer,
+        borderColor: selected ? p.primaryBright : p.outline,
+        shadowColor: selected ? p.primaryShadow : p.outline,
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
           children: [
-            for (var i = 0; i < unit.words.length; i++) ...[
-              _buildWordRow(
-                context: context,
-                word: unit.words[i],
-                index: i,
-                isCompleted: completedIds.contains(unit.words[i].id),
-                isActive: unit.words[i].id == activeWordId,
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: unlocked ? p.primary : p.surface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: unlocked ? p.primaryShadow : p.outline,
+                  width: 2,
+                ),
               ),
-              const SizedBox(height: 20),
-            ],
-            _BossLevelNode(scenario: unit.bossScenario),
+              child: Icon(
+                unlocked
+                    ? (completed
+                        ? Icons.check_rounded
+                        : Icons.sign_language_rounded)
+                    : Icons.lock_rounded,
+                color: unlocked ? p.onPrimary : p.disabled,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'UNIT ${unit.number}',
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: unlocked
+                          ? (selected ? p.onPrimaryContainer : p.secondary)
+                          : p.disabled,
+                    ),
+                  ),
+                  Text(
+                    unit.title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: unlocked
+                              ? (selected ? p.onPrimaryContainer : p.onSurface)
+                              : p.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (unlocked)
+              Text(
+                '$completedWords/$total',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: selected ? p.onPrimaryContainer : p.onSurfaceVariant,
+                ),
+              )
+            else
+              Icon(Icons.lock_rounded, color: p.disabled, size: 20),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UnitNodePath extends StatelessWidget {
+  final LearningUnit unit;
+  final String? activeWordId;
+  final AppState appState;
+
+  const _UnitNodePath({
+    required this.unit,
+    required this.activeWordId,
+    required this.appState,
+  });
+
+  static const List<double> _windingOffsets = [
+    -36,
+    36,
+    -24,
+    38,
+    -32,
+    32,
+    0,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final bossUnlocked = appState.isBossUnlocked(unit);
+    final bossCompleted = appState.isBossCompleted(unit);
+
+    return Column(
+      children: [
+        for (var i = 0; i < unit.words.length; i++) ...[
+          _buildWordRow(
+            context: context,
+            word: unit.words[i],
+            index: i,
+            isCompleted: appState.isWordCompleted(unit.words[i].id),
+            isUnlocked: appState.isWordUnlocked(unit.words[i].id),
+            isActive: unit.words[i].id == activeWordId,
+          ),
+          const SizedBox(height: 20),
+        ],
+        _BossLevelNode(
+          scenario: unit.bossScenario,
+          unlocked: bossUnlocked,
+          completed: bossCompleted,
         ),
       ],
     );
@@ -313,6 +398,7 @@ class _UnitSection extends StatelessWidget {
     required BisindoWord word,
     required int index,
     required bool isCompleted,
+    required bool isUnlocked,
     required bool isActive,
   }) {
     final offset = _windingOffsets[index % _windingOffsets.length];
@@ -320,12 +406,15 @@ class _UnitSection extends StatelessWidget {
       word: word,
       index: index,
       isCompleted: isCompleted,
+      isUnlocked: isUnlocked,
       isActive: isActive,
-      onTap: () => Navigator.pushNamed(
-        context,
-        '/lesson-demo',
-        arguments: word,
-      ),
+      onTap: isUnlocked
+          ? () => Navigator.pushNamed(
+                context,
+                '/lesson-demo',
+                arguments: word,
+              )
+          : null,
     );
 
     if (isActive) {
@@ -356,13 +445,15 @@ class _LessonCircleNode extends StatelessWidget {
   final BisindoWord word;
   final int index;
   final bool isCompleted;
+  final bool isUnlocked;
   final bool isActive;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _LessonCircleNode({
     required this.word,
     required this.index,
     required this.isCompleted,
+    required this.isUnlocked,
     required this.isActive,
     required this.onTap,
   });
@@ -384,7 +475,7 @@ class _LessonCircleNode extends StatelessWidget {
       shadowColor = p.primaryShadow;
       borderColor = p.isHighContrast ? p.outline : null;
       icon = index.isOdd ? Icons.star_rounded : Icons.check_rounded;
-    } else if (isActive) {
+    } else if (isActive || isUnlocked) {
       bgColor = p.primary;
       fgColor = p.onPrimary;
       shadowColor = p.primaryShadow;
@@ -395,15 +486,16 @@ class _LessonCircleNode extends StatelessWidget {
       fgColor = p.disabled;
       shadowColor = p.outline;
       borderColor = p.outline;
-      icon = Icons.lock_outline_rounded;
+      icon = Icons.lock_rounded;
     }
 
     final statusLabel = isCompleted
         ? 'Selesai'
-        : (isActive ? 'Mulai' : 'Terkunci, ketuk untuk berlatih');
+        : (isUnlocked ? 'Mulai' : 'Terkunci');
 
     return Semantics(
-      button: true,
+      button: isUnlocked,
+      enabled: isUnlocked,
       label: 'Pelajaran ${word.label}, $statusLabel',
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -413,7 +505,7 @@ class _LessonCircleNode extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
                 color: p.surface,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: p.outline, width: 2),
                 boxShadow: [
                   BoxShadow(
@@ -480,9 +572,7 @@ class _LessonCircleNode extends StatelessWidget {
                 fontFamily: 'Nunito',
                 fontSize: isActive ? 15 : 13,
                 fontWeight: FontWeight.w800,
-                color: (isCompleted || isActive)
-                    ? p.onSurface
-                    : p.onSurfaceVariant,
+                color: isUnlocked ? p.onSurface : p.onSurfaceVariant,
               ),
             ),
           ),
@@ -494,48 +584,67 @@ class _LessonCircleNode extends StatelessWidget {
 
 class _BossLevelNode extends StatelessWidget {
   final RoleplayScenario scenario;
+  final bool unlocked;
+  final bool completed;
 
-  const _BossLevelNode({required this.scenario});
+  const _BossLevelNode({
+    required this.scenario,
+    required this.unlocked,
+    required this.completed,
+  });
 
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
+    final Color bg = !unlocked
+        ? p.surfaceContainer
+        : (completed ? p.primaryBright : p.bee);
+    final Color fg = !unlocked
+        ? p.disabled
+        : (completed ? p.onPrimaryBright : p.onBee);
+    final Color shadow = !unlocked
+        ? p.outline
+        : (completed ? p.primaryShadow : p.streak);
+
     return Semantics(
-      button: true,
-      label: '${scenario.title}, hadiah ${scenario.xpReward} XP',
+      button: unlocked,
+      enabled: unlocked,
+      label: '${scenario.title}, ${unlocked ? "Terbuka" : "Terkunci"}',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => Navigator.pushNamed(
-                context,
-                '/boss-roleplay',
-                arguments: scenario,
-              ),
+              onTap: unlocked
+                  ? () => Navigator.pushNamed(
+                        context,
+                        '/boss-roleplay',
+                        arguments: scenario,
+                      )
+                  : null,
               customBorder: const CircleBorder(),
               child: Container(
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: p.bee,
+                  color: bg,
                   shape: BoxShape.circle,
-                  border: p.isHighContrast
+                  border: !unlocked || p.isHighContrast
                       ? Border.all(color: p.outline, width: 2)
                       : null,
                   boxShadow: [
                     BoxShadow(
-                      color: p.streak,
+                      color: shadow,
                       offset: const Offset(0, 4),
                       blurRadius: 0,
                     ),
                   ],
                 ),
                 child: Icon(
-                  Icons.emoji_events_rounded,
-                  color: p.onBee,
-                  size: 34,
+                  unlocked ? Icons.emoji_events_rounded : Icons.lock_rounded,
+                  color: fg,
+                  size: 32,
                 ),
               ),
             ),
@@ -552,7 +661,7 @@ class _BossLevelNode extends StatelessWidget {
                 fontFamily: 'Nunito',
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: p.onSurface,
+                color: unlocked ? p.onSurface : p.onSurfaceVariant,
               ),
             ),
           ),
@@ -562,232 +671,92 @@ class _BossLevelNode extends StatelessWidget {
   }
 }
 
-class _DeafEmergencyPassportModal extends StatefulWidget {
-  const _DeafEmergencyPassportModal();
+class _NextUnitTeaser extends StatelessWidget {
+  final LearningUnit nextUnit;
+  final bool unlocked;
+  final VoidCallback onTap;
 
-  @override
-  State<_DeafEmergencyPassportModal> createState() =>
-      _DeafEmergencyPassportModalState();
-}
-
-class _DeafEmergencyPassportModalState
-    extends State<_DeafEmergencyPassportModal> {
-  static const String _mainMessage =
-      'SAYA TEMAN TULI. Mohon berkomunikasi lewat layar ini.';
-
-  String _activePhrase = _mainMessage;
-  bool _speaking = false;
-
-  Future<void> _speakEmergency(String text) async {
-    setState(() {
-      _activePhrase = text;
-      _speaking = true;
-    });
-    HapticFeedback.heavyImpact();
-    await context.read<TtsService>().speak(text, urgent: true);
-    if (mounted) {
-      setState(() => _speaking = false);
-    }
-  }
+  const _NextUnitTeaser({
+    required this.nextUnit,
+    required this.unlocked,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final p = IsyaraPalette.highContrast;
-    const quickPhrases = [
-      'Tolong panggilkan petugas terdekat.',
-      'Saya butuh bantuan medis segera.',
-      'Mohon ketik atau tulis pesan Anda di sini.',
-    ];
+    final p = IsyaraPalette.of(context);
+    final firstWord = nextUnit.words.first;
 
-    return Theme(
-      data: IsyaraTheme.highContrast(),
-      child: Scaffold(
-        backgroundColor: p.surface,
-        body: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.error,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.offline_bolt_rounded,
-                              color: p.onError,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                'KARTU DARURAT TULI • OFFLINE',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Nunito',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: p.onError,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IsyaraIconButton(
-                      icon: Icons.close_rounded,
-                      semanticLabel: 'Tutup Kartu Darurat',
-                      backgroundColor: p.surfaceContainer,
-                      iconColor: p.onSurface,
-                      borderColor: p.outline,
-                      onPressed: () => Navigator.pop(context),
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: Container(height: 2, color: p.outline)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                'Unit ${nextUnit.number} • ${nextUnit.title}',
+                style: TextStyle(
+                  fontFamily: 'Fredoka',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: p.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Expanded(child: Container(height: 2, color: p.outline)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Semantics(
+          button: unlocked,
+          enabled: unlocked,
+          label: 'Unit ${nextUnit.number}: ${nextUnit.title}',
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: unlocked ? onTap : null,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: unlocked ? p.secondary : p.surfaceContainer,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: unlocked ? p.secondaryShadow : p.outline,
+                    width: 2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: unlocked ? p.secondaryShadow : p.outline,
+                      offset: const Offset(0, 4),
+                      blurRadius: 0,
                     ),
                   ],
                 ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: p.bee,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: p.outline, width: 3),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.sign_language_rounded,
-                                  color: p.onBee,
-                                  size: 32,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'PASPOR KOMUNIKASI DARURAT',
-                                    style: TextStyle(
-                                      fontFamily: 'Nunito',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.8,
-                                      color: p.onBee,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              _activePhrase,
-                              style: TextStyle(
-                                fontFamily: 'Fredoka',
-                                fontSize: 28,
-                                height: 1.2,
-                                fontWeight: FontWeight.w700,
-                                color: p.onBee,
-                              ),
-                            ),
-                            if (_activePhrase != _mainMessage) ...[
-                              const SizedBox(height: 12),
-                              TextButton.icon(
-                                onPressed: () =>
-                                    setState(() => _activePhrase = _mainMessage),
-                                icon: Icon(Icons.refresh_rounded, color: p.onBee),
-                                label: Text(
-                                  'Kembali ke pesan utama',
-                                  style: TextStyle(
-                                    color: p.onBee,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      IsyaraTactileButton(
-                        label: _speaking
-                            ? 'Memutar Suara Darurat...'
-                            : 'Putar Suara Darurat (TTS)',
-                        icon: Icons.volume_up_rounded,
-                        backgroundColor: p.error,
-                        shadowColor: p.errorShadow,
-                        textColor: p.onError,
-                        borderColor: p.outline,
-                        fullWidth: true,
-                        onPressed: () => _speakEmergency(_activePhrase),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Pesan Cepat untuk Ditunjukkan:',
-                        style: TextStyle(
-                          fontFamily: 'Nunito',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: p.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      for (final phrase in quickPhrases) ...[
-                        IsyaraCard(
-                          backgroundColor: p.surfaceContainer,
-                          borderColor: p.outline,
-                          shadowColor: p.outline,
-                          onTap: () => _speakEmergency(phrase),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.record_voice_over_rounded,
-                                color: p.secondary,
-                                size: 22,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  phrase,
-                                  style: TextStyle(
-                                    fontFamily: 'Nunito',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: p.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                    ],
-                  ),
+                child: Icon(
+                  unlocked
+                      ? isyaraIconFromKey(firstWord.iconKey)
+                      : Icons.lock_rounded,
+                  color: unlocked ? p.onSecondary : p.disabled,
+                  size: 30,
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+        const SizedBox(height: 8),
+        Text(
+          firstWord.label,
+          style: TextStyle(
+            fontFamily: 'Nunito',
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: unlocked ? p.onSurface : p.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }

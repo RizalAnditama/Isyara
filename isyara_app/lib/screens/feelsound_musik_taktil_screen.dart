@@ -18,8 +18,6 @@ class FeelSoundMusikTaktilScreen extends StatefulWidget {
 class _FeelSoundMusikTaktilScreenState
     extends State<FeelSoundMusikTaktilScreen> {
   static const List<String> _beatStyles = ['Pop', 'Lo-Fi', 'Klasik'];
-  static const String _nonMedicalDisclaimer =
-      'Catatan Non-Medis: Fitur ini adalah alat bantu komunikasi dan sensorik non-medis, bukan pengganti alat bantu dengar klinis atau diagnosis audiolog, serta tidak memulihkan pendengaran pada tuli sensorineural berat.';
 
   late String _selectedBeatStyle;
 
@@ -63,24 +61,54 @@ class _FeelSoundMusikTaktilScreenState
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(p, appState.settings.hapticEnabled),
-              const SizedBox(height: 16),
-              _buildModeSwitcher(p),
-              const SizedBox(height: 16),
-              _buildEqualizerCard(p, feelSound),
-              const SizedBox(height: 16),
-              _buildBeatStyleSelector(p),
-              const SizedBox(height: 16),
-              _buildConductiveEqRow(p, appState.settings.conductiveEqEnabled),
-              const SizedBox(height: 16),
-              _buildNonMedicalDisclaimerCard(p),
-              const SizedBox(height: 16),
-              IsyaraTactileButton(
+        child: Column(
+          children: [
+            // Header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  IsyaraIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    semanticLabel: 'Kembali',
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'FeelSound',
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineSmall
+                        ?.copyWith(color: p.onSurface),
+                  ),
+                ],
+              ),
+            ),
+
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildModeSwitcher(p),
+                    const SizedBox(height: 16),
+                    _buildEqualizerCard(p, feelSound),
+                    const SizedBox(height: 16),
+                    _buildBeatStyleSelector(p),
+                    const SizedBox(height: 16),
+                    _buildConductiveEqRow(
+                      p,
+                      appState.settings.conductiveEqEnabled,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: IsyaraTactileButton(
                 label: 'Rasakan Getaran',
                 icon: Icons.vibration_rounded,
                 backgroundColor: p.primary,
@@ -89,69 +117,10 @@ class _FeelSoundMusikTaktilScreenState
                 fullWidth: true,
                 onPressed: () => feelSound.triggerMusicTestPulse(),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(IsyaraPalette p, bool hapticEnabled) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IsyaraIconButton(
-              icon: Icons.arrow_back_rounded,
-              semanticLabel: 'Kembali',
-              onPressed: () => Navigator.maybePop(context),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'FeelSound',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: p.onSurface,
-                  ),
             ),
           ],
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: hapticEnabled ? p.primaryContainer : p.surfaceContainer,
-            borderRadius: BorderRadius.circular(999),
-            border: p.isHighContrast
-                ? Border.all(color: p.outline, width: 1.5)
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.vibration_rounded,
-                size: 16,
-                color: hapticEnabled ? p.onPrimaryContainer : p.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                hapticEnabled ? 'Haptic Aktif' : 'Haptic Nonaktif',
-                style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color:
-                      hapticEnabled ? p.onPrimaryContainer : p.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -169,7 +138,7 @@ class _FeelSoundMusikTaktilScreenState
             child: Semantics(
               button: true,
               selected: false,
-              label: 'Pindah ke mode Radar Suara',
+              label: 'Pindah ke Radar Suara',
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () => Navigator.pushReplacementNamed(
@@ -200,7 +169,7 @@ class _FeelSoundMusikTaktilScreenState
             child: Semantics(
               button: true,
               selected: true,
-              label: 'Mode Musik Taktil aktif',
+              label: 'Musik Taktil aktif',
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 alignment: Alignment.center,
@@ -261,31 +230,17 @@ class _FeelSoundMusikTaktilScreenState
               ? frame.bandEnergies
               : MusicSpectrumFrame.idle.bandEnergies;
 
-          final motorLabel = feelSound.hasAmplitudeControl
-              ? 'Motor LRA • Amplitudo ${frame.amplitude0to255}/255'
-              : 'Motor ERM • Sinkronisasi Durasi';
-
           return Column(
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
+              Text(
+                'SUB-BASS 20–250 HZ',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
                   color: p.beetle,
-                  borderRadius: BorderRadius.circular(999),
-                  border: p.isHighContrast
-                      ? Border.all(color: p.outline, width: 1.5)
-                      : null,
-                ),
-                child: Text(
-                  'SUB-BASS FFT • 20–250 HZ',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: p.onBeetle,
-                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -328,25 +283,6 @@ class _FeelSoundMusikTaktilScreenState
                       color: p.onSurface,
                     ),
               ),
-              const SizedBox(height: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: p.surfaceContainer,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: p.outline, width: 1.5),
-                ),
-                child: Text(
-                  frame.bpmEstimate > 0
-                      ? '$motorLabel • ${frame.bpmEstimate} BPM'
-                      : motorLabel,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: p.onSurfaceVariant,
-                      ),
-                ),
-              ),
             ],
           );
         },
@@ -355,63 +291,60 @@ class _FeelSoundMusikTaktilScreenState
   }
 
   Widget _buildBeatStyleSelector(IsyaraPalette p) {
-    return Semantics(
-      label: 'Pilih gaya ritme getaran',
-      child: Row(
-        children: List.generate(_beatStyles.length, (i) {
-          final style = _beatStyles[i];
-          final selected = _selectedBeatStyle == style;
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(right: i < _beatStyles.length - 1 ? 8 : 0),
-              child: Semantics(
-                button: true,
-                selected: selected,
-                label: 'Gaya ritme $style',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => _selectBeatStyle(style),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
+    return Row(
+      children: List.generate(_beatStyles.length, (i) {
+        final style = _beatStyles[i];
+        final selected = _selectedBeatStyle == style;
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: i < _beatStyles.length - 1 ? 8 : 0),
+            child: Semantics(
+              button: true,
+              selected: selected,
+              label: style,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _selectBeatStyle(style),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? p.secondary : p.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: selected ? p.secondaryShadow : p.outline,
+                      width: 2,
                     ),
-                    decoration: BoxDecoration(
-                      color: selected ? p.secondary : p.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
+                    boxShadow: [
+                      BoxShadow(
                         color: selected ? p.secondaryShadow : p.outline,
-                        width: 2,
+                        offset: const Offset(0, 4),
+                        blurRadius: 0,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: selected ? p.secondaryShadow : p.outline,
-                          offset: const Offset(0, 4),
-                          blurRadius: 0,
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      style,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: selected ? p.onSecondary : p.onSurface,
-                      ),
+                    ],
+                  ),
+                  child: Text(
+                    style,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: selected ? p.onSecondary : p.onSurface,
                     ),
                   ),
                 ),
               ),
             ),
-          );
-        }),
-      ),
+          ),
+        );
+      }),
     );
   }
 
@@ -426,22 +359,11 @@ class _FeelSoundMusikTaktilScreenState
               Icon(Icons.headphones_rounded, size: 24, color: p.secondary),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Conductive EQ (1–3 kHz)',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: p.onSurface,
-                          ),
-                    ),
-                    Text(
-                      'Penekanan frekuensi vokal untuk transduser konduksi tulang',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: p.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
+                child: Text(
+                  'Conductive EQ (1–3 kHz)',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: p.onSurface,
+                      ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -454,36 +376,6 @@ class _FeelSoundMusikTaktilScreenState
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildNonMedicalDisclaimerCard(IsyaraPalette p) {
-    return IsyaraCard(
-      backgroundColor: p.surfaceContainer,
-      borderColor: p.streak,
-      shadowColor: p.outline,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 22,
-            color: p.streak,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _nonMedicalDisclaimer,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: p.onSurface,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-            ),
-          ),
-        ],
       ),
     );
   }

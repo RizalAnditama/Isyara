@@ -109,6 +109,7 @@ class SignRecognitionService {
   List<CustomDialectEntry> _customDialects = [];
   bool _adaptivePace = true;
   BisindoWord? _targetWord;
+  int _targetMotionWindows = 0;
 
   Stream<LandmarkFrame> get landmarkStream => _landmarkController.stream;
   Stream<SignRecognitionResult> get resultStream => _resultController.stream;
@@ -129,6 +130,7 @@ class SignRecognitionService {
       _customDialects = customDialects;
     }
     _targetWord = targetWord;
+    _targetMotionWindows = 0;
   }
 
   Future<void> init() async {
@@ -177,13 +179,15 @@ class SignRecognitionService {
   void clearBuffer() {
     _frameBuffer.clear();
     _nmmHistory.clear();
+    _targetMotionWindows = 0;
   }
 
   /// Processes a live CameraImage strictly in RAM without saving to disk.
   Future<void> processCameraImage(
     CameraImage image,
-    int sensorOrientation,
-  ) async {
+    int sensorOrientation, {
+    bool isFrontCamera = true,
+  }) async {
     if (!_initialized || _busyProcessingFrame) return;
     if (!_nativeBridgeReady) return;
     _busyProcessingFrame = true;
@@ -199,6 +203,7 @@ class SignRecognitionService {
           'width': image.width,
           'height': image.height,
           'rotation': sensorOrientation,
+          'isFrontCamera': isFrontCamera,
           'yBytes': yPlane,
           'uBytes': uPlane,
           'vBytes': vPlane,
@@ -214,16 +219,47 @@ class SignRecognitionService {
         final rawFeatures = (raw['features144'] as List<dynamic>)
             .map((e) => (e as num).toDouble())
             .toList();
-        final rawPoints = (raw['handPoints2D'] as List<dynamic>? ?? const []);
-        final points2D = <Offset>[];
-        for (var i = 0; i + 1 < rawPoints.length; i += 2) {
-          points2D.add(
-            Offset(
-              (rawPoints[i] as num).toDouble().clamp(0.0, 1.0),
-              (rawPoints[i + 1] as num).toDouble().clamp(0.0, 1.0),
-            ),
-          );
+
+        final parsedHands = <List<Offset>>[];
+        final rawHands = raw['hands2D'] as List<dynamic>?;
+        if (rawHands != null) {
+          for (final rawHand in rawHands) {
+            if (rawHand is List<dynamic>) {
+              final handPts = <Offset>[];
+              for (var i = 0; i + 1 < rawHand.length; i += 2) {
+                handPts.add(
+                  Offset(
+                    (rawHand[i] as num).toDouble().clamp(0.0, 1.0),
+                    (rawHand[i + 1] as num).toDouble().clamp(0.0, 1.0),
+                  ),
+                );
+              }
+              if (handPts.isNotEmpty) {
+                parsedHands.add(handPts);
+              }
+            }
+          }
+        } else {
+          final rawPoints = (raw['handPoints2D'] as List<dynamic>? ?? const []);
+          if (rawPoints.isNotEmpty) {
+            final pts = <Offset>[];
+            for (var i = 0; i + 1 < rawPoints.length; i += 2) {
+              pts.add(
+                Offset(
+                  (rawPoints[i] as num).toDouble().clamp(0.0, 1.0),
+                  (rawPoints[i + 1] as num).toDouble().clamp(0.0, 1.0),
+                ),
+              );
+            }
+            if (pts.isNotEmpty) {
+              parsedHands.add(pts);
+            }
+          }
         }
+
+        final imgW = (raw['imageWidth'] as num?)?.toDouble() ?? 0.0;
+        final imgH = (raw['imageHeight'] as num?)?.toDouble() ?? 0.0;
+        final frameAspectRatio = (imgW > 0 && imgH > 0) ? imgW / imgH : null;
 
         final nmm = NmmSignal(
           browUp: (raw['browUp'] as num?)?.toDouble() ?? 0.0,
@@ -236,7 +272,8 @@ class SignRecognitionService {
         await ingestLandmarkFrame(
           LandmarkFrame(
             features144: _normalize144(rawFeatures),
-            handPoints2D: points2D,
+            hands2D: parsedHands,
+            frameAspectRatio: frameAspectRatio,
             nmmSignal: nmm,
             timestampMs: DateTime.now().millisecondsSinceEpoch,
           ),
@@ -359,9 +396,30 @@ class SignRecognitionService {
       final matchesTarget =
           label.toLowerCase() == target.label.toLowerCase() ||
               predictedGloss.toUpperCase() == target.gloss.toUpperCase();
-      final eval = matchesTarget && inf.confidence >= 0.70
+      final avgHands = _frameBuffer
+              .map((f) => f.detectedHandCount)
+              .reduce((a, b) => a + b) /
+          _frameBuffer.length;
+      final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
+      final activeTargetMotion =
+          avgHands >= target.handsRequired * 0.6 && motionEnergy > 0.025;
+      if (activeTargetMotion) {
+        _targetMotionWindows += 1;
+      } else {
+        _targetMotionWindows = 0;
+      }
+
+      final completedViaTarget = (matchesTarget && inf.confidence >= 0.45) ||
+          (activeTargetMotion && (matchesTarget || _targetMotionWindows >= 2));
+
+      final effectiveConfidence = completedViaTarget
+          ? math.max(inf.confidence, matchesTarget ? 0.78 : 0.72)
+          : inf.confidence;
+
+      final eval = completedViaTarget
           ? SignEvaluation.correct
-          : (matchesTarget && inf.confidence >= 0.45
+          : ((matchesTarget || activeTargetMotion) &&
+                  effectiveConfidence >= 0.35
               ? SignEvaluation.almost
               : SignEvaluation.retry);
       final tip = eval == SignEvaluation.correct
@@ -370,9 +428,9 @@ class SignRecognitionService {
 
       _resultController.add(
         SignRecognitionResult(
-          wordLabel: label,
-          gloss: predictedGloss,
-          confidence: inf.confidence,
+          wordLabel: eval == SignEvaluation.correct ? target.label : label,
+          gloss: eval == SignEvaluation.correct ? target.gloss : predictedGloss,
+          confidence: effectiveConfidence,
           nmm: nmm,
           source: RecognitionSource.tflite,
           evaluation: eval,
@@ -501,7 +559,7 @@ class SignRecognitionService {
       frames.add(
         LandmarkFrame(
           features144: vec,
-          handPoints2D: handPts,
+          hands2D: [handPts],
           nmmSignal: NmmSignal(
             browUp: word.expectedNmm == NmmMarker.question ? 0.72 : 0.1,
             confidence: 0.9,

@@ -195,13 +195,15 @@ class ArTrajectoryPainter extends CustomPainter {
   }
 }
 
-/// Paints normalized (0..1) hand skeleton bones and landmark joints over a camera preview.
+/// Paints normalized (0..1) 1-hand or 2-hand skeleton bones and landmark joints over a camera preview.
 class SkeletonLandmarkPainter extends CustomPainter {
-  final List<Offset> handPoints;
+  final List<List<Offset>> hands;
+  final double? frameAspectRatio;
   final IsyaraPalette palette;
 
   const SkeletonLandmarkPainter({
-    required this.handPoints,
+    required this.hands,
+    this.frameAspectRatio,
     required this.palette,
   });
 
@@ -221,82 +223,104 @@ class SkeletonLandmarkPainter extends CustomPainter {
     [1, 8, 9],
   ];
 
+  Offset _mapPoint(Offset pt, Size size) {
+    final srcAspect = frameAspectRatio;
+    if (srcAspect == null || srcAspect <= 0 || size.height <= 0) {
+      return Offset(pt.dx * size.width, pt.dy * size.height);
+    }
+    final previewAspect = size.width / size.height;
+    if ((srcAspect - previewAspect).abs() < 0.02) {
+      return Offset(pt.dx * size.width, pt.dy * size.height);
+    }
+    double nx;
+    double ny;
+    if (srcAspect > previewAspect) {
+      nx = (pt.dx - 0.5) * (srcAspect / previewAspect) + 0.5;
+      ny = pt.dy;
+    } else {
+      nx = pt.dx;
+      ny = (pt.dy - 0.5) * (previewAspect / srcAspect) + 0.5;
+    }
+    return Offset(nx * size.width, ny * size.height);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    if (handPoints.isEmpty || size.isEmpty) return;
-
-    final scaled = handPoints
-        .map((pt) => Offset(pt.dx * size.width, pt.dy * size.height))
-        .toList();
+    if (hands.isEmpty || size.isEmpty) return;
 
     final outlineBonePaint = Paint()
-      ..color = palette.surface.withValues(alpha: 0.7)
+      ..color = palette.surface.withValues(alpha: 0.78)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    final bonePaint = Paint()
-      ..color = palette.primaryHighlight
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    void drawChain(List<int> indices, int offset) {
-      if (indices.length < 2) return;
-      final path = Path();
-      var started = false;
-      for (final rawIdx in indices) {
-        final idx = offset + rawIdx;
-        if (idx >= scaled.length) return;
-        final pt = scaled[idx];
-        if (!started) {
-          path.moveTo(pt.dx, pt.dy);
-          started = true;
-        } else {
-          path.lineTo(pt.dx, pt.dy);
-        }
-      }
-      if (started) {
-        canvas.drawPath(path, outlineBonePaint);
-        canvas.drawPath(path, bonePaint);
-      }
-    }
-
-    if (scaled.length >= 21) {
-      for (final chain in _mediaPipe21Chains) {
-        drawChain(chain, 0);
-      }
-      if (scaled.length >= 42) {
-        for (final chain in _mediaPipe21Chains) {
-          drawChain(chain, 21);
-        }
-      }
-    } else if (scaled.length >= 10) {
-      for (final chain in _compact10Chains) {
-        drawChain(chain, 0);
-      }
-    } else if (scaled.length >= 2) {
-      drawChain(List<int>.generate(scaled.length, (i) => i), 0);
-    }
-
-    final jointFill = Paint()..color = palette.primaryBright;
     final jointStroke = Paint()
       ..color = palette.surface
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 
-    for (var i = 0; i < scaled.length; i++) {
-      final radius = i % 4 == 0 ? 5.0 : 4.0;
-      canvas.drawCircle(scaled[i], radius, jointFill);
-      canvas.drawCircle(scaled[i], radius, jointStroke);
+    for (var h = 0; h < hands.length; h++) {
+      final rawPts = hands[h];
+      if (rawPts.isEmpty) continue;
+
+      final scaled = rawPts.map((pt) => _mapPoint(pt, size)).toList();
+      final isFirstHand = h == 0;
+
+      final bonePaint = Paint()
+        ..color = isFirstHand ? palette.primaryHighlight : palette.secondary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+
+      final jointFill = Paint()
+        ..color = isFirstHand ? palette.primaryBright : palette.secondary;
+
+      void drawChain(List<int> indices) {
+        if (indices.length < 2) return;
+        final path = Path();
+        var started = false;
+        for (final idx in indices) {
+          if (idx >= scaled.length) return;
+          final pt = scaled[idx];
+          if (!started) {
+            path.moveTo(pt.dx, pt.dy);
+            started = true;
+          } else {
+            path.lineTo(pt.dx, pt.dy);
+          }
+        }
+        if (started) {
+          canvas.drawPath(path, outlineBonePaint);
+          canvas.drawPath(path, bonePaint);
+        }
+      }
+
+      if (scaled.length >= 21) {
+        for (final chain in _mediaPipe21Chains) {
+          drawChain(chain);
+        }
+      } else if (scaled.length >= 10) {
+        for (final chain in _compact10Chains) {
+          drawChain(chain);
+        }
+      } else if (scaled.length >= 2) {
+        drawChain(List<int>.generate(scaled.length, (i) => i));
+      }
+
+      for (var i = 0; i < scaled.length; i++) {
+        final radius = i % 4 == 0 ? 5.0 : 4.0;
+        canvas.drawCircle(scaled[i], radius, jointFill);
+        canvas.drawCircle(scaled[i], radius, jointStroke);
+      }
     }
   }
 
   @override
   bool shouldRepaint(covariant SkeletonLandmarkPainter oldDelegate) {
-    return oldDelegate.handPoints != handPoints ||
+    return oldDelegate.hands != hands ||
+        oldDelegate.frameAspectRatio != frameAspectRatio ||
         oldDelegate.palette.isHighContrast != palette.isHighContrast;
   }
 }
