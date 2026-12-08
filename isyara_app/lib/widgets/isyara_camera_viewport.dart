@@ -19,6 +19,7 @@ class IsyaraCameraViewport extends StatelessWidget {
   final double borderRadius;
   final List<List<HandLandmark3D>> hands3D;
   final List<List<Offset>> hands2D;
+  final List<String> handedness;
   final List<Offset> pose2D;
   final double? frameAspectRatio;
   final bool showSkeleton;
@@ -34,6 +35,7 @@ class IsyaraCameraViewport extends StatelessWidget {
     this.borderRadius = 20,
     this.hands3D = const [],
     this.hands2D = const [],
+    this.handedness = const [],
     this.pose2D = const [],
     this.frameAspectRatio,
     this.showSkeleton = true,
@@ -82,6 +84,7 @@ class IsyaraCameraViewport extends StatelessWidget {
                         child: CustomPaint(
                           painter: Hand3DMeshPainter(
                             hands: resolvedHands,
+                            handedness: handedness,
                             pose2D: pose2D,
                             frameAspectRatio: frameAspectRatio,
                             opacity: 0.72,
@@ -114,6 +117,7 @@ class IsyaraCameraViewport extends StatelessWidget {
                 child: CustomPaint(
                   painter: Hand3DMeshPainter(
                     hands: resolvedHands,
+                    handedness: handedness,
                     pose2D: pose2D,
                     frameAspectRatio: frameAspectRatio,
                     opacity: 0.72,

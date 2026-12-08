@@ -7,7 +7,9 @@ import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
 class ProfilPenggunaScreen extends StatelessWidget {
-  const ProfilPenggunaScreen({super.key});
+  final bool embedded;
+
+  const ProfilPenggunaScreen({super.key, this.embedded = false});
 
   Future<void> _logout(BuildContext context) async {
     await context.read<AppState>().logout();
@@ -26,15 +28,18 @@ class ProfilPenggunaScreen extends StatelessWidget {
         .where((id) => BisindoCurriculum.allWords.any((w) => w.id == id))
         .length;
 
-    final displayName =
-        (user != null && user.name.isNotEmpty) ? user.name : 'Pengguna';
-    final displayHandle = (user != null && user.username.isNotEmpty)
-        ? '@${user.username} • Level ${appState.level}'
-        : 'Level ${appState.level}';
+    final displayName = appState.isGuest
+        ? 'Mode Offline (Tamu)'
+        : ((user != null && user.name.isNotEmpty) ? user.name : 'Pengguna');
+    final displayHandle = appState.isGuest
+        ? 'Lokal • Level ${appState.level}'
+        : ((user != null && user.username.isNotEmpty)
+            ? '@${user.username} • Level ${appState.level}'
+            : 'Level ${appState.level}');
 
     return Scaffold(
       backgroundColor: p.surface,
-      bottomNavigationBar: const IsyaraBottomNav(activeIndex: 3),
+      bottomNavigationBar: embedded ? null : const IsyaraBottomNav(activeIndex: 3),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -198,8 +203,24 @@ class ProfilPenggunaScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
 
+                    if (appState.isGuest) ...[
+                      IsyaraTactileButton(
+                        label: 'Daftar untuk Masuk Leaderboard',
+                        icon: Icons.cloud_upload_rounded,
+                        backgroundColor: p.secondary,
+                        shadowColor: p.secondaryShadow,
+                        textColor: p.onSecondary,
+                        fullWidth: true,
+                        onPressed: () => Navigator.pushNamed(
+                          context,
+                          '/auth',
+                          arguments: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     IsyaraTactileButton(
-                      label: 'Keluar',
+                      label: appState.isGuest ? 'Ganti Akun' : 'Keluar',
                       icon: Icons.logout_rounded,
                       backgroundColor: p.errorContainer,
                       shadowColor: p.errorShadow,

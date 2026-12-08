@@ -10,6 +10,7 @@ import '../models/recognition_models.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import 'hand_3d_painter.dart';
+import 'rigged_hand_3d_viewer.dart';
 
 /// Maps string icon keys from BisindoCurriculum to Material Icons.
 IconData isyaraIconFromKey(String key) {
@@ -373,8 +374,13 @@ class _HeaderMetricButton extends StatelessWidget {
 /// Shared 4-tab Bottom Navigation Bar (Belajar, Jembatan, Kamus, Profil).
 class IsyaraBottomNav extends StatelessWidget {
   final int activeIndex;
+  final ValueChanged<int>? onSelectTab;
 
-  const IsyaraBottomNav({super.key, required this.activeIndex});
+  const IsyaraBottomNav({
+    super.key,
+    required this.activeIndex,
+    this.onSelectTab,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +416,11 @@ class IsyaraBottomNav extends StatelessWidget {
                     onTap: active
                         ? null
                         : () {
-                            Navigator.pushReplacementNamed(context, item.route);
+                            if (onSelectTab != null) {
+                              onSelectTab!(i);
+                            } else {
+                              Navigator.pushReplacementNamed(context, item.route);
+                            }
                           },
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 52),
@@ -604,21 +614,32 @@ class _IsyaraSignIllustrationState extends State<IsyaraSignIllustration>
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
-    final child = AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        return CustomPaint(
-          painter: _SignGuidePainter(
+    final useRiggedWebGl =
+        !widget.isGhostGuide && RiggedHand3DViewer.isSupported;
+
+    final child = useRiggedWebGl
+        ? RiggedHand3DViewer(
             word: widget.word,
-            progress: _controller.value,
-            palette: p,
-            opacity: widget.opacity,
-            isGhostGuide: widget.isGhostGuide,
-            showSilhouette: widget.showSilhouette,
-          ),
-        );
-      },
-    );
+            speed: widget.speed,
+            isPlaying: widget.isPlaying,
+            loop: widget.loop,
+            onCycleComplete: widget.onCycleComplete,
+          )
+        : AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              return CustomPaint(
+                painter: _SignGuidePainter(
+                  word: widget.word,
+                  progress: _controller.value,
+                  palette: p,
+                  opacity: widget.opacity,
+                  isGhostGuide: widget.isGhostGuide,
+                  showSilhouette: widget.showSilhouette,
+                ),
+              );
+            },
+          );
 
     if (widget.height == null) {
       return SizedBox.expand(child: child);

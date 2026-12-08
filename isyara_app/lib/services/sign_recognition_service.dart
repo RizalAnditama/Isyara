@@ -115,9 +115,14 @@ class SignRecognitionService {
   final List<LandmarkFrame> _frameBuffer = [];
   final List<NmmMarker> _nmmHistory = [];
   final List<_HeadPoseSample> _headHistory = [];
+  final Map<String, List<HandLandmark3D>> _smoothedHandsByLabel = {};
   double? _baselinePitch;
   double? _baselineYaw;
   double _smoothedAccuracy = 0.0;
+  double _windowBestZoneScore = 0.0;
+  double _windowPeakAccuracy = 0.0;
+  int _goodFrameStreak = 0;
+  int _targetMotionWindows = 0;
 
   final StreamController<LandmarkFrame> _landmarkController =
       StreamController<LandmarkFrame>.broadcast();
@@ -129,7 +134,6 @@ class SignRecognitionService {
   List<CustomDialectEntry> _customDialects = [];
   bool _adaptivePace = true;
   BisindoWord? _targetWord;
-  int _targetMotionWindows = 0;
 
   Stream<LandmarkFrame> get landmarkStream => _landmarkController.stream;
   Stream<SignRecognitionResult> get resultStream => _resultController.stream;
@@ -139,7 +143,7 @@ class SignRecognitionService {
   bool get isModelLoaded => _isModelLoaded;
   bool get isNativeVisionReady => _nativeBridgeReady;
   int get bufferedFrameCount => _frameBuffer.length;
-  int get targetWindowSize => _adaptivePace ? 45 : _modelWindowFrames;
+  int get targetWindowSize => _adaptivePace ? 22 : 16;
 
   void updateConfig({
     required bool adaptivePace,
@@ -153,6 +157,9 @@ class SignRecognitionService {
     _targetWord = targetWord;
     _targetMotionWindows = 0;
     _smoothedAccuracy = 0.0;
+    _windowBestZoneScore = 0.0;
+    _windowPeakAccuracy = 0.0;
+    _goodFrameStreak = 0;
   }
 
   Future<void> init() async {
@@ -202,9 +209,13 @@ class SignRecognitionService {
     _frameBuffer.clear();
     _nmmHistory.clear();
     _headHistory.clear();
+    _smoothedHandsByLabel.clear();
     _baselinePitch = null;
     _baselineYaw = null;
     _smoothedAccuracy = 0.0;
+    _windowBestZoneScore = 0.0;
+    _windowPeakAccuracy = 0.0;
+    _goodFrameStreak = 0;
     _targetMotionWindows = 0;
   }
 
@@ -247,6 +258,11 @@ class SignRecognitionService {
             .toList();
 
         final parsedHands3D = _parseHands3D(raw);
+        final parsedHandedness = _parseHandedness(
+          raw['handedness'] as List<dynamic>?,
+          parsedHands3D,
+        );
+        final smoothedHands3D = _smoothHands(parsedHands3D, parsedHandedness);
         final parsedPose2D = _parsePose2D(raw['pose2D'] as List<dynamic>?);
 
         final foreheadY = (raw['foreheadY'] as num?)?.toDouble() ?? 0.0;
@@ -283,7 +299,8 @@ class SignRecognitionService {
         await ingestLandmarkFrame(
           LandmarkFrame(
             features144: _normalize144(rawFeatures),
-            hands3D: parsedHands3D,
+            hands3D: smoothedHands3D,
+            handedness: parsedHandedness,
             pose2D: parsedPose2D,
             faceAnchor: faceAnchor,
             frameAspectRatio: frameAspectRatio,
@@ -342,6 +359,86 @@ class SignRecognitionService {
     return parsed;
   }
 
+  List<String> _parseHandedness(
+    List<dynamic>? rawLabels,
+    List<List<HandLandmark3D>> hands3D,
+  ) {
+    final labels = <String>[];
+    for (var i = 0; i < hands3D.length; i++) {
+      final raw = (rawLabels != null && i < rawLabels.length)
+          ? rawLabels[i].toString()
+          : '';
+      if (raw == 'Right' || raw == 'Left') {
+        labels.add(raw);
+      } else {
+        final hand = hands3D[i];
+        final wx = hand.isNotEmpty ? hand[0].x : 0.5;
+        labels.add(wx >= 0.5 ? 'Right' : 'Left');
+      }
+    }
+    if (labels.length == 2 && labels[0] == labels[1]) {
+      final wx0 = hands3D[0].isNotEmpty ? hands3D[0][0].x : 0.5;
+      final wx1 = hands3D[1].isNotEmpty ? hands3D[1][0].x : 0.5;
+      if (wx0 >= wx1) {
+        labels[0] = 'Right';
+        labels[1] = 'Left';
+      } else {
+        labels[0] = 'Left';
+        labels[1] = 'Right';
+      }
+    }
+    return labels;
+  }
+
+  List<List<HandLandmark3D>> _smoothHands(
+    List<List<HandLandmark3D>> hands,
+    List<String> labels,
+  ) {
+    if (hands.isEmpty) {
+      _smoothedHandsByLabel.clear();
+      return const [];
+    }
+    final activeLabels = <String>{};
+    final out = <List<HandLandmark3D>>[];
+
+    for (var h = 0; h < hands.length; h++) {
+      final raw = hands[h];
+      if (raw.length < 21) {
+        out.add(raw);
+        continue;
+      }
+      final label = h < labels.length ? labels[h] : 'Hand_$h';
+      activeLabels.add(label);
+      final prev = _smoothedHandsByLabel[label];
+      if (prev == null || prev.length != raw.length) {
+        _smoothedHandsByLabel[label] = raw;
+        out.add(raw);
+        continue;
+      }
+
+      final dx = raw[0].x - prev[0].x;
+      final dy = raw[0].y - prev[0].y;
+      final wristMove = math.sqrt(dx * dx + dy * dy);
+      // Slow hand -> smooth heavy jitter (0.42); fast sign motion -> responsive (0.72)
+      final alpha = (0.42 + wristMove * 4.5).clamp(0.42, 0.72);
+      final inv = 1.0 - alpha;
+
+      final blended = List<HandLandmark3D>.generate(raw.length, (i) {
+        return HandLandmark3D(
+          prev[i].x * inv + raw[i].x * alpha,
+          prev[i].y * inv + raw[i].y * alpha,
+          prev[i].z * inv + raw[i].z * alpha,
+        );
+      }, growable: false);
+
+      _smoothedHandsByLabel[label] = blended;
+      out.add(blended);
+    }
+
+    _smoothedHandsByLabel.removeWhere((k, _) => !activeLabels.contains(k));
+    return out;
+  }
+
   List<Offset> _parsePose2D(List<dynamic>? rawPose) {
     if (rawPose == null || rawPose.isEmpty) return const [];
     final pts = <Offset>[];
@@ -389,7 +486,7 @@ class SignRecognitionService {
     final window = targetWindowSize;
     if (_frameBuffer.length >= window) {
       await _evaluateBufferedWindow();
-      final dropCount = math.max(1, window ~/ 2);
+      const dropCount = 5;
       _frameBuffer.removeRange(0, math.min(dropCount, _frameBuffer.length));
     }
   }
@@ -459,7 +556,9 @@ class SignRecognitionService {
     );
 
     if (!frame.hasHand) {
-      _smoothedAccuracy = _smoothedAccuracy * 0.65;
+      _smoothedAccuracy = _smoothedAccuracy * 0.7;
+      _windowBestZoneScore *= 0.85;
+      _goodFrameStreak = 0;
       return PracticeFeedback(
         accuracyPercent: _smoothedAccuracy.round().clamp(0, 100),
         diagnosticHint: 'Posisikan tangan di depan kamera',
@@ -469,35 +568,65 @@ class SignRecognitionService {
       );
     }
 
-    // 1. Hand Count Score (0..0.25)
+    // 1. Hand Count Score (0..0.22)
     final handCountOk = frame.detectedHandCount >= choreo.handsRequired;
-    final handCountScore = handCountOk ? 0.25 : 0.08;
+    final handCountScore = handCountOk ? 0.22 : 0.08;
 
-    // 2. 3D Finger Handshape Match Score (0..0.35)
-    final primaryHand = frame.hands3D.firstWhere((h) => h.isNotEmpty);
-    final fingerStates = _estimateExtendedFingers(primaryHand);
+    // 2. Rotation-invariant 3D Joint-Angle Finger Match (0..0.38)
+    // Pick the best-scoring hand when a 1-hand sign is performed (works for L or R signers!)
+    final nonEmptyHands = frame.hands3D.where((h) => h.isNotEmpty).toList();
     final expectedFingers = choreo.expectedExtendedFingers;
-    var matchingFingers = 0;
-    for (var i = 0; i < 5; i++) {
-      if (fingerStates[i] == expectedFingers[i]) matchingFingers++;
-    }
-    final handshapeRatio = matchingFingers / 5.0;
-    final handshapeScore = handshapeRatio * 0.35;
+    const fingerWeights = [0.12, 0.22, 0.22, 0.22, 0.22];
 
-    // 3. Anatomical Zone Match Score (0..0.20)
-    final zoneCheck = _evaluateZone(
-      hand: primaryHand,
+    var bestHand = nonEmptyHands.first;
+    var bestHandshapeRatio = -1.0;
+    var bestZoneCheck = _evaluateZone(
+      hand: bestHand,
       zone: choreo.anchorZone,
       faceAnchor: frame.faceAnchor,
       pose2D: frame.pose2D,
     );
-    final zoneScore = zoneCheck.score * 0.20;
+
+    for (final candidate in nonEmptyHands) {
+      final scores = _estimateFingerExtensionScores(candidate);
+      var ratio = 0.0;
+      for (var i = 0; i < 5; i++) {
+        final match = expectedFingers[i]
+            ? ((scores[i] - 0.15) / 0.60).clamp(0.0, 1.0)
+            : ((0.88 - scores[i]) / 0.55).clamp(0.0, 1.0);
+        ratio += match * fingerWeights[i];
+      }
+      final zc = _evaluateZone(
+        hand: candidate,
+        zone: choreo.anchorZone,
+        faceAnchor: frame.faceAnchor,
+        pose2D: frame.pose2D,
+      );
+      if (ratio + zc.score * 0.25 >
+          bestHandshapeRatio + bestZoneCheck.score * 0.25) {
+        bestHandshapeRatio = ratio;
+        bestHand = candidate;
+        bestZoneCheck = zc;
+      }
+    }
+
+    final handshapeRatio = bestHandshapeRatio.clamp(0.0, 1.0);
+    final handshapeScore = handshapeRatio * 0.38;
+
+    // 3. Dynamic Window-Aware Anatomical Zone Score (0..0.20)
+    _windowBestZoneScore = math.max(
+      bestZoneCheck.score,
+      _windowBestZoneScore * 0.94,
+    );
+    final effectiveZoneScore =
+        math.max(bestZoneCheck.score, _windowBestZoneScore * 0.92);
+    final zoneScore = effectiveZoneScore * 0.20;
 
     // 4. Motion & NMM Score (0..0.20)
     var motionEnergy = 0.025;
-    if (_frameBuffer.length >= 6) {
+    if (_frameBuffer.length >= 4) {
       final recent = _frameBuffer
-          .sublist(math.max(0, _frameBuffer.length - 10))
+          .sublist(math.max(0, _frameBuffer.length - 8))
           .map(
             (f) => FastDtwEngine.normalizeHandVector126(
               f.features144.sublist(0, math.min(126, f.features144.length)),
@@ -506,30 +635,38 @@ class SignRecognitionService {
           .toList();
       motionEnergy = FastDtwEngine.meanMotionEnergy(recent);
     }
-    final motionGood = motionEnergy > 0.015;
+    final motionGood = motionEnergy > 0.008;
     var nmmOk = true;
     if (target.expectedNmm == NmmMarker.question) {
-      nmmOk = nmm == NmmMarker.question || frame.nmmSignal.eyebrowRaiseScore >= 0.30;
+      nmmOk = nmm == NmmMarker.question || frame.nmmSignal.eyebrowRaiseScore >= 0.28;
     } else if (target.expectedNmm == NmmMarker.negation) {
       nmmOk = nmm == NmmMarker.negation || headMotion == HeadMotion.shake;
     }
-    final motionNmmScore = (motionGood ? 0.12 : 0.05) + (nmmOk ? 0.08 : 0.0);
+    final motionNmmScore = (motionGood ? 0.12 : 0.06) + (nmmOk ? 0.08 : 0.0);
 
     final rawPct =
         ((handCountScore + handshapeScore + zoneScore + motionNmmScore) * 100)
             .clamp(0.0, 100.0);
     _smoothedAccuracy = _smoothedAccuracy == 0.0
         ? rawPct
-        : (_smoothedAccuracy * 0.7 + rawPct * 0.3);
+        : (_smoothedAccuracy * 0.60 + rawPct * 0.40);
+    _windowPeakAccuracy = math.max(_windowPeakAccuracy, _smoothedAccuracy);
+    if (rawPct >= 55.0) {
+      _goodFrameStreak++;
+    } else {
+      _goodFrameStreak = math.max(0, _goodFrameStreak - 1);
+    }
 
-    // Choose single highest-priority actionable diagnostic hint
+    // Choose single highest-priority actionable diagnostic hint with human tolerance
     String hint;
     if (!handCountOk) {
       hint = 'Gunakan 2 tangan (${frame.detectedHandCount}/2)';
-    } else if (handshapeRatio < 0.75) {
+    } else if (handshapeRatio < 0.62) {
       hint = _poseHintFor(choreo.primaryPose);
-    } else if (!zoneCheck.ok && zoneCheck.hint != null) {
-      hint = zoneCheck.hint!;
+    } else if (!bestZoneCheck.ok &&
+        effectiveZoneScore < 0.60 &&
+        bestZoneCheck.hint != null) {
+      hint = bestZoneCheck.hint!;
     } else if (!nmmOk) {
       hint = target.expectedNmm == NmmMarker.question
           ? 'Angkat sedikit alis (ekspresi tanya)'
@@ -537,7 +674,7 @@ class SignRecognitionService {
     } else if (!motionGood && _frameBuffer.length >= 6) {
       hint = 'Gerakkan tangan sesuai arah panduan';
     } else {
-      hint = 'Pertahankan gerakan!';
+      hint = 'Bagus! Pertahankan gerakan!';
     }
 
     return PracticeFeedback(
@@ -556,7 +693,7 @@ class SignRecognitionService {
   ) {
     if (headMotion == HeadMotion.shake) return 'Menggeleng';
     if (headMotion == HeadMotion.nod) return 'Mengangguk';
-    if (nmm == NmmMarker.question || sig.eyebrowRaiseScore >= 0.32) {
+    if (nmm == NmmMarker.question || sig.eyebrowRaiseScore >= 0.28) {
       return 'Alis (?)';
     }
     if (nmm == NmmMarker.negation || sig.browDown >= 0.35) {
@@ -566,12 +703,14 @@ class SignRecognitionService {
     return '';
   }
 
-  /// Estimates `[thumb, index, middle, ring, pinky]` extension from 21 hand landmarks.
-  List<bool> _estimateExtendedFingers(List<HandLandmark3D> hand) {
+  /// Rotation-invariant continuous extension score `[thumb, index, middle, ring, pinky]` (0..1)
+  /// computed from 3D joint cosine angles + relative distal reach.
+  List<double> _estimateFingerExtensionScores(List<HandLandmark3D> hand) {
     if (hand.length < 21) {
-      return const [true, true, true, true, true];
+      return const [1.0, 1.0, 1.0, 1.0, 1.0];
     }
     final wrist = hand[0];
+
     double dist3D(HandLandmark3D a, HandLandmark3D b) {
       final dx = a.x - b.x;
       final dy = a.y - b.y;
@@ -579,22 +718,49 @@ class SignRecognitionService {
       return math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
-    final palmScale = math.max(0.04, dist3D(wrist, hand[9]));
-    final thumbExtended =
-        dist3D(hand[4], hand[17]) > dist3D(hand[2], hand[17]) * 1.15 &&
-            dist3D(hand[4], hand[5]) > palmScale * 0.42;
+    double cosAngle(HandLandmark3D a, HandLandmark3D b, HandLandmark3D c) {
+      final abx = b.x - a.x;
+      final aby = b.y - a.y;
+      final abz = b.z - a.z;
+      final bcx = c.x - b.x;
+      final bcy = c.y - b.y;
+      final bcz = c.z - b.z;
+      final lab = math.sqrt(abx * abx + aby * aby + abz * abz);
+      final lbc = math.sqrt(bcx * bcx + bcy * bcy + bcz * bcz);
+      if (lab < 1e-4 || lbc < 1e-4) return 0.5;
+      return ((abx * bcx + aby * bcy + abz * bcz) / (lab * lbc))
+          .clamp(-1.0, 1.0);
+    }
 
-    bool fingerExtended(int mcp, int pip, int tip) {
-      return dist3D(wrist, hand[tip]) > dist3D(wrist, hand[pip]) * 1.07 &&
-          dist3D(hand[mcp], hand[tip]) > palmScale * 0.55;
+    final palmScale = math.max(0.04, dist3D(wrist, hand[9]));
+
+    // Thumb: angle at MCP (2) & IP (3) + opposition distance from pinky MCP (17)
+    final tAng1 = cosAngle(hand[1], hand[2], hand[3]);
+    final tAng2 = cosAngle(hand[2], hand[3], hand[4]);
+    final tStraight = ((tAng1 + tAng2) * 0.5 + 1.0) * 0.5; // 0..1
+    final tReach = (dist3D(hand[4], hand[17]) / (palmScale * 1.15)).clamp(0.0, 1.0);
+    final thumbScore = (tStraight * 0.55 + tReach * 0.45).clamp(0.0, 1.0);
+
+    double fingerScore(int mcp, int pip, int dip, int tip) {
+      final c0 = cosAngle(wrist, hand[mcp], hand[pip]);
+      final c1 = cosAngle(hand[mcp], hand[pip], hand[dip]);
+      final c2 = cosAngle(hand[pip], hand[dip], hand[tip]);
+      final straight = (((c0 + c1 + c2) / 3.0) + 0.35) / 1.35;
+      final reach = dist3D(hand[mcp], hand[tip]) /
+          math.max(0.02, palmScale * 0.85);
+      final radial = dist3D(wrist, hand[tip]) /
+          math.max(0.02, dist3D(wrist, hand[mcp]));
+      final geo = (reach.clamp(0.0, 1.2) / 1.2 + (radial - 0.8).clamp(0.0, 1.0)) * 0.5;
+      return (straight.clamp(0.0, 1.0) * 0.60 + geo.clamp(0.0, 1.0) * 0.40)
+          .clamp(0.0, 1.0);
     }
 
     return [
-      thumbExtended,
-      fingerExtended(5, 6, 8),
-      fingerExtended(9, 10, 12),
-      fingerExtended(13, 14, 16),
-      fingerExtended(17, 18, 20),
+      thumbScore,
+      fingerScore(5, 6, 7, 8),
+      fingerScore(9, 10, 11, 12),
+      fingerScore(13, 14, 15, 16),
+      fingerScore(17, 18, 19, 20),
     ];
   }
 
@@ -618,68 +784,68 @@ class SignRecognitionService {
         : 0.22;
     final shoulderY = (pose2D.length >= 3 && pose2D[1].dy > 0.1)
         ? (pose2D[1].dy + pose2D[2].dy) * 0.5
-        : (chinY + 0.14);
+        : (chinY + 0.16);
 
     switch (zone) {
       case SignAnchorZone.forehead:
-        if (cy <= foreheadY + 0.18 && cy >= foreheadY - 0.15) {
+        if (cy <= foreheadY + 0.24 && cy >= foreheadY - 0.18) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
           ok: false,
-          score: 0.35,
-          hint: cy > foreheadY + 0.18
+          score: 0.40,
+          hint: cy > foreheadY + 0.24
               ? 'Angkat tangan lebih dekat ke dahi'
               : 'Turunkan sedikit ke area dahi',
         );
       case SignAnchorZone.chin:
-        if ((cy - chinY).abs() <= 0.16) {
+        if ((cy - chinY).abs() <= 0.22) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
           ok: false,
-          score: 0.35,
-          hint: cy > chinY + 0.16
+          score: 0.40,
+          hint: cy > chinY + 0.22
               ? 'Angkat tangan ke area dagu'
               : 'Turunkan sedikit ke area dagu',
         );
       case SignAnchorZone.besideHead:
         final faceX = faceAnchor?.centerX ?? 0.5;
-        final verticalOk = cy >= foreheadY - 0.12 && cy <= shoulderY + 0.10;
-        final lateralOk = (cx - faceX).abs() >= 0.08;
+        final verticalOk = cy >= foreheadY - 0.16 && cy <= shoulderY + 0.18;
+        final lateralOk = (cx - faceX).abs() >= 0.04;
         if (verticalOk && lateralOk) {
           return (ok: true, score: 1.0, hint: null);
         }
         if (!verticalOk) {
           return (
             ok: false,
-            score: 0.4,
-            hint: 'Angkat tangan setinggi bahu/kepala',
+            score: 0.45,
+            hint: 'Angkat tangan setinggi bahu atau wajah',
           );
         }
         return (
           ok: false,
-          score: 0.55,
-          hint: 'Geser tangan sedikit ke samping wajah',
+          score: 0.65,
+          hint: 'Geser sedikit ke samping bahu/wajah',
         );
       case SignAnchorZone.chest:
-        if (cy >= chinY - 0.04 && cy <= 0.85) {
-          return (ok: true, score: 1.0, hint: null);
-        }
-        return (
-          ok: false,
-          score: 0.4,
-          hint: cy < chinY - 0.04
-              ? 'Turunkan tangan ke depan dada'
-              : 'Angkat tangan ke area dada',
-        );
-      case SignAnchorZone.neutralFront:
-        if (cy >= 0.16 && cy <= 0.84) {
+        if (cy >= chinY - 0.10 && cy <= 0.90) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
           ok: false,
           score: 0.45,
+          hint: cy < chinY - 0.10
+              ? 'Turunkan tangan ke depan dada'
+              : 'Angkat tangan ke area dada',
+        );
+      case SignAnchorZone.neutralFront:
+        if (cy >= 0.12 && cy <= 0.90) {
+          return (ok: true, score: 1.0, hint: null);
+        }
+        return (
+          ok: false,
+          score: 0.50,
           hint: 'Posisikan tangan di tengah layar',
         );
     }
@@ -802,21 +968,32 @@ class SignRecognitionService {
           _frameBuffer.length;
       final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
       final activeTargetMotion =
-          avgHands >= target.handsRequired * 0.6 && motionEnergy > 0.02;
+          avgHands >= target.handsRequired * 0.65 && motionEnergy > 0.008;
       if (activeTargetMotion) {
         _targetMotionWindows += 1;
       } else {
-        _targetMotionWindows = 0;
+        _targetMotionWindows = math.max(0, _targetMotionWindows - 1);
       }
 
-      final completedViaModel = matchesTarget && inf.confidence >= 0.45;
+      var nmmOk = true;
+      final latestSignal = _frameBuffer.last.nmmSignal;
+      if (target.expectedNmm == NmmMarker.question) {
+        nmmOk = nmm == NmmMarker.question ||
+            latestSignal.eyebrowRaiseScore >= 0.28;
+      } else if (target.expectedNmm == NmmMarker.negation) {
+        nmmOk = nmm == NmmMarker.negation;
+      }
+
+      final completedViaModel = matchesTarget && inf.confidence >= 0.42;
       final completedViaChoreo = activeTargetMotion &&
-          (_smoothedAccuracy >= 72.0 || _targetMotionWindows >= 2);
+          nmmOk &&
+          (_windowPeakAccuracy >= 64.0 || _goodFrameStreak >= 8);
       final completed = completedViaModel || completedViaChoreo;
 
+      final peakScore = math.max(_smoothedAccuracy, _windowPeakAccuracy);
       final effectiveConfidence = completed
-          ? math.max(inf.confidence, _smoothedAccuracy / 100.0).clamp(0.76, 0.99)
-          : math.max(inf.confidence, _smoothedAccuracy / 100.0).clamp(0.1, 0.72);
+          ? math.max(inf.confidence, peakScore / 100.0).clamp(0.75, 0.99)
+          : math.max(inf.confidence, peakScore / 100.0).clamp(0.15, 0.72);
 
       final eval = completed
           ? SignEvaluation.correct
@@ -893,8 +1070,34 @@ class SignRecognitionService {
       raw.sublist(0, math.min(126, raw.length)),
     );
     final pose18 = List<double>.filled(18, 0.0);
-    for (var i = 0; i < 18 && 126 + i < raw.length; i++) {
-      pose18[i] = raw[126 + i];
+    if (raw.length >= 144) {
+      final lx = raw[126];
+      final ly = raw[127];
+      final lz = raw[128];
+      final rx = raw[129];
+      final ry = raw[130];
+      final rz = raw[131];
+      final hasShoulders = (lx.abs() + ly.abs() + rx.abs() + ry.abs()) > 1e-4;
+      if (hasShoulders) {
+        final midX = (lx + rx) * 0.5;
+        final midY = (ly + ry) * 0.5;
+        final midZ = (lz + rz) * 0.5;
+        final dx = lx - rx;
+        final dy = ly - ry;
+        final dz = lz - rz;
+        final shoulderScale = math.max(
+          0.08,
+          math.sqrt(dx * dx + dy * dy + dz * dz),
+        );
+        for (var i = 0; i < 6; i++) {
+          final base = 126 + i * 3;
+          if ((raw[base].abs() + raw[base + 1].abs()) > 1e-4) {
+            pose18[i * 3] = (raw[base] - midX) / shoulderScale;
+            pose18[i * 3 + 1] = (raw[base + 1] - midY) / shoulderScale;
+            pose18[i * 3 + 2] = (raw[base + 2] - midZ) / shoulderScale;
+          }
+        }
+      }
     }
     return [...hand126, ...pose18];
   }

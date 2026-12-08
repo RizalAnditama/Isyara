@@ -40,6 +40,7 @@ class _BossLevelAiRoleplayScreenState
   final Set<int> _passedSteps = {};
 
   List<List<HandLandmark3D>> _hands3D = const [];
+  List<String> _handedness = const [];
   List<Offset> _pose2D = const [];
   double? _frameAspectRatio;
   SignRecognitionResult? _latestResult;
@@ -74,6 +75,7 @@ class _BossLevelAiRoleplayScreenState
       if (!mounted) return;
       setState(() {
         _hands3D = frame.hands3D;
+        _handedness = frame.handedness;
         _pose2D = frame.pose2D;
         _frameAspectRatio = frame.frameAspectRatio;
       });
@@ -168,6 +170,7 @@ class _BossLevelAiRoleplayScreenState
       _latestResult = null;
       _feedback = null;
       _hands3D = const [];
+      _handedness = const [];
       _pose2D = const [];
     });
     _service.clearBuffer();
@@ -360,6 +363,7 @@ class _BossLevelAiRoleplayScreenState
                   borderColor: stepPassed ? p.primaryBright : p.beetle,
                   borderWidth: 4,
                   hands3D: _hands3D,
+                  handedness: _handedness,
                   pose2D: _pose2D,
                   frameAspectRatio: _frameAspectRatio,
                   showSkeleton: settings.skeletonOverlay,

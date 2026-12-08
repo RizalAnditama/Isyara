@@ -37,6 +37,7 @@ class _ProjectedBone {
 /// over 21 MediaPipe 3D hand landmarks, with optional subtle upper-body pose framing.
 class Hand3DMeshPainter extends CustomPainter {
   final List<List<HandLandmark3D>> hands;
+  final List<String> handedness;
   final List<Offset> pose2D;
   final double? frameAspectRatio;
   final double opacity;
@@ -45,6 +46,7 @@ class Hand3DMeshPainter extends CustomPainter {
 
   const Hand3DMeshPainter({
     required this.hands,
+    this.handedness = const [],
     this.pose2D = const [],
     this.frameAspectRatio,
     this.opacity = 0.72,
@@ -152,7 +154,11 @@ class Hand3DMeshPainter extends CustomPainter {
     for (var h = 0; h < hands.length; h++) {
       final raw = hands[h];
       if (raw.length < 21) continue;
-      _paintVolumetricHand(canvas, size, raw, h);
+      final label = h < handedness.length
+          ? handedness[h]
+          : (h == 0 ? 'Right' : 'Left');
+      final colorSlot = label == 'Left' ? 1 : 0;
+      _paintVolumetricHand(canvas, size, raw, colorSlot, isGhostGuide ? '' : label);
     }
   }
 
@@ -200,6 +206,7 @@ class Hand3DMeshPainter extends CustomPainter {
     Size size,
     List<HandLandmark3D> raw,
     int handIndex,
+    String handednessLabel,
   ) {
     final pts = raw
         .map((lm) => _mapPoint(lm.x, lm.y, size))
@@ -323,6 +330,37 @@ class Hand3DMeshPainter extends CustomPainter {
         rimCol: rimCol,
         drawTipCap: bone.isTip,
       );
+    }
+
+    if (handednessLabel.isNotEmpty) {
+      final letter = handednessLabel == 'Left' ? 'L' : 'R';
+      final badgeR = math.max(9.0, unitRadius * 1.05);
+      canvas.drawCircle(
+        wrist,
+        badgeR,
+        Paint()..color = shdCol.withValues(alpha: (0.9 * opacity).clamp(0.0, 1.0)),
+      );
+      canvas.drawCircle(
+        wrist,
+        badgeR,
+        Paint()
+          ..color = rimCol.withValues(alpha: (0.85 * opacity).clamp(0.0, 1.0))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+      final tp = TextPainter(
+        text: TextSpan(
+          text: letter,
+          style: TextStyle(
+            fontFamily: 'Nunito',
+            fontSize: badgeR * 1.18,
+            fontWeight: FontWeight.w900,
+            color: Colors.white.withValues(alpha: opacity.clamp(0.0, 1.0)),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, wrist - Offset(tp.width * 0.5, tp.height * 0.5));
     }
   }
 
@@ -472,6 +510,7 @@ class Hand3DMeshPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant Hand3DMeshPainter oldDelegate) {
     return oldDelegate.hands != hands ||
+        oldDelegate.handedness != handedness ||
         oldDelegate.pose2D != pose2D ||
         oldDelegate.frameAspectRatio != frameAspectRatio ||
         oldDelegate.opacity != opacity ||

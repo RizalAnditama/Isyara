@@ -37,6 +37,7 @@ class _LessonAiCameraPracticeScreenState
   bool _isCompleting = false;
 
   List<List<HandLandmark3D>> _hands3D = const [];
+  List<String> _handedness = const [];
   List<Offset> _pose2D = const [];
   double? _frameAspectRatio;
   SignRecognitionResult? _latestResult;
@@ -66,6 +67,7 @@ class _LessonAiCameraPracticeScreenState
       if (!mounted) return;
       setState(() {
         _hands3D = frame.hands3D;
+        _handedness = frame.handedness;
         _pose2D = frame.pose2D;
         _frameAspectRatio = frame.frameAspectRatio;
       });
@@ -293,6 +295,7 @@ class _LessonAiCameraPracticeScreenState
                   borderColor: viewportBorderColor,
                   borderWidth: 4,
                   hands3D: _hands3D,
+                  handedness: _handedness,
                   pose2D: _pose2D,
                   frameAspectRatio: _frameAspectRatio,
                   showSkeleton: _showSkeleton,

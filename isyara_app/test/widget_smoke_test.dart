@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:isyara_app/data/bisindo_curriculum.dart';
 import 'package:isyara_app/main.dart';
+import 'package:isyara_app/screens/complete_profile_screen.dart';
 import 'package:isyara_app/screens/feelsound_musik_taktil_screen.dart';
 import 'package:isyara_app/screens/leaderboard_screen.dart';
 import 'package:isyara_app/screens/lesson_peragaan_gerakan_screen.dart';
+import 'package:isyara_app/screens/main_shell_screen.dart';
 import 'package:isyara_app/screens/mode_jembatan_komunikasi_screen.dart';
 import 'package:isyara_app/screens/mode_meja_bicara_screen.dart';
 import 'package:isyara_app/screens/pengaturan_aksesibilitas_screen.dart';
@@ -86,10 +88,12 @@ void main() {
     expect(find.text('Nadia Putri'), findsNothing);
 
     final fields = find.byType(TextField);
-    expect(fields, findsNWidgets(3));
+    expect(fields, findsNWidgets(4));
+    expect(find.text('LANJUTKAN DENGAN GOOGLE'), findsOneWidget);
+    expect(find.text('Masuk Tanpa Akun (Offline)'), findsOneWidget);
     await tester.enterText(fields.at(0), 'Rizal Anditama');
     await tester.enterText(fields.at(1), 'rizal');
-    await tester.enterText(fields.at(2), '12345');
+    await tester.enterText(fields.at(3), '12345');
     await tester.tap(find.text('DAFTAR').last);
     await tester.pumpAndSettle();
 
@@ -282,6 +286,55 @@ void main() {
     final pos10 = tester.getTopLeft(find.text('1.0x'));
     expect(pos05.dy, closeTo(pos10.dy, 2.0));
     expect(pos05.dx, lessThan(pos10.dx));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('MainShellScreen supports horizontal swipe and navbar animated swipe',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+    await appState.continueAsGuest();
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        child: const MainShellScreen(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Sapaan Dasar'), findsOneWidget);
+
+    // Horizontal swipe left moves from Belajar -> Jembatan
+    await tester.drag(find.byType(PageView), const Offset(-450, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('TERJEMAHAN LIVE'), findsOneWidget);
+
+    // Tapping Profil in BottomNav animates cleanly to ProfilPenggunaScreen (Guest)
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mode Offline (Tamu)'), findsOneWidget);
+    expect(find.text('DAFTAR UNTUK MASUK LEADERBOARD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('CompleteProfileScreen renders Name, Username, and Sign-out action cleanly',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        child: const CompleteProfileScreen(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Lengkapi Profil'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.text('SIMPAN & LANJUTKAN'), findsOneWidget);
+    expect(find.text('Keluar / Ganti Akun'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

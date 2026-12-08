@@ -12,7 +12,20 @@
           "package_name": "id.ai4sdgs.isyara.isyara_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "357425120744-ovb09i34nhtmomk00khrtcmm6bk9jo84.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.ai4sdgs.isyara.isyara_app",
+            "certificate_hash": "236079c5f7428f6240730a9eefc21e2f894b0514"
+          }
+        },
+        {
+          "client_id": "357425120744-svmgc7guc2gmf9oun2vql5n1bsatekci.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBBQ5vivtzZd_zFVae9xs9gwIn5-w7jb7k"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "357425120744-svmgc7guc2gmf9oun2vql5n1bsatekci.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

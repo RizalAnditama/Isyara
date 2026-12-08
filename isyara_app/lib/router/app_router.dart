@@ -4,27 +4,30 @@ import '../data/bisindo_curriculum.dart';
 import '../models/bisindo_word.dart';
 import '../screens/auth_screen.dart';
 import '../screens/boss_level_ai_roleplay_screen.dart';
+import '../screens/complete_profile_screen.dart';
 import '../screens/feelsound_musik_taktil_screen.dart';
 import '../screens/feelsound_radar_musik_taktil_screen.dart';
-import '../screens/home_learning_path_screen.dart';
 import '../screens/kamus_dialek_pribadi_screen.dart';
-import '../screens/kamus_isyarat_screen.dart';
 import '../screens/leaderboard_screen.dart';
 import '../screens/lesson_ai_camera_practice_screen.dart';
 import '../screens/lesson_peragaan_gerakan_screen.dart';
-import '../screens/mode_jembatan_komunikasi_screen.dart';
+import '../screens/main_shell_screen.dart';
 import '../screens/mode_meja_bicara_screen.dart';
 import '../screens/pengaturan_aksesibilitas_screen.dart';
-import '../screens/profil_pengguna_screen.dart';
 import '../screens/streak_screen.dart';
 
 class AppRouter {
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case '/auth':
-        return _page(const AuthScreen(), settings);
+        return _page(
+          AuthScreen(upgradeFromGuest: settings.arguments == true),
+          settings,
+        );
+      case '/complete-profile':
+        return _page(const CompleteProfileScreen(), settings);
       case '/':
-        return _page(const HomeLearningPathScreen(), settings);
+        return _page(const MainShellScreen(initialTab: 0), settings);
       case '/streak':
         return _page(const StreakScreen(), settings);
       case '/leaderboard':
@@ -45,11 +48,11 @@ class AppRouter {
             : BisindoCurriculum.units.first.bossScenario;
         return _page(BossLevelAiRoleplayScreen(scenario: scenario), settings);
       case '/jembatan':
-        return _page(const ModeJembatanKomunikasiScreen(), settings);
+        return _page(const MainShellScreen(initialTab: 1), settings);
       case '/meja-bicara':
         return _page(const ModeMejaBicaraScreen(), settings);
       case '/kamus':
-        return _page(const KamusIsyaratScreen(), settings);
+        return _page(const MainShellScreen(initialTab: 2), settings);
       case '/dialek-pribadi':
         return _page(const KamusDialekPribadiScreen(), settings);
       case '/feelsound':
@@ -59,9 +62,9 @@ class AppRouter {
       case '/aksesibilitas':
         return _page(const PengaturanAksesibilitasScreen(), settings);
       case '/profil':
-        return _page(const ProfilPenggunaScreen(), settings);
+        return _page(const MainShellScreen(initialTab: 3), settings);
       default:
-        return _page(const HomeLearningPathScreen(), settings);
+        return _page(const MainShellScreen(initialTab: 0), settings);
     }
   }
 

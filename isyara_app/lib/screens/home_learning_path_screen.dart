@@ -9,7 +9,9 @@ import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
 class HomeLearningPathScreen extends StatelessWidget {
-  const HomeLearningPathScreen({super.key});
+  final bool embedded;
+
+  const HomeLearningPathScreen({super.key, this.embedded = false});
 
   String? _findActiveWordIdInUnit(LearningUnit unit, AppState appState) {
     for (final word in unit.words) {
@@ -120,7 +122,7 @@ class HomeLearningPathScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const IsyaraBottomNav(activeIndex: 0),
+            if (!embedded) const IsyaraBottomNav(activeIndex: 0),
           ],
         ),
       ),

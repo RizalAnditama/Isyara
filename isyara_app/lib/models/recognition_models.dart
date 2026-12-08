@@ -106,6 +106,9 @@ class LandmarkFrame {
   /// Normalized 3D landmarks (0..1 x/y, relative z) per detected hand (up to 2)
   final List<List<HandLandmark3D>> hands3D;
 
+  /// Canonical handedness labels matching [hands3D] ('Right' or 'Left')
+  final List<String> handedness;
+
   /// Normalized 2D upper-body pose points (nose, L/R shoulders, L/R elbows, L/R wrists)
   final List<Offset> pose2D;
 
@@ -125,6 +128,7 @@ class LandmarkFrame {
     required this.features144,
     List<List<HandLandmark3D>>? hands3D,
     List<List<Offset>>? hands2D,
+    this.handedness = const [],
     this.pose2D = const [],
     this.faceAnchor,
     this.frameAspectRatio,

@@ -71,7 +71,9 @@ class IsyaraApp extends StatelessWidget {
             theme: settings.highContrast
                 ? IsyaraTheme.highContrast()
                 : IsyaraTheme.light(),
-            initialRoute: state.isAuthenticated ? '/' : '/auth',
+            initialRoute: state.needsProfileCompletion
+                ? '/complete-profile'
+                : (state.isAuthenticated ? '/' : '/auth'),
             onGenerateRoute: AppRouter.onGenerateRoute,
             builder: (context, child) {
               final mq = MediaQuery.of(context);

@@ -17,7 +17,14 @@ import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
 class ModeJembatanKomunikasiScreen extends StatefulWidget {
-  const ModeJembatanKomunikasiScreen({super.key});
+  final bool embedded;
+  final bool isTabActive;
+
+  const ModeJembatanKomunikasiScreen({
+    super.key,
+    this.embedded = false,
+    this.isTabActive = true,
+  });
 
   @override
   State<ModeJembatanKomunikasiScreen> createState() =>
@@ -41,6 +48,7 @@ class _ModeJembatanKomunikasiScreenState
   CameraController? _cameraController;
   bool _cameraReady = false;
   List<List<HandLandmark3D>> _latestHands3D = const [];
+  List<String> _latestHandedness = const [];
   List<Offset> _latestPose2D = const [];
   double? _frameAspectRatio;
   final List<String> _glossTokens = [];
@@ -74,7 +82,21 @@ class _ModeJembatanKomunikasiScreenState
 
     _syncTextToSign(_textController.text);
     _attachRecognitionStreams();
-    _initServicesAndCamera();
+    if (widget.isTabActive && _activeTab == 0) {
+      _initServicesAndCamera();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ModeJembatanKomunikasiScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isTabActive != widget.isTabActive) {
+      if (widget.isTabActive && _activeTab == 0) {
+        _initServicesAndCamera();
+      } else if (!widget.isTabActive) {
+        _releaseCamera();
+      }
+    }
   }
 
   T _readOrFallback<T>(T Function() reader, {required T fallback}) {
@@ -101,6 +123,7 @@ class _ModeJembatanKomunikasiScreenState
       if (!mounted) return;
       setState(() {
         _latestHands3D = frame.hands3D;
+        _latestHandedness = frame.handedness;
         _latestPose2D = frame.pose2D;
         _frameAspectRatio = frame.frameAspectRatio;
       });
@@ -121,6 +144,8 @@ class _ModeJembatanKomunikasiScreenState
   }
 
   Future<void> _initServicesAndCamera() async {
+    if (!widget.isTabActive || _activeTab != 0) return;
+    if (_cameraController != null && _cameraReady) return;
     final service = _recognitionService;
     if (service != null) {
       try {
@@ -138,7 +163,7 @@ class _ModeJembatanKomunikasiScreenState
 
     try {
       final cameras = await availableCameras();
-      if (cameras.isEmpty) {
+      if (cameras.isEmpty || !mounted || !widget.isTabActive || _activeTab != 0) {
         if (mounted) setState(() => _cameraReady = false);
         return;
       }
@@ -156,7 +181,7 @@ class _ModeJembatanKomunikasiScreenState
       );
 
       await controller.initialize();
-      if (!mounted) {
+      if (!mounted || !widget.isTabActive || _activeTab != 0) {
         await controller.dispose();
         return;
       }
@@ -175,6 +200,24 @@ class _ModeJembatanKomunikasiScreenState
       } catch (_) {}
     } catch (_) {
       if (mounted) setState(() => _cameraReady = false);
+    }
+  }
+
+  Future<void> _releaseCamera() async {
+    final cam = _cameraController;
+    _cameraController = null;
+    if (mounted) {
+      setState(() => _cameraReady = false);
+    }
+    if (cam != null) {
+      try {
+        if (cam.value.isStreamingImages) {
+          await cam.stopImageStream();
+        }
+      } catch (_) {}
+      try {
+        await cam.dispose();
+      } catch (_) {}
     }
   }
 
@@ -365,7 +408,7 @@ class _ModeJembatanKomunikasiScreenState
                 ),
               ),
             ),
-            const IsyaraBottomNav(activeIndex: 1),
+            if (!widget.embedded) const IsyaraBottomNav(activeIndex: 1),
           ],
         ),
       ),
@@ -386,7 +429,10 @@ class _ModeJembatanKomunikasiScreenState
             child: _ModeTabButton(
               label: 'Isyarat → Teks',
               selected: _activeTab == 0,
-              onTap: () => setState(() => _activeTab = 0),
+              onTap: () {
+                setState(() => _activeTab = 0);
+                _initServicesAndCamera();
+              },
             ),
           ),
           const SizedBox(width: 6),
@@ -394,7 +440,10 @@ class _ModeJembatanKomunikasiScreenState
             child: _ModeTabButton(
               label: 'Teks → Isyarat',
               selected: _activeTab == 1,
-              onTap: () => setState(() => _activeTab = 1),
+              onTap: () {
+                setState(() => _activeTab = 1);
+                _releaseCamera();
+              },
             ),
           ),
         ],
@@ -414,6 +463,7 @@ class _ModeJembatanKomunikasiScreenState
           borderColor: p.outline,
           borderWidth: 2,
           hands3D: _latestHands3D,
+          handedness: _latestHandedness,
           pose2D: _latestPose2D,
           frameAspectRatio: _frameAspectRatio,
           showSkeleton: showSkeleton,
@@ -578,7 +628,6 @@ class _ModeJembatanKomunikasiScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               IsyaraSignIllustration(
-                key: ValueKey('seq_${_activeWordIndex}_${previewWord.id}'),
                 word: previewWord,
                 speed: _playbackSpeed,
                 isPlaying: true,

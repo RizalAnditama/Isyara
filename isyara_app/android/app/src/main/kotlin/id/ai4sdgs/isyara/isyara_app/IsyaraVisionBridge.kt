@@ -2,30 +2,27 @@ package id.ai4sdgs.isyara.isyara_app
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.ImageFormat
-import android.graphics.Matrix
-import android.graphics.Rect
-import android.graphics.YuvImage
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import kotlin.math.asin
 import kotlin.math.atan2
 
 /**
  * On-device MediaPipe Hands + Pose + Face (NMM) bridge.
- * Processes YUV camera frames strictly in RAM and returns only anonymous
- * 144-dim landmark vectors + 2D overlay points + NMM signals. Zero disk writes.
+ * Uses RunningMode.VIDEO with GPU fallback, zero-JPEG integer YUV->RGB downscaling,
+ * staggered heavy models (Face/Pose), and canonical Right/Left handedness mapping.
  */
 class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCallHandler {
     private val executor = Executors.newSingleThreadExecutor()
@@ -36,6 +33,10 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
     private var faceLandmarker: FaceLandmarker? = null
     private var isInitialized = false
     private var frameCounter = 0
+    private var lastTimestampMs = 0L
+
+    private var cachedPixels = IntArray(0)
+    private var reusableBitmap: Bitmap? = null
 
     private val lastPose18 = DoubleArray(18)
     private val lastPose2D = DoubleArray(14)
@@ -67,6 +68,23 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         }
     }
 
+    private fun createHandLandmarker(useGpu: Boolean): HandLandmarker {
+        val baseBuilder = BaseOptions.builder()
+            .setModelAssetPath("hand_landmarker.task")
+        if (useGpu) {
+            baseBuilder.setDelegate(Delegate.GPU)
+        }
+        val opts = HandLandmarker.HandLandmarkerOptions.builder()
+            .setBaseOptions(baseBuilder.build())
+            .setNumHands(2)
+            .setMinHandDetectionConfidence(0.45f)
+            .setMinHandPresenceConfidence(0.45f)
+            .setMinTrackingConfidence(0.45f)
+            .setRunningMode(RunningMode.VIDEO)
+            .build()
+        return HandLandmarker.createFromOptions(context, opts)
+    }
+
     private fun initLandmarkers(result: MethodChannel.Result) {
         if (isInitialized) {
             result.success(true)
@@ -74,17 +92,11 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         }
         executor.execute {
             try {
-                val handOpts = HandLandmarker.HandLandmarkerOptions.builder()
-                    .setBaseOptions(
-                        BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build()
-                    )
-                    .setNumHands(2)
-                    .setMinHandDetectionConfidence(0.40f)
-                    .setMinHandPresenceConfidence(0.40f)
-                    .setMinTrackingConfidence(0.40f)
-                    .setRunningMode(RunningMode.IMAGE)
-                    .build()
-                handLandmarker = HandLandmarker.createFromOptions(context, handOpts)
+                handLandmarker = try {
+                    createHandLandmarker(useGpu = true)
+                } catch (_: Throwable) {
+                    createHandLandmarker(useGpu = false)
+                }
 
                 val poseOpts = PoseLandmarker.PoseLandmarkerOptions.builder()
                     .setBaseOptions(
@@ -92,7 +104,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     )
                     .setNumPoses(1)
                     .setMinPoseDetectionConfidence(0.45f)
-                    .setRunningMode(RunningMode.IMAGE)
+                    .setRunningMode(RunningMode.VIDEO)
                     .build()
                 poseLandmarker = PoseLandmarker.createFromOptions(context, poseOpts)
 
@@ -103,13 +115,13 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     .setNumFaces(1)
                     .setOutputFaceBlendshapes(true)
                     .setOutputFacialTransformationMatrixes(true)
-                    .setRunningMode(RunningMode.IMAGE)
+                    .setRunningMode(RunningMode.VIDEO)
                     .build()
                 faceLandmarker = FaceLandmarker.createFromOptions(context, faceOpts)
 
                 isInitialized = true
                 mainHandler.post { result.success(true) }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 isInitialized = false
                 mainHandler.post { result.success(false) }
             }
@@ -138,63 +150,77 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         }
 
         executor.execute {
-            var rawBitmap: Bitmap? = null
-            var rotatedBitmap: Bitmap? = null
             try {
-                val nv21 = yuv420ToNv21(
-                    width,
-                    height,
-                    yBytes,
-                    uBytes,
-                    vBytes,
-                    yRowStride,
-                    uvRowStride,
-                    uvPixelStride
+                val bitmap = yuv420ToRotatedRgbBitmap(
+                    srcW = width,
+                    srcH = height,
+                    rotation = rotation,
+                    isFrontCamera = isFrontCamera,
+                    yBytes = yBytes,
+                    uBytes = uBytes,
+                    vBytes = vBytes,
+                    yRowStride = yRowStride,
+                    uvRowStride = uvRowStride,
+                    uvPixelStride = uvPixelStride
                 )
-                val yuvImage = YuvImage(nv21, ImageFormat.NV21, width, height, null)
-                val jpegStream = ByteArrayOutputStream()
-                yuvImage.compressToJpeg(Rect(0, 0, width, height), 75, jpegStream)
-                val jpegBytes = jpegStream.toByteArray()
-                rawBitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
-                    ?: run {
-                        mainHandler.post { result.success(null) }
-                        return@execute
-                    }
 
-                val matrix = Matrix().apply {
-                    if (rotation != 0) {
-                        postRotate(rotation.toFloat())
-                    }
-                    if (isFrontCamera) {
-                        postScale(-1f, 1f)
-                    }
-                }
-                rotatedBitmap = if (rotation != 0 || isFrontCamera) {
-                    Bitmap.createBitmap(
-                        rawBitmap,
-                        0,
-                        0,
-                        rawBitmap.width,
-                        rawBitmap.height,
-                        matrix,
-                        true
-                    )
-                } else {
-                    rawBitmap
-                }
+                val timestampMs = maxOf(lastTimestampMs + 1L, SystemClock.uptimeMillis())
+                lastTimestampMs = timestampMs
 
-                val mpImage = BitmapImageBuilder(rotatedBitmap).build()
+                val mpImage = BitmapImageBuilder(bitmap).build()
                 val features = DoubleArray(144)
                 val hands2D = ArrayList<List<Double>>(2)
                 val hands3D = ArrayList<List<Double>>(2)
+                val handednessLabels = ArrayList<String>(2)
 
-                // 1. Hands (up to 2 hands * 21 landmarks * 3 = 126) on every frame
-                val handResult = handLandmarker?.detect(mpImage)
+                // 1. Hands (up to 2 hands * 21 landmarks * 3 = 126) on every frame via VIDEO tracking
+                val handResult = handLandmarker?.detectForVideo(mpImage, timestampMs)
                 if (handResult != null) {
                     val hands = handResult.landmarks()
-                    for (h in 0 until minOf(2, hands.size)) {
+                    val handCats = handResult.handedness()
+                    val count = minOf(2, hands.size)
+                    val resolved = ArrayList<Pair<String, List<NormalizedLandmark>>>(count)
+
+                    for (h in 0 until count) {
                         val lmList = hands[h]
-                        val base = h * 63
+                        var label = handCats.getOrNull(h)?.firstOrNull()?.categoryName() ?: ""
+                        if (!isFrontCamera) {
+                            label = when (label) {
+                                "Right" -> "Left"
+                                "Left" -> "Right"
+                                else -> label
+                            }
+                        }
+                        if (label != "Right" && label != "Left") {
+                            val wristX = if (lmList.isNotEmpty()) lmList[0].x().toDouble() else 0.5
+                            label = if (isFrontCamera) {
+                                if (wristX >= 0.5) "Right" else "Left"
+                            } else {
+                                if (wristX < 0.5) "Right" else "Left"
+                            }
+                        }
+                        resolved.add(Pair(label, lmList))
+                    }
+
+                    // Disambiguate if both hands received the same noisy handedness label
+                    if (resolved.size == 2 && resolved[0].first == resolved[1].first) {
+                        val wx0 = if (resolved[0].second.isNotEmpty()) resolved[0].second[0].x().toDouble() else 0.5
+                        val wx1 = if (resolved[1].second.isNotEmpty()) resolved[1].second[0].x().toDouble() else 0.5
+                        val rightIdx = if (isFrontCamera) {
+                            if (wx0 >= wx1) 0 else 1
+                        } else {
+                            if (wx0 <= wx1) 0 else 1
+                        }
+                        val leftIdx = 1 - rightIdx
+                        resolved[rightIdx] = Pair("Right", resolved[rightIdx].second)
+                        resolved[leftIdx] = Pair("Left", resolved[leftIdx].second)
+                    }
+
+                    // Populate display lists + canonical features slots ([0..62]=Right, [63..125]=Left)
+                    for (pair in resolved) {
+                        val label = pair.first
+                        val lmList = pair.second
+                        val slotOffset = if (label == "Left") 63 else 0
                         val pts2D = ArrayList<Double>(42)
                         val pts3D = ArrayList<Double>(63)
                         for (i in 0 until minOf(21, lmList.size)) {
@@ -202,9 +228,9 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                             val lx = lm.x().toDouble()
                             val ly = lm.y().toDouble()
                             val lz = lm.z().toDouble()
-                            features[base + i * 3] = lx
-                            features[base + i * 3 + 1] = ly
-                            features[base + i * 3 + 2] = lz
+                            features[slotOffset + i * 3] = lx
+                            features[slotOffset + i * 3 + 1] = ly
+                            features[slotOffset + i * 3 + 2] = lz
                             pts2D.add(lx)
                             pts2D.add(ly)
                             pts3D.add(lx)
@@ -213,16 +239,16 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                         }
                         hands2D.add(pts2D)
                         hands3D.add(pts3D)
+                        handednessLabels.add(label)
                     }
                 }
 
-                val runHeavyModels = (frameCounter % 2 == 0)
+                val mod4 = frameCounter % 4
                 frameCounter++
 
-                // 2. Upper Pose (landmarks 11..16 = 18 floats, plus 2D 7 keypoints) every 2nd frame
-                if (runHeavyModels) {
-                    lastPose2D.fill(0.0)
-                    val poseResult = poseLandmarker?.detect(mpImage)
+                // 2. Staggered Upper Pose (mod4 == 2) -> zero heavy bursts on hand frames
+                if (mod4 == 2) {
+                    val poseResult = poseLandmarker?.detectForVideo(mpImage, timestampMs)
                     if (poseResult != null && poseResult.landmarks().isNotEmpty()) {
                         val pose = poseResult.landmarks()[0]
                         val upperIndices = intArrayOf(11, 12, 13, 14, 15, 16)
@@ -246,14 +272,15 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                         }
                     } else {
                         lastPose18.fill(0.0)
+                        lastPose2D.fill(0.0)
                     }
                 }
                 for (i in 0 until 18) {
                     features[126 + i] = lastPose18[i]
                 }
 
-                // 3. Face Non-Manual Markers (NMM: detailed blendshapes + 3D Euler + anchors) every 2nd frame
-                if (runHeavyModels) {
+                // 3. Staggered Face Non-Manual Markers (mod4 == 0)
+                if (mod4 == 0) {
                     var browInnerUp = 0.0
                     var browOuterUpSum = 0.0
                     var browOuterCount = 0
@@ -273,7 +300,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     var faceCenterX = 0.5
                     var faceCenterY = 0.35
 
-                    val faceResult = faceLandmarker?.detect(mpImage)
+                    val faceResult = faceLandmarker?.detectForVideo(mpImage, timestampMs)
                     if (faceResult != null && faceResult.faceLandmarks().isNotEmpty()) {
                         faceConfidence = 0.9
                         val faceLms = faceResult.faceLandmarks()[0]
@@ -345,9 +372,10 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     "features144" to features.toList(),
                     "hands2D" to hands2D,
                     "hands3D" to hands3D,
+                    "handedness" to handednessLabels,
                     "pose2D" to lastPose2D.toList(),
-                    "imageWidth" to rotatedBitmap.width,
-                    "imageHeight" to rotatedBitmap.height,
+                    "imageWidth" to bitmap.width,
+                    "imageHeight" to bitmap.height,
                     "browInnerUp" to lastBrowInnerUp,
                     "browOuterUp" to lastBrowOuterUp,
                     "browUp" to lastBrowUp,
@@ -365,51 +393,106 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     "faceCenterY" to lastFaceCenterY
                 )
                 mainHandler.post { result.success(payload) }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 mainHandler.post { result.success(null) }
-            } finally {
-                if (rotatedBitmap != null && rotatedBitmap != rawBitmap) {
-                    rotatedBitmap.recycle()
-                }
-                rawBitmap?.recycle()
             }
         }
     }
 
-    private fun yuv420ToNv21(
-        width: Int,
-        height: Int,
-        y: ByteArray,
-        u: ByteArray,
-        v: ByteArray,
+    /**
+     * Direct integer YUV_420_888 -> upright downscaled ARGB Bitmap (max 320px).
+     * Eliminates NV21 copy, JPEG compression, BitmapFactory decoding, and Matrix Bitmap copy.
+     */
+    private fun yuv420ToRotatedRgbBitmap(
+        srcW: Int,
+        srcH: Int,
+        rotation: Int,
+        isFrontCamera: Boolean,
+        yBytes: ByteArray,
+        uBytes: ByteArray,
+        vBytes: ByteArray,
         yRowStride: Int,
         uvRowStride: Int,
         uvPixelStride: Int
-    ): ByteArray {
-        val nv21 = ByteArray(width * height * 3 / 2)
-        var pos = 0
-        for (row in 0 until height) {
-            val srcOffset = row * yRowStride
-            val len = minOf(width, y.size - srcOffset)
-            if (len > 0) {
-                System.arraycopy(y, srcOffset, nv21, pos, len)
-            }
-            pos += width
+    ): Bitmap {
+        val normRot = ((rotation % 360) + 360) % 360
+        val uprightW = if (normRot == 90 || normRot == 270) srcH else srcW
+        val uprightH = if (normRot == 90 || normRot == 270) srcW else srcH
+        val maxSide = maxOf(uprightW, uprightH).coerceAtLeast(1)
+        val scale = if (maxSide > 320) 320.0 / maxSide else 1.0
+        val dstW = maxOf(2, (uprightW * scale).toInt() and 0x7FFFFFFE)
+        val dstH = maxOf(2, (uprightH * scale).toInt() and 0x7FFFFFFE)
+
+        val total = dstW * dstH
+        if (cachedPixels.size < total) {
+            cachedPixels = IntArray(total)
         }
-        val uvHeight = height / 2
-        val uvWidth = width / 2
-        for (row in 0 until uvHeight) {
-            for (col in 0 until uvWidth) {
-                val uvIdx = row * uvRowStride + col * uvPixelStride
-                val vVal = if (uvIdx < v.size) v[uvIdx] else 128.toByte()
-                val uVal = if (uvIdx < u.size) u[uvIdx] else 128.toByte()
-                if (pos + 1 < nv21.size) {
-                    nv21[pos++] = vVal
-                    nv21[pos++] = uVal
+        val existing = reusableBitmap
+        val bmp = if (existing != null && existing.width == dstW && existing.height == dstH) {
+            existing
+        } else {
+            existing?.recycle()
+            Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888).also {
+                reusableBitmap = it
+            }
+        }
+
+        val ySize = yBytes.size
+        val uSize = uBytes.size
+        val vSize = vBytes.size
+
+        for (dy in 0 until dstH) {
+            val uy = (dy + 0.5) / dstH
+            for (dx in 0 until dstW) {
+                val nx = (dx + 0.5) / dstW
+                val ux = if (isFrontCamera) (1.0 - nx) else nx
+
+                val sxn: Double
+                val syn: Double
+                when (normRot) {
+                    90 -> {
+                        sxn = uy
+                        syn = 1.0 - ux
+                    }
+                    180 -> {
+                        sxn = 1.0 - ux
+                        syn = 1.0 - uy
+                    }
+                    270 -> {
+                        sxn = 1.0 - uy
+                        syn = ux
+                    }
+                    else -> {
+                        sxn = ux
+                        syn = uy
+                    }
                 }
+
+                val sx = (sxn * srcW).toInt().coerceIn(0, srcW - 1)
+                val sy = (syn * srcH).toInt().coerceIn(0, srcH - 1)
+
+                val yIdx = sy * yRowStride + sx
+                val yVal = if (yIdx < ySize) (yBytes[yIdx].toInt() and 0xFF) else 0
+
+                val uvIdx = (sy shr 1) * uvRowStride + (sx shr 1) * uvPixelStride
+                val uVal = (if (uvIdx < uSize) (uBytes[uvIdx].toInt() and 0xFF) else 128) - 128
+                val vVal = (if (uvIdx < vSize) (vBytes[uvIdx].toInt() and 0xFF) else 128) - 128
+
+                // BT.601 integer YUV -> RGB
+                val yScaled = 1192 * maxOf(0, yVal - 16)
+                var r = (yScaled + 1634 * vVal) shr 10
+                var g = (yScaled - 833 * vVal - 400 * uVal) shr 10
+                var b = (yScaled + 2066 * uVal) shr 10
+                if (r < 0) r = 0 else if (r > 255) r = 255
+                if (g < 0) g = 0 else if (g > 255) g = 255
+                if (b < 0) b = 0 else if (b > 255) b = 255
+
+                cachedPixels[dy * dstW + dx] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
-        return nv21
+
+        bmp.setPixels(cachedPixels, 0, dstW, 0, 0, dstW, dstH)
+        return bmp
     }
 
     fun dispose() {
@@ -423,5 +506,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         handLandmarker = null
         poseLandmarker = null
         faceLandmarker = null
+        reusableBitmap?.recycle()
+        reusableBitmap = null
     }
 }

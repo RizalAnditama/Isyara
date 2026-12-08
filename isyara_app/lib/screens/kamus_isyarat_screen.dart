@@ -12,7 +12,9 @@ import '../widgets/isyara_components.dart';
 enum _KamusCategory { semua, sapaan, keluarga, layanan, dialekku }
 
 class KamusIsyaratScreen extends StatefulWidget {
-  const KamusIsyaratScreen({super.key});
+  final bool embedded;
+
+  const KamusIsyaratScreen({super.key, this.embedded = false});
 
   @override
   State<KamusIsyaratScreen> createState() => _KamusIsyaratScreenState();
@@ -202,7 +204,7 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
                 ],
               ),
             ),
-            const IsyaraBottomNav(activeIndex: 2),
+            if (!widget.embedded) const IsyaraBottomNav(activeIndex: 2),
           ],
         ),
       ),

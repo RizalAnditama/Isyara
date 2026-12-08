@@ -2,7 +2,8 @@ rules_version = '2';
 
 // PROTOTYPE SECURITY RULES — REVIEW CAREFULLY BEFORE PRODUCTION DEPLOYMENT.
 // Follows Least-Privilege & No-Mixed-Content separation:
-// - users/{uid}: private learning progress & active dates, readable/writable only by owner
+// - users/{uid}: private learning progress, auth metadata & profile completion status (owner-only)
+// - usernames/{username}: uniqueness & username-to-auth-email lookup (get only, no list scraping)
 // - leaderboard/{uid}: public-safe standings only (no email/PII), readable by signed-in learners
 
 service cloud.firestore {
@@ -30,6 +31,9 @@ service cloud.firestore {
                'uid',
                'name',
                'username',
+               'email',
+               'authProvider',
+               'profileCompleted',
                'xp',
                'streak',
                'completedWordIds',
@@ -38,11 +42,12 @@ service cloud.firestore {
              ]) &&
              data.uid == uid &&
              data.name is string &&
-             data.name.size() >= 1 &&
              data.name.size() <= 60 &&
              data.username is string &&
-             data.username.size() >= 3 &&
              data.username.size() <= 32 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('authProvider' in data) || data.authProvider in ['email', 'google', 'local']) &&
+             (!('profileCompleted' in data) || data.profileCompleted is bool) &&
              data.xp is int &&
              data.xp >= 0 &&
              data.xp <= 1000000 &&
@@ -54,6 +59,17 @@ service cloud.firestore {
              data.activePracticeDates is list &&
              data.activePracticeDates.size() <= 3650 &&
              data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameDoc(data) {
+      return data.keys().hasAll(['uid', 'authEmail', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'authEmail', 'createdAt']) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             data.authEmail is string &&
+             data.authEmail.size() >= 3 &&
+             data.authEmail.size() <= 120 &&
+             data.createdAt is timestamp;
     }
 
     function isValidLeaderboardDoc(data, uid) {
@@ -98,8 +114,18 @@ service cloud.firestore {
       allow update: if isOwner(uid) &&
                        isValidUserDoc(request.resource.data, uid) &&
                        request.resource.data.uid == resource.data.uid &&
-                       request.resource.data.username == resource.data.username;
+                       (resource.data.username == '' || request.resource.data.username == resource.data.username);
       allow delete: if isOwner(uid);
+    }
+
+    match /usernames/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+                       !exists(/databases/$(database)/documents/usernames/$(username)) &&
+                       isValidUsernameDoc(request.resource.data);
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
     }
 
     match /leaderboard/{uid} {

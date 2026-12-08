@@ -386,6 +386,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
                 borderColor: p.secondary,
                 borderWidth: 4,
                 hands3D: _latestLandmark?.hands3D ?? const [],
+                handedness: _latestLandmark?.handedness ?? const [],
                 pose2D: _latestLandmark?.pose2D ?? const [],
                 frameAspectRatio: _latestLandmark?.frameAspectRatio,
                 showSkeleton: showSkeleton,

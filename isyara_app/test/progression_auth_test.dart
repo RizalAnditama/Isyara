@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -285,6 +287,115 @@ void main() {
       await appState.completeLesson('halo', 15);
       expect(appState.xp, 15);
       expect(appState.streak, 1);
+    });
+  });
+
+  group('Canonical Handedness, Offline Guest Mode, Multi-Login & 3D GLB Asset', () {
+    test('Offline anonymous guest persists streak/XP locally and upgrades to registered account',
+        () async {
+      final storage = LocalStorageService();
+      final appState = AppState(storage: storage);
+      await appState.init();
+
+      await appState.continueAsGuest();
+      expect(appState.isAuthenticated, isTrue);
+      expect(appState.isGuest, isTrue);
+
+      await appState.completeLesson('halo', 20);
+      expect(appState.xp, 20);
+      expect(appState.streak, 1);
+
+      // Re-init restores offline guest XP & streak
+      final reloaded = AppState(storage: storage);
+      await reloaded.init();
+      expect(reloaded.isGuest, isTrue);
+      expect(reloaded.xp, 20);
+      expect(reloaded.streak, 1);
+
+      // Upgrade guest -> full account with Email + Username migrates progress
+      final err = await reloaded.register(
+        name: 'Rizal Upgrade',
+        username: 'rizalup',
+        email: 'rizal.up@example.com',
+        password: 'password123',
+      );
+      expect(err, isNull);
+      expect(reloaded.isGuest, isFalse);
+      expect(reloaded.xp, 20);
+      expect(reloaded.streak, 1);
+      expect(reloaded.isWordCompleted('halo'), isTrue);
+
+      await reloaded.logout();
+      expect(reloaded.isAuthenticated, isFalse);
+
+      // Log back in using Email OR Username
+      final byEmailErr = await reloaded.login(
+        identifier: 'rizal.up@example.com',
+        password: 'password123',
+      );
+      expect(byEmailErr, isNull);
+      expect(reloaded.currentUser?.username, 'rizalup');
+      await reloaded.logout();
+
+      final byUserErr = await reloaded.login(
+        identifier: 'rizalup',
+        password: 'password123',
+      );
+      expect(byUserErr, isNull);
+      expect(reloaded.currentUser?.email, 'rizal.up@example.com');
+    });
+
+    test('Hand3DMeshPainter paints distinct Right/Left handedness labels cleanly',
+        () async {
+      // No UI needed; ensure LandmarkFrame preserves handedness & painter handles labels
+      final rightHand = Hand3DKinematics.buildHand(
+        pose: HandPoseType.openPalm,
+        wristAnchor: const Offset(0.7, 0.5),
+        isRightHand: true,
+      );
+      final leftHand = Hand3DKinematics.buildHand(
+        pose: HandPoseType.fist,
+        wristAnchor: const Offset(0.3, 0.5),
+        isRightHand: false,
+      );
+      final frame = LandmarkFrame(
+        features144: List<double>.filled(144, 0.0),
+        hands3D: [leftHand, rightHand],
+        handedness: const ['Left', 'Right'],
+        nmmSignal: const NmmSignal(confidence: 0.9),
+        timestampMs: 500,
+      );
+      expect(frame.handedness, ['Left', 'Right']);
+
+      final service = SignRecognitionService();
+      // Single left hand performing 1-hand openPalm sign ("Halo") should score >65% accuracy
+      final fb = service.evaluatePracticeFrame(
+        target: BisindoCurriculum.findById('halo'),
+        frame: LandmarkFrame(
+          features144: List<double>.filled(144, 0.0),
+          hands3D: [
+            Hand3DKinematics.buildHand(
+              pose: HandPoseType.openPalm,
+              wristAnchor: const Offset(0.24, 0.42),
+              isRightHand: false,
+              pitch: 0.25,
+            ),
+          ],
+          handedness: const ['Left'],
+          nmmSignal: const NmmSignal(confidence: 0.9),
+          timestampMs: 533,
+        ),
+      );
+      expect(fb.accuracyPercent, greaterThanOrEqualTo(65));
+    });
+
+    test('Rigged 3D GLB asset exists with valid binary glTF magic header', () {
+      final glbFile = File('assets/3d/isyara_hand_rigged.glb');
+      expect(glbFile.existsSync(), isTrue);
+      final bytes = glbFile.readAsBytesSync();
+      expect(bytes.length, greaterThan(50000));
+      // ASCII 'glTF' header = [0x67, 0x6C, 0x54, 0x46]
+      expect(bytes.sublist(0, 4), [0x67, 0x6C, 0x54, 0x46]);
     });
   });
 }

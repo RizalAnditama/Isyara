@@ -205,6 +205,23 @@ class LeaderboardScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 20),
 
+                      if (appState.isGuest) ...[
+                        IsyaraTactileButton(
+                          label: 'Daftar untuk Masuk Leaderboard',
+                          icon: Icons.cloud_upload_rounded,
+                          backgroundColor: p.secondary,
+                          shadowColor: p.secondaryShadow,
+                          textColor: p.onSecondary,
+                          fullWidth: true,
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            '/auth',
+                            arguments: true,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
                       // Ranked Standings List
                       IsyaraCard(
                         padding: EdgeInsets.zero,

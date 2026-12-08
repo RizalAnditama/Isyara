@@ -7,7 +7,9 @@ import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  final bool upgradeFromGuest;
+
+  const AuthScreen({super.key, this.upgradeFromGuest = false});
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -16,6 +18,7 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   late bool _isLogin;
@@ -26,13 +29,16 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
-    _isLogin = context.read<AppState>().hasAnyRegisteredAccount;
+    final appState = context.read<AppState>();
+    _isLogin =
+        widget.upgradeFromGuest ? false : appState.hasAnyRegisteredAccount;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _usernameController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -57,13 +63,14 @@ class _AuthScreenState extends State<AuthScreen> {
     String? error;
     if (_isLogin) {
       error = await appState.login(
-        username: _usernameController.text,
+        identifier: _usernameController.text,
         password: _passwordController.text,
       );
     } else {
       error = await appState.register(
         name: _nameController.text,
         username: _usernameController.text,
+        email: _emailController.text,
         password: _passwordController.text,
       );
     }
@@ -77,6 +84,48 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
+    Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+  }
+
+  Future<void> _signInGoogle() async {
+    if (_submitting) return;
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    final appState = context.read<AppState>();
+    final outcome = await appState.signInWithGoogle();
+    if (!mounted) return;
+
+    switch (outcome) {
+      case GoogleSignInOutcome.completed:
+        Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+        break;
+      case GoogleSignInOutcome.needsProfile:
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/complete-profile',
+          (_) => false,
+        );
+        break;
+      case GoogleSignInOutcome.cancelled:
+        setState(() => _submitting = false);
+        break;
+      case GoogleSignInOutcome.failed:
+        setState(() {
+          _errorText =
+              appState.lastAuthError ?? 'Gagal masuk dengan Google.';
+          _submitting = false;
+        });
+        break;
+    }
+  }
+
+  Future<void> _continueOfflineGuest() async {
+    if (_submitting) return;
+    HapticFeedback.selectionClick();
+    await context.read<AppState>().continueAsGuest();
+    if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
   }
 
@@ -129,10 +178,19 @@ class _AuthScreenState extends State<AuthScreen> {
                   ],
                   _StitchTextField(
                     controller: _usernameController,
-                    hintText: 'Username',
+                    hintText: _isLogin ? 'Email atau Username' : 'Username',
                     textInputAction: TextInputAction.next,
                     prefixIcon: Icons.alternate_email_rounded,
                   ),
+                  if (!_isLogin) ...[
+                    const SizedBox(height: 12),
+                    _StitchTextField(
+                      controller: _emailController,
+                      hintText: 'Email (opsional)',
+                      textInputAction: TextInputAction.next,
+                      prefixIcon: Icons.email_outlined,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   _StitchTextField(
                     controller: _passwordController,
@@ -179,6 +237,35 @@ class _AuthScreenState extends State<AuthScreen> {
                     fullWidth: true,
                     onPressed: _submitting ? null : _submit,
                   ),
+                  const SizedBox(height: 12),
+                  IsyaraTactileButton(
+                    label: 'Lanjutkan dengan Google',
+                    icon: Icons.login_rounded,
+                    backgroundColor: p.surface,
+                    shadowColor: p.outline,
+                    textColor: p.onSurface,
+                    borderColor: p.outline,
+                    fullWidth: true,
+                    onPressed: _submitting ? null : _signInGoogle,
+                  ),
+                  if (!widget.upgradeFromGuest) ...[
+                    const SizedBox(height: 10),
+                    TextButton(
+                      onPressed: _submitting ? null : _continueOfflineGuest,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: Text(
+                        'Masuk Tanpa Akun (Offline)',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: p.secondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

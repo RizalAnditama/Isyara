@@ -4,19 +4,35 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
-class CloudUserSnapshot {
+class CloudUserProfile {
+  final String uid;
+  final String name;
+  final String username;
+  final String email;
+  final String authProvider;
+  final bool profileCompleted;
   final int xp;
   final int streak;
   final Set<String> completedWordIds;
   final Set<String> activePracticeDates;
 
-  const CloudUserSnapshot({
+  const CloudUserProfile({
+    required this.uid,
+    required this.name,
+    required this.username,
+    required this.email,
+    required this.authProvider,
+    required this.profileCompleted,
     required this.xp,
     required this.streak,
     required this.completedWordIds,
     required this.activePracticeDates,
   });
+
+  bool get isComplete =>
+      profileCompleted && name.trim().isNotEmpty && username.trim().length >= 3;
 }
 
 class CloudLeaderboardMember {
@@ -49,19 +65,42 @@ class CloudLeaderboardMember {
   }
 }
 
-/// Offline-first Firebase Auth & Cloud Firestore bridge.
-/// Automatically falls back to local-only mode when google-services.json is not yet
-/// configured or when running inside headless widget tests.
+class GoogleSignInFlowResult {
+  final User? user;
+  final String? errorMessage;
+  final bool cancelled;
+
+  const GoogleSignInFlowResult({
+    this.user,
+    this.errorMessage,
+    this.cancelled = false,
+  });
+}
+
+class CloudLoginResult {
+  final String? errorMessage;
+  final CloudUserProfile? profile;
+
+  const CloudLoginResult({this.errorMessage, this.profile});
+}
+
+/// Offline-first Firebase Auth (Username, Email, Google Sign-In) & Cloud Firestore sync bridge.
 class FirebaseSyncService {
+  static const String _webClientId =
+      '357425120744-svmgc7guc2gmf9oun2vql5n1bsatekci.apps.googleusercontent.com';
+
   bool _enabled = false;
+  bool _googleInitialized = false;
   FirebaseAuth? _auth;
   FirebaseFirestore? _db;
 
   bool get isEnabled => _enabled;
   String? get currentUid => _auth?.currentUser?.uid;
+  User? get currentFirebaseUser => _auth?.currentUser;
 
-  static String _emailForUsername(String username) {
-    final clean = username.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_.]'), '_');
+  static String _fallbackEmailForUsername(String username) {
+    final clean =
+        username.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_.]'), '_');
     return '$clean@users.isyara.app';
   }
 
@@ -79,6 +118,16 @@ class FirebaseSyncService {
       }
       _auth = FirebaseAuth.instance;
       _db = FirebaseFirestore.instance;
+      if (!kIsWeb && !_googleInitialized) {
+        try {
+          await GoogleSignIn.instance.initialize(
+            serverClientId: _webClientId,
+          );
+          _googleInitialized = true;
+        } catch (e) {
+          debugPrint('GoogleSignIn initialize deferred: $e');
+        }
+      }
       _enabled = true;
       return true;
     } catch (e) {
@@ -90,9 +139,37 @@ class FirebaseSyncService {
     }
   }
 
+  Future<bool> isUsernameAvailable(String username) async {
+    if (!_enabled || _db == null) return true;
+    final clean = username.trim().toLowerCase();
+    if (clean.length < 3) return false;
+    try {
+      final doc = await _db!.collection('usernames').doc(clean).get();
+      return !doc.exists;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<String?> resolveEmailForUsername(String username) async {
+    if (!_enabled || _db == null) return null;
+    final clean = username.trim().toLowerCase().replaceAll('@', '');
+    if (clean.isEmpty) return null;
+    try {
+      final doc = await _db!.collection('usernames').doc(clean).get();
+      if (!doc.exists) return null;
+      final data = doc.data();
+      final authEmail = (data?['authEmail'] as String? ?? '').trim();
+      return authEmail.isNotEmpty ? authEmail : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> registerUser({
     required String name,
     required String username,
+    String email = '',
     required String password,
     int xp = 0,
     int streak = 0,
@@ -100,20 +177,33 @@ class FirebaseSyncService {
     Set<String> activePracticeDates = const {},
     String leagueName = 'Perunggu',
   }) async {
-    if (!_enabled || _auth == null) return null;
+    if (!_enabled || _auth == null || _db == null) return null;
+    final cleanUser = username.trim().toLowerCase();
+    final cleanEmail = email.trim().toLowerCase();
+    final authEmail =
+        cleanEmail.isNotEmpty ? cleanEmail : _fallbackEmailForUsername(cleanUser);
+
     try {
-      final email = _emailForUsername(username);
+      final available = await isUsernameAvailable(cleanUser);
+      if (!available) {
+        return 'Username sudah digunakan pengguna lain.';
+      }
+
       final cred = await _auth!.createUserWithEmailAndPassword(
-        email: email,
+        email: authEmail,
         password: _authPassword(password),
       );
       await cred.user?.updateDisplayName(name);
       final uid = cred.user?.uid;
       if (uid != null) {
+        await _reserveUsername(uid: uid, username: cleanUser, authEmail: authEmail);
         await syncUserProgress(
           uid: uid,
           name: name,
-          username: username,
+          username: cleanUser,
+          email: cleanEmail.isNotEmpty ? cleanEmail : authEmail,
+          authProvider: 'email',
+          profileCompleted: true,
           xp: xp,
           streak: streak,
           completedWordIds: completedWordIds,
@@ -124,62 +214,231 @@ class FirebaseSyncService {
       return null;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'email-already-in-use') {
-        return 'Username sudah terdaftar di server.';
+        return cleanEmail.isNotEmpty
+            ? 'Email sudah terdaftar.'
+            : 'Username sudah terdaftar di server.';
+      }
+      if (e.code == 'invalid-email') {
+        return 'Format email tidak valid.';
       }
       if (e.code == 'network-request-failed') {
         return null; // allow offline fallback
       }
-      debugPrint('Firebase register skipped (${e.code}): ${e.message}');
-      return null;
+      debugPrint('Firebase register error (${e.code}): ${e.message}');
+      return e.message ?? 'Gagal mendaftar di server.';
     } catch (e) {
-      debugPrint('Firebase register error: $e');
+      debugPrint('Firebase register exception: $e');
       return null;
     }
   }
 
-  Future<String?> loginUser({
-    required String name,
-    required String username,
+  Future<CloudLoginResult> loginWithIdentifier({
+    required String identifier,
     required String password,
+    String? fallbackLocalEmail,
   }) async {
-    if (!_enabled || _auth == null) return null;
+    if (!_enabled || _auth == null) {
+      return const CloudLoginResult();
+    }
+    final cleanId = identifier.trim().toLowerCase();
+    String targetEmail;
+    if (cleanId.contains('@')) {
+      targetEmail = cleanId;
+    } else {
+      final cleanUser = cleanId.replaceAll('@', '');
+      final lookedUp = await resolveEmailForUsername(cleanUser);
+      targetEmail = lookedUp ??
+          (fallbackLocalEmail != null && fallbackLocalEmail.isNotEmpty
+              ? fallbackLocalEmail
+              : _fallbackEmailForUsername(cleanUser));
+    }
+
     try {
-      final email = _emailForUsername(username);
       await _auth!.signInWithEmailAndPassword(
-        email: email,
+        email: targetEmail,
         password: _authPassword(password),
       );
-      return null;
+      final profile = await fetchCurrentUserProfile();
+      return CloudLoginResult(profile: profile);
     } on FirebaseAuthException catch (e) {
       if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
-        return 'Kata sandi salah.';
-      }
-      if (e.code == 'user-not-found') {
-        // Migrate existing local-only account into Firebase seamlessly on sign-in
-        return registerUser(
-          name: name,
-          username: username,
-          password: password,
+        return const CloudLoginResult(
+          errorMessage: 'Email/username atau kata sandi salah.',
         );
       }
-      debugPrint('Firebase login fallback (${e.code}): ${e.message}');
-      return null;
+      if (e.code == 'user-not-found') {
+        return const CloudLoginResult(
+          errorMessage: 'Akun tidak ditemukan.',
+        );
+      }
+      if (e.code == 'network-request-failed') {
+        return const CloudLoginResult(); // fallback cleanly to local if offline
+      }
+      return CloudLoginResult(
+        errorMessage: e.message ?? 'Gagal masuk ke akun.',
+      );
     } catch (e) {
       debugPrint('Firebase login error: $e');
+      return const CloudLoginResult();
+    }
+  }
+
+  Future<GoogleSignInFlowResult> signInWithGoogle() async {
+    if (!_enabled || _auth == null) {
+      return const GoogleSignInFlowResult(
+        errorMessage: 'Firebase belum siap di perangkat ini.',
+      );
+    }
+    try {
+      UserCredential cred;
+      if (kIsWeb) {
+        cred = await _auth!.signInWithPopup(GoogleAuthProvider());
+      } else {
+        if (!_googleInitialized) {
+          await GoogleSignIn.instance.initialize(
+            serverClientId: _webClientId,
+          );
+          _googleInitialized = true;
+        }
+        final GoogleSignInAccount googleUser =
+            await GoogleSignIn.instance.authenticate();
+        final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+        if (googleAuth.idToken == null) {
+          return const GoogleSignInFlowResult(
+            errorMessage: 'Token Google Sign-In tidak ditemukan.',
+          );
+        }
+        final AuthCredential credential = GoogleAuthProvider.credential(
+          idToken: googleAuth.idToken,
+        );
+        cred = await _auth!.signInWithCredential(credential);
+      }
+
+      final user = cred.user;
+      if (user != null) {
+        final existing = await fetchCurrentUserProfile();
+        if (existing == null && _db != null) {
+          // Record incomplete Google session marker in Firestore so incomplete
+          // profile persists cleanly across app closes or cache clears.
+          try {
+            await _db!.collection('users').doc(user.uid).set({
+              'uid': user.uid,
+              'name': (user.displayName ?? '').trim(),
+              'username': '',
+              'email': (user.email ?? '').trim().toLowerCase(),
+              'authProvider': 'google',
+              'profileCompleted': false,
+              'xp': 0,
+              'streak': 0,
+              'completedWordIds': <String>[],
+              'activePracticeDates': <String>[],
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+          } catch (e) {
+            debugPrint('Pending Google marker write skipped: $e');
+          }
+        }
+      }
+      return GoogleSignInFlowResult(user: user);
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
+        return const GoogleSignInFlowResult(cancelled: true);
+      }
+      return GoogleSignInFlowResult(
+        errorMessage: 'Google Sign-In gagal (${e.code.name}).',
+      );
+    } catch (e) {
+      debugPrint('Google Sign-In error: $e');
+      return const GoogleSignInFlowResult(
+        errorMessage: 'Gagal masuk dengan Google. Periksa koneksi internet.',
+      );
+    }
+  }
+
+  Future<String?> completeGoogleProfile({
+    required String name,
+    required String username,
+    int xp = 0,
+    int streak = 0,
+    Set<String> completedWordIds = const {},
+    Set<String> activePracticeDates = const {},
+    String leagueName = 'Perunggu',
+  }) async {
+    if (!_enabled || _auth == null || _db == null) {
+      return 'Layanan Firebase tidak aktif.';
+    }
+    final user = _auth!.currentUser;
+    if (user == null) {
+      return 'Sesi Google berakhir. Silakan masuk ulang.';
+    }
+    final cleanName = name.trim();
+    final cleanUser = username.trim().toLowerCase().replaceAll('@', '');
+    final authEmail = (user.email ?? '').trim().toLowerCase().isNotEmpty
+        ? user.email!.trim().toLowerCase()
+        : _fallbackEmailForUsername(cleanUser);
+
+    try {
+      final available = await isUsernameAvailable(cleanUser);
+      if (!available) {
+        return 'Username @$cleanUser sudah dipakai.';
+      }
+      await user.updateDisplayName(cleanName);
+      await _reserveUsername(
+        uid: user.uid,
+        username: cleanUser,
+        authEmail: authEmail,
+      );
+      await syncUserProgress(
+        uid: user.uid,
+        name: cleanName,
+        username: cleanUser,
+        email: authEmail,
+        authProvider: 'google',
+        profileCompleted: true,
+        xp: xp,
+        streak: streak,
+        completedWordIds: completedWordIds,
+        activePracticeDates: activePracticeDates,
+        leagueName: leagueName,
+      );
       return null;
+    } catch (e) {
+      debugPrint('completeGoogleProfile error: $e');
+      return 'Gagal menyimpan profil Google. Coba lagi.';
+    }
+  }
+
+  Future<void> _reserveUsername({
+    required String uid,
+    required String username,
+    required String authEmail,
+  }) async {
+    if (_db == null) return;
+    try {
+      await _db!.collection('usernames').doc(username).set({
+        'uid': uid,
+        'authEmail': authEmail,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('Reserve username skipped: $e');
     }
   }
 
   Future<void> signOut() async {
     if (!_enabled || _auth == null) return;
     try {
+      if (!kIsWeb && _googleInitialized) {
+        await GoogleSignIn.instance.signOut();
+      }
       await _auth!.signOut();
     } catch (e) {
       debugPrint('Firebase signOut error: $e');
     }
   }
 
-  Future<CloudUserSnapshot?> fetchCurrentUserProgress() async {
+  Future<CloudUserProfile?> fetchCurrentUserProfile() async {
     if (!_enabled || _auth == null || _db == null) return null;
     final uid = _auth!.currentUser?.uid;
     if (uid == null) return null;
@@ -187,19 +446,34 @@ class FirebaseSyncService {
       final snap = await _db!.collection('users').doc(uid).get();
       if (!snap.exists) return null;
       final data = snap.data() ?? const <String, dynamic>{};
-      return CloudUserSnapshot(
+      final username = (data['username'] as String? ?? '').trim().toLowerCase();
+      final name = (data['name'] as String? ?? '').trim();
+      final explicitCompleted = data['profileCompleted'] as bool?;
+      final inferredCompleted =
+          explicitCompleted ?? (username.length >= 3 && name.isNotEmpty);
+
+      return CloudUserProfile(
+        uid: uid,
+        name: name,
+        username: username,
+        email: (data['email'] as String? ?? _auth!.currentUser?.email ?? '')
+            .trim()
+            .toLowerCase(),
+        authProvider: (data['authProvider'] as String? ?? 'email').trim(),
+        profileCompleted: inferredCompleted,
         xp: (data['xp'] as num?)?.toInt() ?? 0,
         streak: (data['streak'] as num?)?.toInt() ?? 0,
-        completedWordIds: ((data['completedWordIds'] as List<dynamic>?) ?? const [])
-            .map((e) => e.toString())
-            .toSet(),
+        completedWordIds:
+            ((data['completedWordIds'] as List<dynamic>?) ?? const [])
+                .map((e) => e.toString())
+                .toSet(),
         activePracticeDates:
             ((data['activePracticeDates'] as List<dynamic>?) ?? const [])
                 .map((e) => e.toString())
                 .toSet(),
       );
     } catch (e) {
-      debugPrint('Firebase fetchCurrentUserProgress failed: $e');
+      debugPrint('Firebase fetchCurrentUserProfile failed: $e');
       return null;
     }
   }
@@ -208,6 +482,9 @@ class FirebaseSyncService {
     String? uid,
     required String name,
     required String username,
+    String email = '',
+    String authProvider = 'email',
+    bool profileCompleted = true,
     required int xp,
     required int streak,
     required Set<String> completedWordIds,
@@ -218,44 +495,48 @@ class FirebaseSyncService {
     final resolvedUid = uid ?? _auth!.currentUser?.uid;
     if (resolvedUid == null || resolvedUid.isEmpty) return;
 
-    final safeName = name.trim().isEmpty ? username : name.trim();
     final safeUser = username.trim().toLowerCase();
-    final safeLeague =
-        const {'Perunggu', 'Perak', 'Emas'}.contains(leagueName) ? leagueName : 'Perunggu';
+    final safeName = name.trim();
+    final safeLeague = const {'Perunggu', 'Perak', 'Emas'}.contains(leagueName)
+        ? leagueName
+        : 'Perunggu';
 
     try {
       final batch = _db!.batch();
       final userRef = _db!.collection('users').doc(resolvedUid);
-      final leaderboardRef = _db!.collection('leaderboard').doc(resolvedUid);
+      final userPayload = <String, dynamic>{
+        'uid': resolvedUid,
+        'name': safeName,
+        'username': safeUser,
+        'email': email.trim().toLowerCase(),
+        'authProvider': const {'email', 'google', 'local'}.contains(authProvider)
+            ? authProvider
+            : 'email',
+        'profileCompleted': profileCompleted,
+        'xp': xp.clamp(0, 1000000),
+        'streak': streak.clamp(0, 36500),
+        'completedWordIds': completedWordIds.take(500).toList(),
+        'activePracticeDates': activePracticeDates.take(3650).toList(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      batch.set(userRef, userPayload, SetOptions(merge: true));
 
-      batch.set(
-        userRef,
-        {
-          'uid': resolvedUid,
-          'name': safeName,
-          'username': safeUser,
-          'xp': xp.clamp(0, 1000000),
-          'streak': streak.clamp(0, 36500),
-          'completedWordIds': completedWordIds.take(500).toList(),
-          'activePracticeDates': activePracticeDates.take(3650).toList(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-
-      batch.set(
-        leaderboardRef,
-        {
-          'uid': resolvedUid,
-          'name': safeName,
-          'username': safeUser,
-          'xp': xp.clamp(0, 1000000),
-          'streak': streak.clamp(0, 36500),
-          'leagueName': safeLeague,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      if (profileCompleted && safeUser.length >= 3 && safeName.isNotEmpty) {
+        final leaderboardRef = _db!.collection('leaderboard').doc(resolvedUid);
+        batch.set(
+          leaderboardRef,
+          {
+            'uid': resolvedUid,
+            'name': safeName,
+            'username': safeUser,
+            'xp': xp.clamp(0, 1000000),
+            'streak': streak.clamp(0, 36500),
+            'leagueName': safeLeague,
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
+      }
 
       await batch.commit();
     } catch (e) {
