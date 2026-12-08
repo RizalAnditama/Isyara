@@ -417,21 +417,6 @@ class _UnitNodePath extends StatelessWidget {
           : null,
     );
 
-    if (isActive) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Flexible(child: node),
-            const SizedBox(width: 18),
-            const IsyaraMascotAvatar(size: 84),
-          ],
-        ),
-      );
-    }
-
     return Center(
       child: Transform.translate(
         offset: Offset(offset, 0),

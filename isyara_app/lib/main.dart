@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'router/app_router.dart';
 import 'services/feelsound_service.dart';
+import 'services/firebase_sync_service.dart';
 import 'services/gloss_rewriter_service.dart';
 import 'services/local_storage_service.dart';
 import 'services/sign_recognition_service.dart';
@@ -14,12 +15,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final storage = LocalStorageService();
-  final appState = AppState(storage: storage);
+  final firebaseSync = FirebaseSyncService();
+  final appState = AppState(storage: storage, firebaseSync: firebaseSync);
   await appState.init();
 
   runApp(
     IsyaraApp(
       appState: appState,
+      firebaseSyncService: firebaseSync,
       signRecognitionService: SignRecognitionService(),
       glossRewriterService: GlossRewriterService(),
       feelSoundService: FeelSoundService(),
@@ -30,6 +33,7 @@ Future<void> main() async {
 
 class IsyaraApp extends StatelessWidget {
   final AppState appState;
+  final FirebaseSyncService? firebaseSyncService;
   final SignRecognitionService signRecognitionService;
   final GlossRewriterService glossRewriterService;
   final FeelSoundService feelSoundService;
@@ -38,6 +42,7 @@ class IsyaraApp extends StatelessWidget {
   const IsyaraApp({
     super.key,
     required this.appState,
+    this.firebaseSyncService,
     required this.signRecognitionService,
     required this.glossRewriterService,
     required this.feelSoundService,
@@ -49,6 +54,9 @@ class IsyaraApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: appState),
+        Provider<FirebaseSyncService>.value(
+          value: firebaseSyncService ?? FirebaseSyncService(),
+        ),
         Provider<SignRecognitionService>.value(value: signRecognitionService),
         Provider<GlossRewriterService>.value(value: glossRewriterService),
         Provider<FeelSoundService>.value(value: feelSoundService),

@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:isyara_app/data/bisindo_curriculum.dart';
 import 'package:isyara_app/main.dart';
 import 'package:isyara_app/screens/feelsound_musik_taktil_screen.dart';
 import 'package:isyara_app/screens/leaderboard_screen.dart';
+import 'package:isyara_app/screens/lesson_peragaan_gerakan_screen.dart';
 import 'package:isyara_app/screens/mode_jembatan_komunikasi_screen.dart';
 import 'package:isyara_app/screens/mode_meja_bicara_screen.dart';
 import 'package:isyara_app/screens/pengaturan_aksesibilitas_screen.dart';
@@ -17,6 +19,7 @@ import 'package:isyara_app/services/sign_recognition_service.dart';
 import 'package:isyara_app/services/tts_service.dart';
 import 'package:isyara_app/state/app_state.dart';
 import 'package:isyara_app/theme/isyara_theme.dart';
+import 'package:isyara_app/widgets/isyara_components.dart';
 
 Widget _wrapWithAppProviders({
   required AppState appState,
@@ -94,6 +97,7 @@ void main() {
     expect(appState.xp, 0);
     expect(appState.streak, 0);
     expect(find.text('Sapaan Dasar'), findsOneWidget);
+    expect(find.byType(IsyaraMascotAvatar), findsNothing);
     expect(find.text('BISINDO'), findsNothing);
     expect(find.textContaining('Kartu Darurat Tuli'), findsNothing);
     expect(find.textContaining('IsyaraAI'), findsNothing);
@@ -211,7 +215,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ModeJembatanKomunikasiScreen switches to Teks -> Isyarat tab',
+  testWidgets('ModeJembatanKomunikasiScreen progressively highlights Teks -> Isyarat words',
       (tester) async {
     final appState = AppState(storage: LocalStorageService());
     await appState.init();
@@ -228,5 +232,56 @@ void main() {
     await tester.pump();
 
     expect(find.byType(TextField), findsOneWidget);
+    // First cycle reveals "Tolong" highlighted in blue, without "Saya" yet.
+    expect(find.text('Tolong', findRichText: true), findsWidgets);
+    expect(find.text('Saya'), findsNothing);
+
+    final tolongWidgetBefore = tester.widget<Text>(find.text('Saya').evaluate().isEmpty
+        ? find.descendant(
+            of: find.byType(IsyaraCard),
+            matching: find.text('Tolong'),
+          )
+        : find.text('Tolong'));
+    expect(tolongWidgetBefore.style?.color, IsyaraPalette.light.secondary);
+
+    // Advance past 1 playback cycle (~2.5s) to reveal "Saya" in blue & dim "Tolong".
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump();
+
+    expect(find.text('Saya'), findsOneWidget);
+    final sayaWidget = tester.widget<Text>(find.text('Saya'));
+    expect(sayaWidget.style?.color, IsyaraPalette.light.secondary);
+    final tolongWidgetAfter = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(IsyaraCard),
+        matching: find.text('Tolong'),
+      ),
+    );
+    expect(
+      tolongWidgetAfter.style?.color,
+      IsyaraPalette.light.onSurfaceVariant.withValues(alpha: 0.65),
+    );
+  });
+
+  testWidgets('LessonPeragaanGerakanScreen keeps speed chips horizontally aligned',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        child: LessonPeragaanGerakanScreen(
+          word: BisindoCurriculum.findById('halo'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final pos05 = tester.getTopLeft(find.text('0.5x'));
+    final pos10 = tester.getTopLeft(find.text('1.0x'));
+    expect(pos05.dy, closeTo(pos10.dy, 2.0));
+    expect(pos05.dx, lessThan(pos10.dx));
+    expect(tester.takeException(), isNull);
   });
 }

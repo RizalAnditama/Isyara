@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/bisindo_handshape.dart';
 import '../models/bisindo_word.dart';
+import '../models/recognition_models.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
+import 'hand_3d_painter.dart';
 
 /// Maps string icon keys from BisindoCurriculum to Material Icons.
 IconData isyaraIconFromKey(String key) {
@@ -509,13 +512,19 @@ class IsyaraMascotAvatar extends StatelessWidget {
   }
 }
 
-/// Offline animated BISINDO gesture demonstration widget supporting 0.5x / 0.75x / 1.0x speed & loop.
+/// Offline animated 3D BISINDO gesture demonstration widget supporting
+/// varying 3D handshapes, facial NMM brow/head cues, speed & loop controls,
+/// ghost camera guide mode, and cycle-completion callbacks for multi-word sequences.
 class IsyaraSignIllustration extends StatefulWidget {
   final BisindoWord word;
   final double speed;
   final bool isPlaying;
   final bool loop;
-  final double height;
+  final double? height;
+  final double opacity;
+  final bool isGhostGuide;
+  final bool showSilhouette;
+  final VoidCallback? onCycleComplete;
 
   const IsyaraSignIllustration({
     super.key,
@@ -524,6 +533,10 @@ class IsyaraSignIllustration extends StatefulWidget {
     this.isPlaying = true,
     this.loop = true,
     this.height = 220,
+    this.opacity = 1.0,
+    this.isGhostGuide = false,
+    this.showSilhouette = true,
+    this.onCycleComplete,
   });
 
   @override
@@ -541,11 +554,18 @@ class _IsyaraSignIllustrationState extends State<IsyaraSignIllustration>
       vsync: this,
       duration: _durationForSpeed(widget.speed),
     );
+    _controller.addStatusListener(_handleStatus);
     _syncPlayback();
   }
 
+  void _handleStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && !widget.loop) {
+      widget.onCycleComplete?.call();
+    }
+  }
+
   Duration _durationForSpeed(double speed) {
-    final ms = (1800 / speed.clamp(0.25, 2.0)).round();
+    final ms = (1700 / speed.clamp(0.25, 2.0)).round();
     return Duration(milliseconds: ms);
   }
 
@@ -576,6 +596,7 @@ class _IsyaraSignIllustrationState extends State<IsyaraSignIllustration>
 
   @override
   void dispose() {
+    _controller.removeStatusListener(_handleStatus);
     _controller.dispose();
     super.dispose();
   }
@@ -583,21 +604,29 @@ class _IsyaraSignIllustrationState extends State<IsyaraSignIllustration>
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
+    final child = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return CustomPaint(
+          painter: _SignGuidePainter(
+            word: widget.word,
+            progress: _controller.value,
+            palette: p,
+            opacity: widget.opacity,
+            isGhostGuide: widget.isGhostGuide,
+            showSilhouette: widget.showSilhouette,
+          ),
+        );
+      },
+    );
+
+    if (widget.height == null) {
+      return SizedBox.expand(child: child);
+    }
     return SizedBox(
       width: double.infinity,
       height: widget.height,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _SignGuidePainter(
-              word: widget.word,
-              progress: _controller.value,
-              palette: p,
-            ),
-          );
-        },
-      ),
+      child: child,
     );
   }
 }
@@ -606,96 +635,145 @@ class _SignGuidePainter extends CustomPainter {
   final BisindoWord word;
   final double progress;
   final IsyaraPalette palette;
+  final double opacity;
+  final bool isGhostGuide;
+  final bool showSilhouette;
 
   _SignGuidePainter({
     required this.word,
     required this.progress,
     required this.palette,
+    required this.opacity,
+    required this.isGhostGuide,
+    required this.showSilhouette,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Draw subtle body silhouette (head + shoulders) for spatial sign reference
-    final silhouettePaint = Paint()
-      ..color = palette.outline.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
+    if (size.isEmpty) return;
 
-    final headCenter = Offset(size.width * 0.5, size.height * 0.25);
-    canvas.drawCircle(headCenter, size.height * 0.11, silhouettePaint);
+    final choreo = BisindoChoreographies.forWord(word);
 
-    final shoulderPath = Path()
-      ..moveTo(size.width * 0.24, size.height * 0.88)
-      ..quadraticBezierTo(
-        size.width * 0.28,
-        size.height * 0.48,
-        size.width * 0.50,
-        size.height * 0.46,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.72,
-        size.height * 0.48,
-        size.width * 0.76,
-        size.height * 0.88,
-      );
-    canvas.drawPath(shoulderPath, silhouettePaint);
+    // 1. Subtle anatomical head + shoulders + NMM facial brow cue
+    if (showSilhouette) {
+      final silhouettePaint = Paint()
+        ..color = palette.outline.withValues(alpha: (0.55 * opacity).clamp(0.0, 1.0))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round;
 
-    // Draw trajectory ribbon
-    final pts = word.trajectoryPoints;
-    if (pts.length >= 2) {
-      final path = Path()
-        ..moveTo(pts.first.dx * size.width, pts.first.dy * size.height);
-      for (var i = 1; i < pts.length; i++) {
-        path.lineTo(pts[i].dx * size.width, pts[i].dy * size.height);
+      final nodOffset = choreo.headNodAmp * math.sin(progress * math.pi * 2) * 5.0;
+      final headCenter = Offset(size.width * 0.5, size.height * 0.24 + nodOffset);
+      final headR = size.height * 0.105;
+      canvas.drawCircle(headCenter, headR, silhouettePaint);
+
+      // Draw expressive NMM eyebrows when required by the BISINDO sign
+      if (word.expectedNmm == NmmMarker.question) {
+        final browPaint = Paint()
+          ..color = palette.beetle.withValues(alpha: opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round;
+        final lBrow = Path()
+          ..moveTo(headCenter.dx - headR * 0.55, headCenter.dy - headR * 0.12)
+          ..quadraticBezierTo(
+            headCenter.dx - headR * 0.30,
+            headCenter.dy - headR * 0.42,
+            headCenter.dx - headR * 0.08,
+            headCenter.dy - headR * 0.16,
+          );
+        final rBrow = Path()
+          ..moveTo(headCenter.dx + headR * 0.08, headCenter.dy - headR * 0.16)
+          ..quadraticBezierTo(
+            headCenter.dx + headR * 0.30,
+            headCenter.dy - headR * 0.42,
+            headCenter.dx + headR * 0.55,
+            headCenter.dy - headR * 0.12,
+          );
+        canvas.drawPath(lBrow, browPaint);
+        canvas.drawPath(rBrow, browPaint);
+      } else if (word.expectedNmm == NmmMarker.negation) {
+        final browPaint = Paint()
+          ..color = palette.error.withValues(alpha: opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(
+          Offset(headCenter.dx - headR * 0.5, headCenter.dy - headR * 0.25),
+          Offset(headCenter.dx - headR * 0.1, headCenter.dy - headR * 0.06),
+          browPaint,
+        );
+        canvas.drawLine(
+          Offset(headCenter.dx + headR * 0.5, headCenter.dy - headR * 0.25),
+          Offset(headCenter.dx + headR * 0.1, headCenter.dy - headR * 0.06),
+          browPaint,
+        );
       }
 
-      final trackPaint = Paint()
-        ..color = palette.secondary.withValues(alpha: 0.25)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 10
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-      canvas.drawPath(path, trackPaint);
+      final shoulderPath = Path()
+        ..moveTo(size.width * 0.22, size.height * 0.90)
+        ..quadraticBezierTo(
+          size.width * 0.27,
+          size.height * 0.48,
+          size.width * 0.50,
+          size.height * 0.45,
+        )
+        ..quadraticBezierTo(
+          size.width * 0.73,
+          size.height * 0.48,
+          size.width * 0.78,
+          size.height * 0.90,
+        );
+      canvas.drawPath(shoulderPath, silhouettePaint);
+    }
 
-      final accentPaint = Paint()
-        ..color = palette.primaryBright
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5
-        ..strokeCap = StrokeCap.round;
-      canvas.drawPath(path, accentPaint);
-
-      // Animated hand marker along trajectory
-      final seg = progress * (pts.length - 1);
-      final idx = seg.floor().clamp(0, pts.length - 2);
-      final frac = seg - idx;
-      final a = pts[idx];
-      final b = pts[math.min(idx + 1, pts.length - 1)];
-      final hx = (a.dx + (b.dx - a.dx) * frac) * size.width;
-      final hy = (a.dy + (b.dy - a.dy) * frac) * size.height;
-
-      canvas.drawCircle(
-        Offset(hx, hy),
-        18,
-        Paint()..color = palette.primaryContainer,
-      );
-      canvas.drawCircle(
-        Offset(hx, hy),
-        18,
+    // 2. Subtle motion guide arc beneath 3D hands
+    final pathPts = choreo.keyframes.map((k) => k.primaryOffset).toList();
+    if (pathPts.length >= 2) {
+      final path = Path()
+        ..moveTo(
+          pathPts.first.dx * size.width,
+          (pathPts.first.dy - 0.10) * size.height,
+        );
+      for (var i = 1; i < pathPts.length; i++) {
+        path.lineTo(
+          pathPts[i].dx * size.width,
+          (pathPts[i].dy - 0.10) * size.height,
+        );
+      }
+      canvas.drawPath(
+        path,
         Paint()
-          ..color = palette.primaryBright
+          ..color = (isGhostGuide ? palette.secondary : palette.primaryBright)
+              .withValues(alpha: (0.24 * opacity).clamp(0.0, 0.35))
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
-      );
-      canvas.drawCircle(
-        Offset(hx, hy),
-        7,
-        Paint()..color = palette.primary,
+          ..strokeWidth = 6
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
       );
     }
+
+    // 3. Articulated 3D volumetric hand demonstration
+    final hands3D = Hand3DKinematics.sampleChoreography(
+      choreo,
+      progress,
+      scale: isGhostGuide ? 0.25 : 0.28,
+    );
+    Hand3DMeshPainter(
+      hands: hands3D,
+      opacity: opacity,
+      isGhostGuide: isGhostGuide,
+      palette: palette,
+    ).paint(canvas, size);
   }
 
   @override
   bool shouldRepaint(covariant _SignGuidePainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.word.id != word.id;
+    return oldDelegate.progress != progress ||
+        oldDelegate.word.id != word.id ||
+        oldDelegate.opacity != opacity ||
+        oldDelegate.isGhostGuide != isGhostGuide ||
+        oldDelegate.showSilhouette != showSilhouette ||
+        oldDelegate.palette.isHighContrast != palette.isHighContrast;
   }
 }

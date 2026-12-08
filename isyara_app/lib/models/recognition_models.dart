@@ -7,39 +7,110 @@ enum SignEvaluation { correct, almost, retry }
 
 enum RecognitionSource { tflite, fastDtw }
 
+enum HeadMotion { neutral, nod, shake, tiltLeft, tiltRight }
+
+class HandLandmark3D {
+  final double x;
+  final double y;
+  final double z;
+
+  const HandLandmark3D(this.x, this.y, this.z);
+
+  Offset get offset => Offset(x, y);
+}
+
+class FaceAnchorBox {
+  final double foreheadY;
+  final double chinY;
+  final double centerX;
+  final double centerY;
+
+  const FaceAnchorBox({
+    required this.foreheadY,
+    required this.chinY,
+    required this.centerX,
+    required this.centerY,
+  });
+
+  bool get isValid => chinY > foreheadY && foreheadY > 0.0 && chinY <= 1.0;
+}
+
 class NmmSignal {
   final double browUp;
+  final double browInnerUp;
+  final double browOuterUp;
   final double browDown;
+  final double mouthSmile;
+  final double jawOpen;
+  final double eyeSquint;
   final double headPitch;
   final double headYaw;
+  final double headRoll;
   final double confidence;
 
   const NmmSignal({
     this.browUp = 0.0,
+    this.browInnerUp = 0.0,
+    this.browOuterUp = 0.0,
     this.browDown = 0.0,
+    this.mouthSmile = 0.0,
+    this.jawOpen = 0.0,
+    this.eyeSquint = 0.0,
     this.headPitch = 0.0,
     this.headYaw = 0.0,
+    this.headRoll = 0.0,
     this.confidence = 0.0,
   });
 
+  double get eyebrowRaiseScore {
+    if (browInnerUp > 0.0 || browOuterUp > 0.0) {
+      return (browInnerUp + browOuterUp * 2.0) / 3.0;
+    }
+    return browUp;
+  }
+
   NmmMarker classify() {
     if (confidence < 0.45) return NmmMarker.neutral;
-    if (browUp >= 0.48 || (browUp >= 0.35 && headPitch.abs() >= 10)) {
+    if (eyebrowRaiseScore >= 0.35 ||
+        browUp >= 0.42 ||
+        (eyebrowRaiseScore >= 0.28 && headPitch.abs() >= 8.0)) {
       return NmmMarker.question;
     }
-    if (browDown >= 0.45 || headYaw.abs() >= 16) {
+    if (browDown >= 0.35 || headYaw.abs() >= 14.0) {
       return NmmMarker.negation;
     }
     return NmmMarker.neutral;
   }
 }
 
+class PracticeFeedback {
+  final int accuracyPercent;
+  final String diagnosticHint;
+  final String expressionLabel;
+  final HeadMotion headMotion;
+  final NmmMarker nmm;
+
+  const PracticeFeedback({
+    required this.accuracyPercent,
+    required this.diagnosticHint,
+    this.expressionLabel = '',
+    this.headMotion = HeadMotion.neutral,
+    this.nmm = NmmMarker.neutral,
+  });
+}
+
 class LandmarkFrame {
   /// 144 features: 21*3 hand 1 + 21*3 hand 2 + 6*3 upper pose
   final List<double> features144;
 
-  /// Normalized 2D overlay points (0..1) per detected hand (up to 2 hands)
-  final List<List<Offset>> hands2D;
+  /// Normalized 3D landmarks (0..1 x/y, relative z) per detected hand (up to 2)
+  final List<List<HandLandmark3D>> hands3D;
+
+  /// Normalized 2D upper-body pose points (nose, L/R shoulders, L/R elbows, L/R wrists)
+  final List<Offset> pose2D;
+
+  /// Facial landmark anchors (forehead, chin, nose center)
+  final FaceAnchorBox? faceAnchor;
 
   /// Aspect ratio (width / height) of the upright camera analysis frame
   final double? frameAspectRatio;
@@ -50,17 +121,33 @@ class LandmarkFrame {
   /// Timestamp in milliseconds
   final int timestampMs;
 
-  const LandmarkFrame({
+  LandmarkFrame({
     required this.features144,
-    required this.hands2D,
+    List<List<HandLandmark3D>>? hands3D,
+    List<List<Offset>>? hands2D,
+    this.pose2D = const [],
+    this.faceAnchor,
     this.frameAspectRatio,
     required this.nmmSignal,
     required this.timestampMs,
-  });
+  }) : hands3D = hands3D ??
+            (hands2D ?? const [])
+                .map(
+                  (h) => h
+                      .map((o) => HandLandmark3D(o.dx, o.dy, 0.0))
+                      .toList(growable: false),
+                )
+                .toList(growable: false);
 
-  List<Offset> get handPoints2D => hands2D.expand((h) => h).toList();
-  bool get hasHand => hands2D.any((h) => h.isNotEmpty);
-  int get detectedHandCount => hands2D.where((h) => h.isNotEmpty).length;
+  List<List<Offset>> get hands2D => hands3D
+      .map((h) => h.map((lm) => lm.offset).toList(growable: false))
+      .toList(growable: false);
+
+  List<Offset> get handPoints2D =>
+      hands3D.expand((h) => h.map((lm) => lm.offset)).toList(growable: false);
+
+  bool get hasHand => hands3D.any((h) => h.isNotEmpty);
+  int get detectedHandCount => hands3D.where((h) => h.isNotEmpty).length;
 }
 
 class SignRecognitionResult {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/bisindo_curriculum.dart';
@@ -5,10 +7,12 @@ import '../models/accessibility_settings.dart';
 import '../models/bisindo_word.dart';
 import '../models/recognition_models.dart';
 import '../models/user_profile.dart';
+import '../services/firebase_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 class AppState extends ChangeNotifier {
   final LocalStorageService storage;
+  final FirebaseSyncService? firebaseSync;
 
   UserProfile? _currentUser;
   int _xp = 0;
@@ -21,11 +25,15 @@ class AppState extends ChangeNotifier {
   List<CustomDialectEntry> _customDialects = [];
   bool _loaded = false;
 
-  AppState({required this.storage});
+  AppState({required this.storage, this.firebaseSync});
 
   bool get isAuthenticated => _currentUser != null;
   UserProfile? get currentUser => _currentUser;
   bool get hasAnyRegisteredAccount => storage.getAccounts().isNotEmpty;
+  bool get isFirebaseConnected => firebaseSync?.isEnabled ?? false;
+
+  Stream<List<CloudLeaderboardMember>> watchCloudLeaderboard() =>
+      firebaseSync?.watchLeaderboard() ?? Stream.value(const []);
 
   int get xp => _xp;
   int get streak => _streak;
@@ -48,6 +56,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     await storage.init();
+    await firebaseSync?.init();
     _settings = storage.getSettings();
     _customDialects = await storage.getCustomDialects();
 
@@ -55,6 +64,7 @@ class AppState extends ChangeNotifier {
     final accounts = storage.getAccounts();
     if (currentUsername != null && accounts.containsKey(currentUsername)) {
       _loadUserSession(accounts[currentUsername]!);
+      await _mergeFromCloudIfAvailable();
     } else {
       _currentUser = null;
       _xp = 0;
@@ -66,6 +76,68 @@ class AppState extends ChangeNotifier {
 
     _loaded = true;
     notifyListeners();
+  }
+
+  Future<void> _mergeFromCloudIfAvailable() async {
+    final sync = firebaseSync;
+    final user = _currentUser;
+    if (sync == null || !sync.isEnabled || user == null) return;
+    final cloud = await sync.fetchCurrentUserProgress();
+    if (cloud == null) {
+      unawaited(_syncCurrentUserToCloud());
+      return;
+    }
+    var changed = false;
+    if (cloud.xp > _xp) {
+      _xp = cloud.xp;
+      await storage.setXp(user.username, _xp);
+      changed = true;
+    }
+    if (cloud.streak > _streak) {
+      _streak = cloud.streak;
+      await storage.setStreak(user.username, _streak);
+      changed = true;
+    }
+    if (cloud.completedWordIds.isNotEmpty) {
+      final mergedWords = {..._completedWordIds, ...cloud.completedWordIds};
+      if (mergedWords.length > _completedWordIds.length) {
+        _completedWordIds = mergedWords;
+        await storage.setCompletedWords(user.username, _completedWordIds);
+        changed = true;
+      }
+    }
+    if (cloud.activePracticeDates.isNotEmpty) {
+      final mergedDates = {
+        ..._activePracticeDates,
+        ...cloud.activePracticeDates,
+      };
+      if (mergedDates.length > _activePracticeDates.length) {
+        _activePracticeDates = mergedDates;
+        await storage.setActivePracticeDates(
+          user.username,
+          _activePracticeDates,
+        );
+        changed = true;
+      }
+    }
+    if (changed) {
+      _loadUserSession(user);
+    }
+  }
+
+  Future<void> _syncCurrentUserToCloud() async {
+    final sync = firebaseSync;
+    final user = _currentUser;
+    if (sync == null || !sync.isEnabled || user == null) return;
+    await sync.syncUserProgress(
+      name: user.name,
+      username: user.username,
+      xp: _xp,
+      streak: _streak,
+      completedWordIds: _completedWordIds,
+      activePracticeDates: _activePracticeDates,
+      leagueName: leagueName,
+    );
   }
 
   void _loadUserSession(UserProfile user) {
@@ -107,6 +179,18 @@ class AppState extends ChangeNotifier {
       return 'Username sudah terdaftar.';
     }
 
+    if (firebaseSync?.isEnabled == true) {
+      final cloudError = await firebaseSync!.registerUser(
+        name: cleanName,
+        username: cleanUser,
+        password: password,
+        leagueName: 'Perunggu',
+      );
+      if (cloudError != null) {
+        return cloudError;
+      }
+    }
+
     final profile = UserProfile(
       name: cleanName,
       username: cleanUser,
@@ -136,22 +220,54 @@ class AppState extends ChangeNotifier {
     }
 
     final accounts = storage.getAccounts();
-    final profile = accounts[cleanUser];
+    var profile = accounts[cleanUser];
     if (profile == null) {
-      return 'Akun tidak ditemukan.';
-    }
-    final expectedHash = LocalStorageService.hashPassword(cleanUser, password);
-    if (profile.passwordHash != expectedHash) {
-      return 'Kata sandi salah.';
+      if (firebaseSync?.isEnabled == true && firebaseSync!.currentUid == null) {
+        final cloudErr = await firebaseSync!.loginUser(
+          name: cleanUser,
+          username: cleanUser,
+          password: password,
+        );
+        if (cloudErr == null && firebaseSync!.currentUid != null) {
+          profile = UserProfile(
+            name: cleanUser,
+            username: cleanUser,
+            passwordHash:
+                LocalStorageService.hashPassword(cleanUser, password),
+            createdAt: DateTime.now(),
+          );
+          await storage.saveAccount(profile);
+        } else {
+          return cloudErr ?? 'Akun tidak ditemukan.';
+        }
+      } else {
+        return 'Akun tidak ditemukan.';
+      }
+    } else {
+      final expectedHash =
+          LocalStorageService.hashPassword(cleanUser, password);
+      if (profile.passwordHash != expectedHash) {
+        return 'Kata sandi salah.';
+      }
+      if (firebaseSync?.isEnabled == true) {
+        await firebaseSync!.loginUser(
+          name: profile.name,
+          username: cleanUser,
+          password: password,
+        );
+      }
     }
 
     await storage.setCurrentUsername(cleanUser);
     _loadUserSession(profile);
+    await _mergeFromCloudIfAvailable();
+    unawaited(_syncCurrentUserToCloud());
     notifyListeners();
     return null;
   }
 
   Future<void> logout() async {
+    await firebaseSync?.signOut();
     await storage.setCurrentUsername(null);
     _currentUser = null;
     _xp = 0;
@@ -241,6 +357,7 @@ class AppState extends ChangeNotifier {
       await storage.setXp(username, _xp);
       await storage.setCompletedWords(username, _completedWordIds);
     }
+    unawaited(_syncCurrentUserToCloud());
     notifyListeners();
   }
 

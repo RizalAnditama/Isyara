@@ -3,11 +3,12 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/recognition_models.dart';
 import '../theme/isyara_theme.dart';
-import 'ar_trajectory_painter.dart';
+import 'hand_3d_painter.dart';
 
 /// Shared unobstructed camera viewport that stacks `CameraPreview` and
-/// `SkeletonLandmarkPainter` inside the exact same sized aspect box before
+/// `Hand3DMeshPainter` inside the exact same sized aspect box before
 /// `FittedBox(fit: BoxFit.cover)` crops to the card dimensions.
 class IsyaraCameraViewport extends StatelessWidget {
   final CameraController? controller;
@@ -16,10 +17,12 @@ class IsyaraCameraViewport extends StatelessWidget {
   final Color? borderColor;
   final double borderWidth;
   final double borderRadius;
+  final List<List<HandLandmark3D>> hands3D;
   final List<List<Offset>> hands2D;
+  final List<Offset> pose2D;
   final double? frameAspectRatio;
   final bool showSkeleton;
-  final Widget? trajectoryOverlay;
+  final Widget? ghostGuideOverlay;
 
   const IsyaraCameraViewport({
     super.key,
@@ -29,11 +32,25 @@ class IsyaraCameraViewport extends StatelessWidget {
     this.borderColor,
     this.borderWidth = 3,
     this.borderRadius = 20,
+    this.hands3D = const [],
     this.hands2D = const [],
+    this.pose2D = const [],
     this.frameAspectRatio,
     this.showSkeleton = true,
-    this.trajectoryOverlay,
+    this.ghostGuideOverlay,
   });
+
+  List<List<HandLandmark3D>> _resolveHands() {
+    if (hands3D.isNotEmpty) return hands3D;
+    if (hands2D.isEmpty) return const [];
+    return hands2D
+        .map(
+          (hand) => hand
+              .map((o) => HandLandmark3D(o.dx, o.dy, 0.0))
+              .toList(growable: false),
+        )
+        .toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +58,7 @@ class IsyaraCameraViewport extends StatelessWidget {
     final ctrl = controller;
     final ready =
         isReady && ctrl != null && ctrl.value.isInitialized && ctrl.value.previewSize != null;
+    final resolvedHands = _resolveHands();
 
     Widget content;
     if (ready) {
@@ -62,9 +80,12 @@ class IsyaraCameraViewport extends StatelessWidget {
                 child: showSkeleton
                     ? SizedBox.expand(
                         child: CustomPaint(
-                          painter: SkeletonLandmarkPainter(
-                            hands: hands2D,
+                          painter: Hand3DMeshPainter(
+                            hands: resolvedHands,
+                            pose2D: pose2D,
                             frameAspectRatio: frameAspectRatio,
+                            opacity: 0.72,
+                            isGhostGuide: false,
                             palette: p,
                           ),
                         ),
@@ -73,7 +94,7 @@ class IsyaraCameraViewport extends StatelessWidget {
               ),
             ),
           ),
-          if (trajectoryOverlay != null) IgnorePointer(child: trajectoryOverlay!),
+          if (ghostGuideOverlay != null) IgnorePointer(child: ghostGuideOverlay!),
         ],
       );
     } else {
@@ -87,19 +108,22 @@ class IsyaraCameraViewport extends StatelessWidget {
               color: p.disabled,
             ),
           ),
-          if (showSkeleton && hands2D.isNotEmpty)
+          if (showSkeleton && resolvedHands.isNotEmpty)
             IgnorePointer(
               child: SizedBox.expand(
                 child: CustomPaint(
-                  painter: SkeletonLandmarkPainter(
-                    hands: hands2D,
+                  painter: Hand3DMeshPainter(
+                    hands: resolvedHands,
+                    pose2D: pose2D,
                     frameAspectRatio: frameAspectRatio,
+                    opacity: 0.72,
+                    isGhostGuide: false,
                     palette: p,
                   ),
                 ),
               ),
             ),
-          if (trajectoryOverlay != null) IgnorePointer(child: trajectoryOverlay!),
+          if (ghostGuideOverlay != null) IgnorePointer(child: ghostGuideOverlay!),
         ],
       );
     }

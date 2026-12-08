@@ -96,13 +96,19 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: IsyaraMascotAvatar(size: 84)),
-                  const SizedBox(height: 16),
+                  Center(
+                    child: Icon(
+                      Icons.sign_language_rounded,
+                      size: 52,
+                      color: p.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Text(
                     'Isyara',
                     textAlign: TextAlign.center,
                     style: textTheme.displaySmall?.copyWith(
-                      fontSize: 32,
+                      fontSize: 34,
                       color: p.primary,
                     ),
                   ),

@@ -234,8 +234,8 @@ class _LessonPeragaanGerakanScreenState
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
+                                  spacing: 8,
+                                  runSpacing: 8,
                                   children: [
                                     for (final spd in [0.5, 0.75, 1.0])
                                       _SpeedChipButton(
@@ -307,9 +307,8 @@ class _SpeedChipButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 52),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            alignment: Alignment.center,
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: selected ? p.secondary : p.surface,
               borderRadius: BorderRadius.circular(14),
@@ -325,14 +324,20 @@ class _SpeedChipButton extends StatelessWidget {
                 ),
               ],
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: selected ? p.onSecondary : p.onSurface,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Nunito',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? p.onSecondary : p.onSurface,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -10,7 +10,6 @@ import '../models/recognition_models.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
-import '../widgets/ar_trajectory_painter.dart';
 import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
@@ -28,9 +27,7 @@ class LessonAiCameraPracticeScreen extends StatefulWidget {
 }
 
 class _LessonAiCameraPracticeScreenState
-    extends State<LessonAiCameraPracticeScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _guideController;
+    extends State<LessonAiCameraPracticeScreen> {
   late SignRecognitionService _service;
 
   CameraController? _cameraController;
@@ -39,20 +36,19 @@ class _LessonAiCameraPracticeScreenState
   bool _showSkeleton = true;
   bool _isCompleting = false;
 
-  List<List<Offset>> _hands2D = const [];
+  List<List<HandLandmark3D>> _hands3D = const [];
+  List<Offset> _pose2D = const [];
   double? _frameAspectRatio;
   SignRecognitionResult? _latestResult;
+  PracticeFeedback? _feedback;
 
   StreamSubscription<LandmarkFrame>? _landmarkSub;
   StreamSubscription<SignRecognitionResult>? _resultSub;
+  StreamSubscription<PracticeFeedback>? _feedbackSub;
 
   @override
   void initState() {
     super.initState();
-    _guideController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    );
 
     final appState = context.read<AppState>();
     _showSkeleton = appState.settings.skeletonOverlay;
@@ -69,7 +65,8 @@ class _LessonAiCameraPracticeScreenState
     _landmarkSub = _service.landmarkStream.listen((frame) {
       if (!mounted) return;
       setState(() {
-        _hands2D = frame.hands2D;
+        _hands3D = frame.hands3D;
+        _pose2D = frame.pose2D;
         _frameAspectRatio = frame.frameAspectRatio;
       });
     });
@@ -85,19 +82,14 @@ class _LessonAiCameraPracticeScreenState
       });
     });
 
-    _initFrontCamera();
-  }
+    _feedbackSub = _service.feedbackStream.listen((feedback) {
+      if (!mounted) return;
+      setState(() {
+        _feedback = feedback;
+      });
+    });
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    if (reducedMotion) {
-      _guideController.stop();
-      _guideController.value = 0.5;
-    } else if (!_guideController.isAnimating) {
-      _guideController.repeat();
-    }
+    _initFrontCamera();
   }
 
   Future<void> _initFrontCamera() async {
@@ -164,8 +156,8 @@ class _LessonAiCameraPracticeScreenState
   void dispose() {
     _landmarkSub?.cancel();
     _resultSub?.cancel();
+    _feedbackSub?.cancel();
     _service.clearBuffer();
-    _guideController.dispose();
     final controller = _cameraController;
     _cameraController = null;
     if (controller != null) {
@@ -291,7 +283,7 @@ class _LessonAiCameraPracticeScreenState
               ),
             ),
 
-            // Unobstructed Camera Viewport + 2-Hand Skeleton
+            // Unobstructed Camera Viewport + 3D Hands + Low-Opacity Guide
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -300,26 +292,20 @@ class _LessonAiCameraPracticeScreenState
                   isReady: _cameraReady,
                   borderColor: viewportBorderColor,
                   borderWidth: 4,
-                  hands2D: _hands2D,
+                  hands3D: _hands3D,
+                  pose2D: _pose2D,
                   frameAspectRatio: _frameAspectRatio,
                   showSkeleton: _showSkeleton,
-                  trajectoryOverlay: _showSkeleton && eval != SignEvaluation.correct
-                      ? AnimatedBuilder(
-                          animation: _guideController,
-                          builder: (context, _) {
-                            return SizedBox.expand(
-                              child: CustomPaint(
-                                painter: ArTrajectoryPainter(
-                                  trajectoryPoints:
-                                      widget.word.trajectoryPoints,
-                                  progress: _guideController.value,
-                                  palette: p,
-                                  highlightWarning:
-                                      eval == SignEvaluation.retry,
-                                ),
-                              ),
-                            );
-                          },
+                  ghostGuideOverlay: (_showSkeleton && eval != SignEvaluation.correct)
+                      ? IsyaraSignIllustration(
+                          word: widget.word,
+                          speed: 0.85,
+                          isPlaying: true,
+                          loop: true,
+                          height: null,
+                          opacity: 0.28,
+                          isGhostGuide: true,
+                          showSilhouette: false,
                         )
                       : null,
                 ),
@@ -330,6 +316,7 @@ class _LessonAiCameraPracticeScreenState
             // Clean Stitch Footer
             _PracticeFooter(
               result: _latestResult,
+              feedback: _feedback,
               xpReward: widget.word.xpReward,
               isCompleting: _isCompleting,
               onContinue: canContinue && !_isCompleting
@@ -345,12 +332,14 @@ class _LessonAiCameraPracticeScreenState
 
 class _PracticeFooter extends StatelessWidget {
   final SignRecognitionResult? result;
+  final PracticeFeedback? feedback;
   final int xpReward;
   final bool isCompleting;
   final VoidCallback? onContinue;
 
   const _PracticeFooter({
     required this.result,
+    required this.feedback,
     required this.xpReward,
     required this.isCompleting,
     required this.onContinue,
@@ -409,6 +398,59 @@ class _PracticeFooter extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (!isSuccess && feedback != null) ...[
+                      Row(
+                        children: [
+                          Text(
+                            'Akurasi ${feedback!.accuracyPercent}%',
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: feedback!.accuracyPercent >= 65
+                                  ? p.primary
+                                  : (eval == SignEvaluation.retry
+                                      ? p.error
+                                      : p.secondary),
+                            ),
+                          ),
+                          if (feedback!.expressionLabel.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                '• ${feedback!.expressionLabel}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Nunito',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        feedback!.diagnosticHint,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: eval == SignEvaluation.retry
+                              ? p.error
+                              : p.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
                       title,
                       style: TextStyle(

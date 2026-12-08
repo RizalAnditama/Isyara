@@ -1,12 +1,55 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../services/firebase_sync_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({super.key});
+
+  List<_LeaderboardEntry> _mergeCloudOrFallbackEntries(
+    AppState appState,
+    List<CloudLeaderboardMember> cloudMembers,
+  ) {
+    final currentUsername = appState.currentUser?.username ?? '';
+    final userName = appState.currentUser?.name.trim().isNotEmpty == true
+        ? appState.currentUser!.name
+        : 'Kamu';
+
+    if (cloudMembers.isNotEmpty) {
+      final list = <_LeaderboardEntry>[];
+      var foundCurrentUser = false;
+      for (final member in cloudMembers) {
+        final isMe =
+            currentUsername.isNotEmpty && member.username == currentUsername;
+        if (isMe) foundCurrentUser = true;
+        list.add(
+          _LeaderboardEntry(
+            name: member.name,
+            initials: _initialsFrom(member.name),
+            xp: isMe && appState.xp > member.xp ? appState.xp : member.xp,
+            isCurrentUser: isMe,
+          ),
+        );
+      }
+      if (!foundCurrentUser && currentUsername.isNotEmpty) {
+        list.add(
+          _LeaderboardEntry(
+            name: userName,
+            initials: appState.currentUser?.initials ?? 'K',
+            xp: appState.xp,
+            isCurrentUser: true,
+          ),
+        );
+      }
+      list.sort((a, b) => b.xp.compareTo(a.xp));
+      return list;
+    }
+
+    return _buildEntries(appState);
+  }
 
   List<_LeaderboardEntry> _buildEntries(AppState appState) {
     final league = appState.leagueName;
@@ -82,7 +125,6 @@ class LeaderboardScreen extends StatelessWidget {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
     final textTheme = Theme.of(context).textTheme;
-    final entries = _buildEntries(appState);
     final activeLeague = appState.leagueName;
 
     final tiers = [
@@ -114,103 +156,114 @@ class LeaderboardScreen extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                children: [
-                  // Minimalist League Tier Badges
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: tiers.map((tier) {
-                      final active = tier.name == activeLeague;
-                      final boxSize = active ? 68.0 : 50.0;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Container(
-                          width: boxSize,
-                          height: boxSize,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? tier.color.withValues(alpha: 0.16)
-                                : p.surfaceContainer,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: active ? tier.color : p.outline,
-                              width: active ? 3 : 2,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.emoji_events_rounded,
-                            size: active ? 36 : 24,
-                            color: active ? tier.color : p.disabled,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Liga $activeLeague',
-                    textAlign: TextAlign.center,
-                    style: textTheme.headlineSmall?.copyWith(color: p.onSurface),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Ranked Standings List
-                  IsyaraCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < entries.length; i++) ...[
-                          _LeaderboardRow(
-                            rank: i + 1,
-                            entry: entries[i],
-                            isFirst: i == 0,
-                            isLast: i == entries.length - 1,
-                          ),
-                          if (i == 2 && entries.length > 3)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
+              child: StreamBuilder<List<CloudLeaderboardMember>>(
+                stream: appState.watchCloudLeaderboard(),
+                builder: (context, snapshot) {
+                  final entries = _mergeCloudOrFallbackEntries(
+                    appState,
+                    snapshot.data ?? const [],
+                  );
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                    children: [
+                      // Minimalist League Tier Badges
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: tiers.map((tier) {
+                          final active = tier.name == activeLeague;
+                          final boxSize = active ? 68.0 : 50.0;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Container(
+                              width: boxSize,
+                              height: boxSize,
                               decoration: BoxDecoration(
-                                color: p.surfaceContainer,
-                                border: Border.symmetric(
-                                  horizontal: BorderSide(
-                                    color: p.primaryBright,
-                                    width: 2,
-                                  ),
+                                color: active
+                                    ? tier.color.withValues(alpha: 0.16)
+                                    : p.surfaceContainer,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: active ? tier.color : p.outline,
+                                  width: active ? 3 : 2,
                                 ),
                               ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.arrow_upward_rounded,
-                                    size: 16,
-                                    color: p.primary,
+                              child: Icon(
+                                Icons.emoji_events_rounded,
+                                size: active ? 36 : 24,
+                                color: active ? tier.color : p.disabled,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Liga $activeLeague',
+                        textAlign: TextAlign.center,
+                        style: textTheme.headlineSmall
+                            ?.copyWith(color: p.onSurface),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Ranked Standings List
+                      IsyaraCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < entries.length; i++) ...[
+                              _LeaderboardRow(
+                                rank: i + 1,
+                                entry: entries[i],
+                                isFirst: i == 0,
+                                isLast: i == entries.length - 1,
+                              ),
+                              if (i == 2 && entries.length > 3)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
                                   ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'ZONA PROMOSI',
-                                    style: TextStyle(
-                                      fontFamily: 'Nunito',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.8,
-                                      color: p.primary,
+                                  decoration: BoxDecoration(
+                                    color: p.surfaceContainer,
+                                    border: Border.symmetric(
+                                      horizontal: BorderSide(
+                                        color: p.primaryBright,
+                                        width: 2,
+                                      ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            )
-                          else if (i < entries.length - 1)
-                            Divider(height: 2, thickness: 2, color: p.outline),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.arrow_upward_rounded,
+                                        size: 16,
+                                        color: p.primary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'ZONA PROMOSI',
+                                        style: TextStyle(
+                                          fontFamily: 'Nunito',
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.8,
+                                          color: p.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else if (i < entries.length - 1)
+                                Divider(
+                                    height: 2, thickness: 2, color: p.outline),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

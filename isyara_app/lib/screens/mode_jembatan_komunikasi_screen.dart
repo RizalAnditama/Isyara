@@ -40,7 +40,8 @@ class _ModeJembatanKomunikasiScreenState
 
   CameraController? _cameraController;
   bool _cameraReady = false;
-  List<List<Offset>> _latestHands2D = const [];
+  List<List<HandLandmark3D>> _latestHands3D = const [];
+  List<Offset> _latestPose2D = const [];
   double? _frameAspectRatio;
   final List<String> _glossTokens = [];
   NmmMarker _lastNmm = NmmMarker.neutral;
@@ -52,13 +53,14 @@ class _ModeJembatanKomunikasiScreenState
   StreamSubscription<SignRecognitionResult>? _resultSub;
 
   late final TextEditingController _textController;
-  List<String> _outputGlosses = const [];
+  List<({String display, BisindoWord word})> _sequenceItems = const [];
+  int _activeWordIndex = 0;
   double _playbackSpeed = 1.0;
 
   @override
   void initState() {
     super.initState();
-    _textController = TextEditingController(text: 'Terima kasih banyak');
+    _textController = TextEditingController(text: 'Tolong saya');
     _rewriter = _readOrFallback(
       () => context.read<GlossRewriterService>(),
       fallback: GlossRewriterService(),
@@ -98,7 +100,8 @@ class _ModeJembatanKomunikasiScreenState
     _landmarkSub = service.landmarkStream.listen((frame) {
       if (!mounted) return;
       setState(() {
-        _latestHands2D = frame.hands2D;
+        _latestHands3D = frame.hands3D;
+        _latestPose2D = frame.pose2D;
         _frameAspectRatio = frame.frameAspectRatio;
       });
     });
@@ -234,36 +237,103 @@ class _ModeJembatanKomunikasiScreenState
   }
 
   void _syncTextToSign(String raw) {
-    final glosses = _rewriter.rewriteIndonesianToGloss(raw);
+    final items = _buildSignSequence(raw);
     setState(() {
-      _outputGlosses = glosses;
+      _sequenceItems = items;
+      _activeWordIndex = 0;
     });
   }
 
+  void _advanceSequenceWord() {
+    if (!mounted || _sequenceItems.length <= 1) return;
+    setState(() {
+      _activeWordIndex = (_activeWordIndex + 1) % _sequenceItems.length;
+    });
+  }
+
+  List<({String display, BisindoWord word})> _buildSignSequence(String raw) {
+    final cleaned = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (cleaned.isEmpty) return const [];
+
+    final tokens = cleaned
+        .split(' ')
+        .map((t) => t.replaceAll(RegExp(r'^[^\w]+|[^\w]+$'), ''))
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) return const [];
+
+    final items = <({String display, BisindoWord word})>[];
+    var i = 0;
+    while (i < tokens.length) {
+      if (i + 1 < tokens.length) {
+        final pairLower = '${tokens[i].toLowerCase()} ${tokens[i + 1].toLowerCase()}';
+        final pairMatch = BisindoCurriculum.findByLabelOrGloss(pairLower);
+        if (pairMatch != null) {
+          items.add((
+            display: _capitalizeDisplay('${tokens[i]} ${tokens[i + 1]}'),
+            word: pairMatch,
+          ));
+          i += 2;
+          continue;
+        }
+      }
+
+      final single = tokens[i];
+      final lower = single.toLowerCase();
+      BisindoWord? match = BisindoCurriculum.findByLabelOrGloss(lower);
+      if (match == null && (lower == 'dimana' || lower == 'mana')) {
+        match = BisindoCurriculum.findByLabelOrGloss('di mana');
+      } else if (match == null && lower == 'membantu') {
+        match = BisindoCurriculum.findByLabelOrGloss('tolong');
+      } else if (match == null && lower == 'mencari') {
+        match = BisindoCurriculum.findByLabelOrGloss('cari');
+      } else if (match == null) {
+        final glosses = _rewriter.rewriteIndonesianToGloss(single);
+        if (glosses.isNotEmpty) {
+          match = BisindoCurriculum.findByLabelOrGloss(glosses.first);
+        }
+      }
+
+      final display = _capitalizeDisplay(single);
+      final word = match ??
+          BisindoWord(
+            id: 'preview_${lower.replaceAll(' ', '_')}',
+            label: display,
+            gloss: single.toUpperCase(),
+            unitId: 'preview',
+            category: WordCategory.umum,
+            handsRequired: 1,
+            description: '',
+            coachingTip: '',
+            iconKey: 'sign_language',
+            trajectoryPoints: const [
+              Offset(0.38, 0.56),
+              Offset(0.50, 0.44),
+              Offset(0.62, 0.52),
+            ],
+          );
+      items.add((display: display, word: word));
+      i += 1;
+    }
+
+    return items;
+  }
+
+  static String _capitalizeDisplay(String raw) {
+    final lower = raw.trim().toLowerCase();
+    if (lower.isEmpty) return '';
+    return lower
+        .split(' ')
+        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
   BisindoWord _resolvePreviewWord() {
-    if (_outputGlosses.isEmpty) {
+    if (_sequenceItems.isEmpty) {
       return BisindoCurriculum.findById('terima_kasih');
     }
-    final gloss = _outputGlosses.first;
-    final match = BisindoCurriculum.findByLabelOrGloss(gloss);
-    if (match != null) return match;
-
-    return BisindoWord(
-      id: 'preview_${gloss.toLowerCase()}',
-      label: gloss,
-      gloss: gloss,
-      unitId: 'preview',
-      category: WordCategory.umum,
-      handsRequired: 1,
-      description: '',
-      coachingTip: '',
-      iconKey: 'sign_language',
-      trajectoryPoints: const [
-        Offset(0.35, 0.56),
-        Offset(0.50, 0.44),
-        Offset(0.65, 0.52),
-      ],
-    );
+    final safeIdx = _activeWordIndex.clamp(0, _sequenceItems.length - 1);
+    return _sequenceItems[safeIdx].word;
   }
 
   @override
@@ -343,7 +413,8 @@ class _ModeJembatanKomunikasiScreenState
           height: 224,
           borderColor: p.outline,
           borderWidth: 2,
-          hands2D: _latestHands2D,
+          hands3D: _latestHands3D,
+          pose2D: _latestPose2D,
           frameAspectRatio: _frameAspectRatio,
           showSkeleton: showSkeleton,
         ),
@@ -507,12 +578,59 @@ class _ModeJembatanKomunikasiScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               IsyaraSignIllustration(
+                key: ValueKey('seq_${_activeWordIndex}_${previewWord.id}'),
                 word: previewWord,
                 speed: _playbackSpeed,
                 isPlaying: true,
-                loop: true,
+                loop: _sequenceItems.length <= 1,
                 height: 200,
+                onCycleComplete:
+                    _sequenceItems.length > 1 ? _advanceSequenceWord : null,
               ),
+              if (_sequenceItems.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 6,
+                  children: List.generate(
+                    (_activeWordIndex + 1).clamp(1, _sequenceItems.length),
+                    (index) {
+                      final isCurrent = index == _activeWordIndex;
+                      final item = _sequenceItems[index];
+                      return InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _activeWordIndex = index);
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            item.display,
+                            style: TextStyle(
+                              fontFamily: 'Fredoka',
+                              fontSize: isCurrent ? 22 : 20,
+                              fontWeight: FontWeight.w700,
+                              color: isCurrent
+                                  ? p.secondary
+                                  : p.onSurfaceVariant.withValues(alpha: 0.65),
+                              decoration: isCurrent
+                                  ? TextDecoration.underline
+                                  : null,
+                              decorationColor: p.secondary,
+                              decorationThickness: 2.5,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Wrap(
                 alignment: WrapAlignment.center,

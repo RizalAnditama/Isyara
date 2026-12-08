@@ -11,7 +11,6 @@ import '../models/recognition_models.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
-import '../widgets/ar_trajectory_painter.dart';
 import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
@@ -28,9 +27,8 @@ class BossLevelAiRoleplayScreen extends StatefulWidget {
       _BossLevelAiRoleplayScreenState();
 }
 
-class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _guideController;
+class _BossLevelAiRoleplayScreenState
+    extends State<BossLevelAiRoleplayScreen> {
   late SignRecognitionService _service;
 
   CameraController? _cameraController;
@@ -41,12 +39,15 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
   bool _completing = false;
   final Set<int> _passedSteps = {};
 
-  List<List<Offset>> _hands2D = const [];
+  List<List<HandLandmark3D>> _hands3D = const [];
+  List<Offset> _pose2D = const [];
   double? _frameAspectRatio;
   SignRecognitionResult? _latestResult;
+  PracticeFeedback? _feedback;
 
   StreamSubscription<LandmarkFrame>? _landmarkSub;
   StreamSubscription<SignRecognitionResult>? _resultSub;
+  StreamSubscription<PracticeFeedback>? _feedbackSub;
 
   RoleplayStep? get _currentStep {
     if (widget.scenario.steps.isEmpty) return null;
@@ -63,10 +64,6 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
   @override
   void initState() {
     super.initState();
-    _guideController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    );
 
     _service = context.read<SignRecognitionService>();
     _syncServiceTarget();
@@ -76,7 +73,8 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
     _landmarkSub = _service.landmarkStream.listen((frame) {
       if (!mounted) return;
       setState(() {
-        _hands2D = frame.hands2D;
+        _hands3D = frame.hands3D;
+        _pose2D = frame.pose2D;
         _frameAspectRatio = frame.frameAspectRatio;
       });
     });
@@ -95,19 +93,14 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
       });
     });
 
-    _initFrontCamera();
-  }
+    _feedbackSub = _service.feedbackStream.listen((feedback) {
+      if (!mounted) return;
+      setState(() {
+        _feedback = feedback;
+      });
+    });
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    if (reducedMotion) {
-      _guideController.stop();
-      _guideController.value = 0.5;
-    } else if (!_guideController.isAnimating) {
-      _guideController.repeat();
-    }
+    _initFrontCamera();
   }
 
   void _syncServiceTarget() {
@@ -173,7 +166,9 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
     setState(() {
       _stepIndex += 1;
       _latestResult = null;
-      _hands2D = const [];
+      _feedback = null;
+      _hands3D = const [];
+      _pose2D = const [];
     });
     _service.clearBuffer();
     _syncServiceTarget();
@@ -198,8 +193,8 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
   void dispose() {
     _landmarkSub?.cancel();
     _resultSub?.cancel();
+    _feedbackSub?.cancel();
     _service.clearBuffer();
-    _guideController.dispose();
     final controller = _cameraController;
     _cameraController = null;
     if (controller != null) {
@@ -226,7 +221,6 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
     final stepPassed = _passedSteps.contains(_stepIndex);
     final canAdvance = stepPassed || !_cameraReady;
     final progressFactor = ((_stepIndex + 1) / totalSteps).clamp(0.0, 1.0);
-    final showWarning = _latestResult?.evaluation == SignEvaluation.retry;
 
     return Scaffold(
       backgroundColor: p.surface,
@@ -356,7 +350,7 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
               ),
             ),
 
-            // Unobstructed Camera Viewport + 2-Hand Skeleton
+            // Unobstructed Camera Viewport + 3D Hands + Low-Opacity Guide
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -365,30 +359,89 @@ class _BossLevelAiRoleplayScreenState extends State<BossLevelAiRoleplayScreen>
                   isReady: _cameraReady,
                   borderColor: stepPassed ? p.primaryBright : p.beetle,
                   borderWidth: 4,
-                  hands2D: _hands2D,
+                  hands3D: _hands3D,
+                  pose2D: _pose2D,
                   frameAspectRatio: _frameAspectRatio,
                   showSkeleton: settings.skeletonOverlay,
-                  trajectoryOverlay: settings.skeletonOverlay && !stepPassed
-                      ? AnimatedBuilder(
-                          animation: _guideController,
-                          builder: (context, _) {
-                            return SizedBox.expand(
-                              child: CustomPaint(
-                                painter: ArTrajectoryPainter(
-                                  trajectoryPoints:
-                                      expectedWord.trajectoryPoints,
-                                  progress: _guideController.value,
-                                  palette: p,
-                                  highlightWarning: showWarning,
-                                ),
-                              ),
-                            );
-                          },
+                  ghostGuideOverlay: (settings.skeletonOverlay && !stepPassed)
+                      ? IsyaraSignIllustration(
+                          key: ValueKey('boss_ghost_${expectedWord.id}'),
+                          word: expectedWord,
+                          speed: 0.85,
+                          isPlaying: true,
+                          loop: true,
+                          height: null,
+                          opacity: 0.25,
+                          isGhostGuide: true,
+                          showSilhouette: false,
                         )
                       : null,
                 ),
               ),
             ),
+
+            if (!stepPassed && _feedback != null) ...[
+              Builder(
+                builder: (context) {
+                  final isRetry =
+                      _latestResult?.evaluation == SignEvaluation.retry;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'Akurasi ${_feedback!.accuracyPercent}%',
+                              style: TextStyle(
+                                fontFamily: 'Nunito',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: _feedback!.accuracyPercent >= 65
+                                    ? p.primary
+                                    : (isRetry ? p.error : p.secondary),
+                              ),
+                            ),
+                            if (_feedback!.expressionLabel.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  '• ${_feedback!.expressionLabel}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Nunito',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _feedback!.diagnosticHint,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Nunito',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: isRetry ? p.error : p.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
 
             if (stepPassed)
               Padding(
