@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "357425120744",
+    "project_id": "isyara-ai4sdgs-undp",
+    "storage_bucket": "isyara-ai4sdgs-undp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:357425120744:android:49a7c6cfc1c6eaafb1d05d",
+        "android_client_info": {
+          "package_name": "id.ai4sdgs.isyara.isyara_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBQ5vivtzZd_zFVae9xs9gwIn5-w7jb7k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
