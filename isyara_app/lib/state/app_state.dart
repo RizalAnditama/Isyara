@@ -738,6 +738,20 @@ class AppState extends ChangeNotifier {
     ];
   }
 
+  /// Returns the ordered list of distinct signs that appear in the module's
+  /// practice session (starting with [targetWord] followed by any review words),
+  /// so the tutorial screen demonstrates every sign tested in that module.
+  List<BisindoWord> buildModuleTutorialWords(BisindoWord targetWord) {
+    final seen = <String>{};
+    final out = <BisindoWord>[];
+    for (final item in buildPracticeSessionQueue(targetWord)) {
+      if (seen.add(item.word.id)) {
+        out.add(item.word);
+      }
+    }
+    return out;
+  }
+
   void selectUnit(int index) {
     if (index < 0 || index >= BisindoCurriculum.units.length) return;
     if (!isUnitUnlocked(index)) return;

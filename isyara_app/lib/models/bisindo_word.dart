@@ -16,6 +16,7 @@ class BisindoWord {
   final String iconKey;
   final int xpReward;
   final List<Offset> trajectoryPoints;
+  final List<Offset> secondaryTrajectoryPoints;
   final NmmMarker expectedNmm;
   final List<String> steps;
   final bool curvedTrajectory;
@@ -32,6 +33,7 @@ class BisindoWord {
     required this.iconKey,
     this.xpReward = 15,
     required this.trajectoryPoints,
+    this.secondaryTrajectoryPoints = const [],
     this.expectedNmm = NmmMarker.neutral,
     this.steps = const [],
     this.curvedTrajectory = true,

@@ -798,3 +798,220 @@ class _SignGuidePainter extends CustomPainter {
         oldDelegate.palette.isHighContrast != palette.isHighContrast;
   }
 }
+
+/// Compact color legend + step-by-step movement card for a [BisindoWord].
+class SignStepsCard extends StatelessWidget {
+  final BisindoWord word;
+
+  const SignStepsCard({super.key, required this.word});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    final stepsList =
+        word.steps.isNotEmpty ? word.steps : [word.description];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _SignHandLegendPill(
+              color: p.isHighContrast ? p.primary : const Color(0xFF58CC02),
+              label: word.handsRequired >= 2
+                  ? 'Tangan Kanan (Hijau)'
+                  : '1 Tangan (Hijau)',
+            ),
+            if (word.handsRequired >= 2)
+              _SignHandLegendPill(
+                color: p.isHighContrast
+                    ? p.secondary
+                    : const Color(0xFF1CB0F6),
+                label: 'Tangan Kiri (Biru)',
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        IsyaraCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'LANGKAH GERAKAN',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  color: p.secondary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (var i = 0; i < stepsList.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: i < stepsList.length - 1 ? 10 : 0,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.primaryContainer,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.primaryBright, width: 2),
+                        ),
+                        child: Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            fontFamily: 'Nunito',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: p.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          stepsList[i],
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: p.onSurface,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.35,
+                                  ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SignHandLegendPill extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _SignHandLegendPill({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color, width: 1.8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Nunito',
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: p.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens a quick 3D tutorial sheet for [word] directly during camera practice.
+Future<void> showSignTutorialSheet(
+  BuildContext context,
+  BisindoWord word,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: IsyaraPalette.of(context).surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetCtx) {
+      final p = IsyaraPalette.of(sheetCtx);
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'TUTORIAL GERAKAN',
+                          style: TextStyle(
+                            fontFamily: 'Nunito',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: p.secondary,
+                          ),
+                        ),
+                        Text(
+                          word.label,
+                          style: Theme.of(sheetCtx).textTheme.headlineSmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IsyaraIconButton(
+                    icon: Icons.close_rounded,
+                    semanticLabel: 'Tutup Tutorial',
+                    onPressed: () => Navigator.pop(sheetCtx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              IsyaraSignIllustration(
+                key: ValueKey('sheet_demo_${word.id}'),
+                word: word,
+                speed: 0.9,
+                isPlaying: true,
+                loop: true,
+                height: 220,
+              ),
+              const SizedBox(height: 14),
+              SignStepsCard(word: word),
+              const SizedBox(height: 16),
+              IsyaraTactileButton(
+                label: 'Tutup & Lanjut Praktik',
+                icon: Icons.check_rounded,
+                fullWidth: true,
+                onPressed: () => Navigator.pop(sheetCtx),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

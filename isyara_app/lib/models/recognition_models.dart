@@ -89,6 +89,11 @@ class PracticeFeedback {
   final String expressionLabel;
   final HeadMotion headMotion;
   final NmmMarker nmm;
+  final bool handCountOk;
+  final bool handshapeOk;
+  final bool zoneOk;
+  final bool trajectoryOk;
+  final bool nmmOk;
 
   const PracticeFeedback({
     required this.accuracyPercent,
@@ -96,6 +101,11 @@ class PracticeFeedback {
     this.expressionLabel = '',
     this.headMotion = HeadMotion.neutral,
     this.nmm = NmmMarker.neutral,
+    this.handCountOk = true,
+    this.handshapeOk = true,
+    this.zoneOk = true,
+    this.trajectoryOk = true,
+    this.nmmOk = true,
   });
 }
 

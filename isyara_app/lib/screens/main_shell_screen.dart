@@ -57,32 +57,36 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final p = IsyaraPalette.of(context);
     return Scaffold(
       backgroundColor: p.surface,
-      body: Column(
-        children: [
-          Expanded(
-            child: PageView(
-              controller: _pageController,
-              onPageChanged: (idx) {
-                if (_currentIndex != idx) {
-                  setState(() => _currentIndex = idx);
-                }
-              },
-              children: [
-                const HomeLearningPathScreen(embedded: true),
-                ModeJembatanKomunikasiScreen(
-                  embedded: true,
-                  isTabActive: _currentIndex == 1,
-                ),
-                const KamusIsyaratScreen(embedded: true),
-                const ProfilPenggunaScreen(embedded: true),
-              ],
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const IsyaraGamifiedHeader(),
+            Expanded(
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: (idx) {
+                  if (_currentIndex != idx) {
+                    setState(() => _currentIndex = idx);
+                  }
+                },
+                children: [
+                  const HomeLearningPathScreen(embedded: true),
+                  ModeJembatanKomunikasiScreen(
+                    embedded: true,
+                    isTabActive: _currentIndex == 1,
+                  ),
+                  const KamusIsyaratScreen(embedded: true),
+                  const ProfilPenggunaScreen(embedded: true),
+                ],
+              ),
             ),
-          ),
-          IsyaraBottomNav(
-            activeIndex: _currentIndex,
-            onSelectTab: _animateToTab,
-          ),
-        ],
+            IsyaraBottomNav(
+              activeIndex: _currentIndex,
+              onSelectTab: _animateToTab,
+            ),
+          ],
+        ),
       ),
     );
   }

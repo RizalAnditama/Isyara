@@ -87,10 +87,11 @@ class HomeLearningPathScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
+        top: !embedded,
         bottom: false,
         child: Column(
           children: [
-            const IsyaraGamifiedHeader(),
+            if (!embedded) const IsyaraGamifiedHeader(),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),

@@ -16,7 +16,7 @@ class BisindoCurriculum {
       description: 'Buka telapak tangan di samping kepala lalu ayunkan ke samping kanan dan kiri.',
       coachingTip: 'Buka kelima jari dengan jelas setinggi bahu atau kepala.',
       iconKey: 'waving_hand',
-      trajectoryPoints: [Offset(0.35, 0.45), Offset(0.50, 0.35), Offset(0.68, 0.45)],
+      trajectoryPoints: [Offset(0.58, 0.44), Offset(0.68, 0.36), Offset(0.78, 0.44)],
       curvedTrajectory: true,
       steps: [
         'Buka kelima jari tangan kanan selebar bahu/samping kepala.',
@@ -84,7 +84,8 @@ class BisindoCurriculum {
       description: 'Kepalkan satu tangan di atas telapak tangan lain lalu angkat bersama ke atas.',
       coachingTip: 'Pastikan kedua tangan terlihat di tengah layar lalu angkat perlahan.',
       iconKey: 'support',
-      trajectoryPoints: [Offset(0.50, 0.68), Offset(0.50, 0.52), Offset(0.50, 0.36)],
+      trajectoryPoints: [Offset(0.56, 0.66), Offset(0.56, 0.50), Offset(0.56, 0.36)],
+      secondaryTrajectoryPoints: [Offset(0.42, 0.70), Offset(0.42, 0.54), Offset(0.42, 0.40)],
       curvedTrajectory: false,
       steps: [
         'Buka telapak tangan kiri menghadap atas sebagai alas di depan dada.',
@@ -102,7 +103,8 @@ class BisindoCurriculum {
       description: 'Lengan bawah terangkat menyerupai matahari terbit dari balik lengan satunya.',
       coachingTip: 'Angkat tangan kanan perlahan ke atas seperti matahari terbit.',
       iconKey: 'wb_sunny',
-      trajectoryPoints: [Offset(0.40, 0.66), Offset(0.50, 0.50), Offset(0.56, 0.34)],
+      trajectoryPoints: [Offset(0.54, 0.68), Offset(0.62, 0.52), Offset(0.60, 0.34)],
+      secondaryTrajectoryPoints: [Offset(0.34, 0.66), Offset(0.44, 0.66)],
       curvedTrajectory: true,
       steps: [
         'Bentangkan lengan kiri mendatar di depan dada.',
@@ -139,7 +141,8 @@ class BisindoCurriculum {
       description: 'Kaitkan kedua jari telunjuk saling bergantian di depan dada.',
       coachingTip: 'Tautkan kedua jari telunjuk di depan dada dengan jelas.',
       iconKey: 'group',
-      trajectoryPoints: [Offset(0.38, 0.54), Offset(0.50, 0.50), Offset(0.62, 0.54)],
+      trajectoryPoints: [Offset(0.64, 0.54), Offset(0.54, 0.50), Offset(0.58, 0.58)],
+      secondaryTrajectoryPoints: [Offset(0.36, 0.54), Offset(0.46, 0.58), Offset(0.42, 0.50)],
       curvedTrajectory: true,
       steps: [
         'Tekuk kedua jari telunjuk kanan dan kiri membentuk kait.',
@@ -156,7 +159,8 @@ class BisindoCurriculum {
       description: 'Kedua tangan membentuk setengah lingkaran ke depan hingga bertemu.',
       coachingTip: 'Buka kedua tangan ke samping lalu satukan melingkar ke depan.',
       iconKey: 'family_restroom',
-      trajectoryPoints: [Offset(0.30, 0.55), Offset(0.50, 0.45), Offset(0.70, 0.55)],
+      trajectoryPoints: [Offset(0.54, 0.52), Offset(0.72, 0.56), Offset(0.56, 0.66)],
+      secondaryTrajectoryPoints: [Offset(0.46, 0.52), Offset(0.28, 0.56), Offset(0.44, 0.66)],
       curvedTrajectory: true,
       steps: [
         'Bentuk huruf C dengan kedua tangan sejajar di depan dada.',
@@ -207,7 +211,8 @@ class BisindoCurriculum {
       description: 'Ketukkan jari telunjuk dan tengah kanan di atas jari kiri secara menyilang.',
       coachingTip: 'Silangkan jari dua kali di depan dada.',
       iconKey: 'badge',
-      trajectoryPoints: [Offset(0.42, 0.48), Offset(0.50, 0.56), Offset(0.58, 0.48)],
+      trajectoryPoints: [Offset(0.64, 0.48), Offset(0.54, 0.56), Offset(0.60, 0.48)],
+      secondaryTrajectoryPoints: [Offset(0.38, 0.58), Offset(0.46, 0.58)],
       curvedTrajectory: true,
       steps: [
         'Luruskan jari telunjuk dan jari tengah pada kedua tangan.',
@@ -224,7 +229,8 @@ class BisindoCurriculum {
       description: 'Gerakkan jari dari telapak tangan terbuka menuju dahi seolah menyerap ilmu.',
       coachingTip: 'Arahkan gerakan tangan dari depan dada naik ke arah dahi.',
       iconKey: 'school',
-      trajectoryPoints: [Offset(0.46, 0.65), Offset(0.49, 0.46), Offset(0.52, 0.28)],
+      trajectoryPoints: [Offset(0.54, 0.64), Offset(0.56, 0.46), Offset(0.54, 0.28)],
+      secondaryTrajectoryPoints: [Offset(0.36, 0.66), Offset(0.44, 0.66)],
       curvedTrajectory: false,
       steps: [
         'Buka telapak tangan kiri menghadap atas sebagai buku di depan dada.',
@@ -244,7 +250,8 @@ class BisindoCurriculum {
       description: 'Buka kedua telapak tangan ke atas lalu goyangkan ringan ke samping + angkat alis.',
       coachingTip: 'Angkat sedikit alis (NMM Tanya) sambil membuka telapak tangan.',
       iconKey: 'help',
-      trajectoryPoints: [Offset(0.35, 0.56), Offset(0.50, 0.50), Offset(0.65, 0.56)],
+      trajectoryPoints: [Offset(0.58, 0.58), Offset(0.68, 0.52), Offset(0.62, 0.60)],
+      secondaryTrajectoryPoints: [Offset(0.42, 0.58), Offset(0.32, 0.52), Offset(0.38, 0.60)],
       expectedNmm: NmmMarker.question,
       curvedTrajectory: true,
       steps: [
@@ -280,7 +287,8 @@ class BisindoCurriculum {
       description: 'Putar jari telunjuk memutari telunjuk tangan lainnya lalu berhenti menunjuk + alis naik.',
       coachingTip: 'Buat lingkaran kecil dengan telunjuk kanan sebelum menunjuk.',
       iconKey: 'schedule',
-      trajectoryPoints: [Offset(0.44, 0.52), Offset(0.56, 0.44), Offset(0.56, 0.58), Offset(0.48, 0.52)],
+      trajectoryPoints: [Offset(0.56, 0.50), Offset(0.64, 0.44), Offset(0.62, 0.58), Offset(0.52, 0.54)],
+      secondaryTrajectoryPoints: [Offset(0.42, 0.58), Offset(0.44, 0.54)],
       expectedNmm: NmmMarker.question,
       curvedTrajectory: true,
       steps: [

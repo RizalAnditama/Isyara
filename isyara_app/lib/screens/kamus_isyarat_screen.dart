@@ -93,10 +93,11 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
+        top: !widget.embedded,
         bottom: false,
         child: Column(
           children: [
-            const IsyaraGamifiedHeader(),
+            if (!widget.embedded) const IsyaraGamifiedHeader(),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),

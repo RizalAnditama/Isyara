@@ -467,23 +467,175 @@ void main() {
         await appState.completeLesson(w.id, 15);
       }
       final cappedQueue =
-          appState.buildPracticeSessionQueue(BisindoCurriculum.findById('pasar'));
+          appState.buildPracticeSessionQueue(BisindoCurriculum.findById('datang'));
       expect(cappedQueue.length, 10);
 
-      // 5. ArTrajectoryPainter supports curved & straight accessible paths cleanly
+      // 5. Dual-hand trajectory coverage & ArTrajectoryPainter curved/straight paths
+      final twoHandWords =
+          BisindoCurriculum.allWords.where((w) => w.handsRequired >= 2).toList();
+      expect(twoHandWords.length, 8);
+      for (final w in twoHandWords) {
+        expect(w.secondaryTrajectoryPoints.isNotEmpty, isTrue, reason: w.id);
+      }
+
       const curvedPainter = ArTrajectoryPainter(
-        trajectoryPoints: [Offset(0.2, 0.4), Offset(0.5, 0.3), Offset(0.8, 0.5)],
+        trajectoryPoints: [Offset(0.58, 0.50), Offset(0.68, 0.44), Offset(0.76, 0.52)],
+        secondaryTrajectoryPoints: [Offset(0.42, 0.50), Offset(0.32, 0.44), Offset(0.24, 0.52)],
         progress: 0.5,
         palette: IsyaraPalette.dark,
         curved: true,
       );
       const straightPainter = ArTrajectoryPainter(
-        trajectoryPoints: [Offset(0.2, 0.4), Offset(0.8, 0.5)],
+        trajectoryPoints: [Offset(0.56, 0.66), Offset(0.56, 0.36)],
+        secondaryTrajectoryPoints: [Offset(0.42, 0.70), Offset(0.42, 0.40)],
         progress: 0.5,
         palette: IsyaraPalette.light,
         curved: false,
       );
       expect(curvedPainter.shouldRepaint(straightPainter), isTrue);
+
+      // 6. Module tutorial deduplicates session queue preserving target first
+      final tutorialWords =
+          appState.buildModuleTutorialWords(BisindoCurriculum.findById('datang'));
+      expect(tutorialWords.first.id, 'datang');
+      expect(tutorialWords.map((w) => w.id).toSet().length, tutorialWords.length);
+      expect(tutorialWords.length, lessThanOrEqualTo(9));
+    });
+
+    test('SignRecognitionService rejects wrong shapes/missing hands and accepts valid human-tolerant corridor',
+        () async {
+      // Case A: Wrong handshape (fist instead of openPalm for Halo) must return retry
+      final wrongService = SignRecognitionService();
+      wrongService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('halo'),
+      );
+      final wrongResults = <SignRecognitionResult>[];
+      final wrongSub = wrongService.resultStream.listen(wrongResults.add);
+
+      final singleWrongFb = wrongService.evaluatePracticeFrame(
+        target: BisindoCurriculum.findById('halo'),
+        frame: LandmarkFrame(
+          features144: List<double>.filled(144, 0.0),
+          hands3D: [
+            Hand3DKinematics.buildHand(
+              pose: HandPoseType.fist,
+              wristAnchor: const Offset(0.64, 0.42),
+              isRightHand: true,
+            ),
+          ],
+          handedness: const ['Right'],
+          nmmSignal: const NmmSignal(confidence: 0.9),
+          timestampMs: 100,
+        ),
+      );
+      expect(singleWrongFb.handshapeOk, isFalse);
+      expect(singleWrongFb.accuracyPercent, lessThan(55));
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.fist,
+          wristAnchor: Offset(0.58 + 0.16 * t, 0.44 - 0.04 * t),
+          isRightHand: true,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await wrongService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 1000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(wrongResults, isNotEmpty);
+      expect(wrongResults.last.evaluation, SignEvaluation.retry);
+      await wrongSub.cancel();
+      await wrongService.dispose();
+
+      // Case B: Missing 2nd hand on 2-hand sign (Tolong with only 1 hand) must return retry
+      final oneHandService = SignRecognitionService();
+      oneHandService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('tolong'),
+      );
+      final oneHandResults = <SignRecognitionResult>[];
+      final oneSub = oneHandService.resultStream.listen(oneHandResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.fist,
+          wristAnchor: Offset(0.56, 0.66 - 0.25 * t),
+          isRightHand: true,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await oneHandService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 2000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(oneHandResults, isNotEmpty);
+      expect(oneHandResults.last.evaluation, SignEvaluation.retry);
+      await oneSub.cancel();
+      await oneHandService.dispose();
+
+      // Case C: Valid openPalm waving near Halo curved trajectory (human-tolerant slight drift) succeeds
+      final validService = SignRecognitionService();
+      validService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('halo'),
+      );
+      final validResults = <SignRecognitionResult>[];
+      final validSub = validService.resultStream.listen(validResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.openPalm,
+          wristAnchor: Offset(0.58 + 0.18 * t, 0.43 - 0.05 * (1 - (2 * t - 1).abs())),
+          isRightHand: true,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await validService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 3000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(validResults, isNotEmpty);
+      expect(validResults.last.evaluation, SignEvaluation.correct);
+      await validSub.cancel();
+      await validService.dispose();
     });
   });
 }

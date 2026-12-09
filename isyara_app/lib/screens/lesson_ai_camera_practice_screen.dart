@@ -47,6 +47,7 @@ class _LessonAiCameraPracticeScreenState
   double? _frameAspectRatio;
   SignRecognitionResult? _latestResult;
   PracticeFeedback? _feedback;
+  DateTime? _lastErrorHapticAt;
 
   StreamSubscription<LandmarkFrame>? _landmarkSub;
   StreamSubscription<SignRecognitionResult>? _resultSub;
@@ -92,6 +93,14 @@ class _LessonAiCameraPracticeScreenState
       final hapticEnabled = context.read<AppState>().settings.hapticEnabled;
       if (hapticEnabled && result.evaluation == SignEvaluation.correct) {
         HapticFeedback.mediumImpact();
+      } else if (hapticEnabled && result.evaluation == SignEvaluation.retry) {
+        final now = DateTime.now();
+        final shouldPulse = _lastErrorHapticAt == null ||
+            now.difference(_lastErrorHapticAt!).inMilliseconds >= 1800;
+        if (shouldPulse) {
+          _lastErrorHapticAt = now;
+          HapticFeedback.heavyImpact();
+        }
       }
       setState(() {
         _latestResult = result;
@@ -318,41 +327,56 @@ class _LessonAiCameraPracticeScreenState
               ),
             ),
 
-            // Target Prompt
+            // Target Prompt + Quick Tutorial Sheet Button
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: RichText(
-                  text: TextSpan(
-                    style: Theme.of(context).textTheme.headlineSmall,
-                    children: [
-                      TextSpan(
-                        text: item.isReview
-                            ? 'Ulasan: '
-                            : 'Tunjukkan: ',
-                      ),
-                      TextSpan(
-                        text: currentWord.label,
-                        style: TextStyle(color: p.primary),
-                      ),
-                      if (!item.isReview)
-                        TextSpan(
-                          text:
-                              ' (${item.attemptNumber}/${item.totalAttempts})',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: p.onSurfaceVariant,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        style: Theme.of(context).textTheme.headlineSmall,
+                        children: [
+                          TextSpan(
+                            text: item.isReview
+                                ? 'Ulasan: '
+                                : 'Tunjukkan: ',
                           ),
-                        ),
-                    ],
+                          TextSpan(
+                            text: currentWord.label,
+                            style: TextStyle(color: p.primary),
+                          ),
+                          if (!item.isReview)
+                            TextSpan(
+                              text:
+                                  ' (${item.attemptNumber}/${item.totalAttempts})',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: p.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  IsyaraIconButton(
+                    icon: Icons.ondemand_video_rounded,
+                    semanticLabel: 'Lihat Tutorial Gerakan',
+                    backgroundColor: p.surface,
+                    iconColor: p.secondary,
+                    borderColor: p.secondary,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      showSignTutorialSheet(context, currentWord);
+                    },
+                  ),
+                ],
               ),
             ),
 
-            // Unobstructed Camera Viewport + 3D Hands + Accessible Path Guide
+            // Unobstructed Camera Viewport + 3D Hands + Accessible Dual-Hand Path Guide
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -375,6 +399,8 @@ class _LessonAiCameraPracticeScreenState
                                 painter: ArTrajectoryPainter(
                                   trajectoryPoints:
                                       currentWord.trajectoryPoints,
+                                  secondaryTrajectoryPoints:
+                                      currentWord.secondaryTrajectoryPoints,
                                   progress: _guideController.value,
                                   palette: p,
                                   highlightWarning:
@@ -515,14 +541,43 @@ class _PracticeFooter extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 2),
+                      if (eval != SignEvaluation.correct) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            children: [
+                              _GateStatusItem(
+                                label: 'Tangan',
+                                ok: feedback!.handCountOk,
+                              ),
+                              _GateStatusItem(
+                                label: 'Jari',
+                                ok: feedback!.handshapeOk,
+                              ),
+                              _GateStatusItem(
+                                label: 'Posisi',
+                                ok: feedback!.zoneOk,
+                              ),
+                              _GateStatusItem(
+                                label: 'Jalur',
+                                ok: feedback!.trajectoryOk,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       Text(
-                        feedback!.diagnosticHint,
+                        eval == SignEvaluation.retry
+                            ? 'Belum tepat — ${feedback!.diagnosticHint}'
+                            : feedback!.diagnosticHint,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Nunito',
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           color: eval == SignEvaluation.retry
                               ? p.error
                               : p.onSurfaceVariant,
@@ -574,6 +629,39 @@ class _PracticeFooter extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _GateStatusItem extends StatelessWidget {
+  final String label;
+  final bool ok;
+
+  const _GateStatusItem({required this.label, required this.ok});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    final color = ok ? p.primary : p.error;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          ok ? Icons.check_circle_rounded : Icons.cancel_rounded,
+          size: 14,
+          color: color,
+        ),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Nunito',
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 }

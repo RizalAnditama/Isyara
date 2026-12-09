@@ -389,10 +389,11 @@ class _ModeJembatanKomunikasiScreenState
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
+        top: !widget.embedded,
         bottom: false,
         child: Column(
           children: [
-            const IsyaraGamifiedHeader(),
+            if (!widget.embedded) const IsyaraGamifiedHeader(),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),

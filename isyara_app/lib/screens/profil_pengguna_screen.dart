@@ -41,10 +41,11 @@ class ProfilPenggunaScreen extends StatelessWidget {
       backgroundColor: p.surface,
       bottomNavigationBar: embedded ? null : const IsyaraBottomNav(activeIndex: 3),
       body: SafeArea(
+        top: !embedded,
         bottom: false,
         child: Column(
           children: [
-            const IsyaraGamifiedHeader(),
+            if (!embedded) const IsyaraGamifiedHeader(),
             Expanded(
               child: SingleChildScrollView(
                 padding:

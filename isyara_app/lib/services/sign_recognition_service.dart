@@ -120,9 +120,9 @@ class SignRecognitionService {
   double? _baselineYaw;
   double _smoothedAccuracy = 0.0;
   double _windowBestZoneScore = 0.0;
-  double _windowPeakAccuracy = 0.0;
   int _goodFrameStreak = 0;
-  int _targetMotionWindows = 0;
+  final List<({double handshape, double acc, double traj, double zone})>
+      _recentFrameMetrics = [];
 
   final StreamController<LandmarkFrame> _landmarkController =
       StreamController<LandmarkFrame>.broadcast();
@@ -163,11 +163,14 @@ class SignRecognitionService {
       _swapHandedness = swapHandedness;
     }
     _targetWord = targetWord;
-    _targetMotionWindows = 0;
+    _resetWindowState();
+  }
+
+  void _resetWindowState() {
     _smoothedAccuracy = 0.0;
     _windowBestZoneScore = 0.0;
-    _windowPeakAccuracy = 0.0;
     _goodFrameStreak = 0;
+    _recentFrameMetrics.clear();
   }
 
   Future<void> init() async {
@@ -220,11 +223,7 @@ class SignRecognitionService {
     _smoothedHandsByLabel.clear();
     _baselinePitch = null;
     _baselineYaw = null;
-    _smoothedAccuracy = 0.0;
-    _windowBestZoneScore = 0.0;
-    _windowPeakAccuracy = 0.0;
-    _goodFrameStreak = 0;
-    _targetMotionWindows = 0;
+    _resetWindowState();
   }
 
   /// Processes a live CameraImage strictly in RAM without saving to disk.
@@ -490,24 +489,47 @@ class SignRecognitionService {
 
     final smoothedNmm = _smoothedNmm();
     final target = _targetWord;
+    PracticeFeedback? latestPracticeFb;
     if (target != null) {
-      final fb = evaluatePracticeFrame(
+      latestPracticeFb = _evaluatePracticeFrameDetailed(
         target: target,
         frame: frame,
         headMotion: headMotion,
         smoothedNmm: smoothedNmm,
-      );
-      _feedbackController.add(fb);
+      ).feedback;
+      _feedbackController.add(latestPracticeFb);
     }
 
     if (!frame.hasHand) return;
 
     _frameBuffer.add(frame);
+    if (target != null) {
+      final detailed = _evaluatePracticeFrameDetailed(
+        target: target,
+        frame: frame,
+        headMotion: headMotion,
+        smoothedNmm: smoothedNmm,
+        recordMetrics: false,
+      );
+      _recentFrameMetrics.add((
+        handshape: detailed.handshapeRatio,
+        acc: detailed.rawPct,
+        traj: detailed.trajScore,
+        zone: detailed.zoneScore,
+      ));
+    }
+
     final window = targetWindowSize;
     if (_frameBuffer.length >= window) {
       await _evaluateBufferedWindow();
       const dropCount = 5;
       _frameBuffer.removeRange(0, math.min(dropCount, _frameBuffer.length));
+      if (_recentFrameMetrics.isNotEmpty) {
+        _recentFrameMetrics.removeRange(
+          0,
+          math.min(dropCount, _recentFrameMetrics.length),
+        );
+      }
     }
   }
 
@@ -567,6 +589,27 @@ class SignRecognitionService {
     HeadMotion headMotion = HeadMotion.neutral,
     NmmMarker? smoothedNmm,
   }) {
+    return _evaluatePracticeFrameDetailed(
+      target: target,
+      frame: frame,
+      headMotion: headMotion,
+      smoothedNmm: smoothedNmm,
+    ).feedback;
+  }
+
+  ({
+    PracticeFeedback feedback,
+    double handshapeRatio,
+    double rawPct,
+    double trajScore,
+    double zoneScore,
+  }) _evaluatePracticeFrameDetailed({
+    required BisindoWord target,
+    required LandmarkFrame frame,
+    HeadMotion headMotion = HeadMotion.neutral,
+    NmmMarker? smoothedNmm,
+    bool recordMetrics = true,
+  }) {
     final nmm = smoothedNmm ?? frame.nmmSignal.classify();
     final choreo = BisindoChoreographies.forWord(target);
     final exprLabel = _buildExpressionLabel(
@@ -576,30 +619,58 @@ class SignRecognitionService {
     );
 
     if (!frame.hasHand) {
-      _smoothedAccuracy = _smoothedAccuracy * 0.7;
-      _windowBestZoneScore *= 0.85;
-      _goodFrameStreak = 0;
-      return PracticeFeedback(
-        accuracyPercent: _smoothedAccuracy.round().clamp(0, 100),
-        diagnosticHint: 'Posisikan tangan di depan kamera',
-        expressionLabel: exprLabel,
-        headMotion: headMotion,
-        nmm: nmm,
+      if (recordMetrics) {
+        _smoothedAccuracy = _smoothedAccuracy * 0.7;
+        _windowBestZoneScore *= 0.85;
+        _goodFrameStreak = 0;
+      }
+      return (
+        feedback: PracticeFeedback(
+          accuracyPercent: _smoothedAccuracy.round().clamp(0, 100),
+          diagnosticHint: 'Posisikan tangan di depan kamera',
+          expressionLabel: exprLabel,
+          headMotion: headMotion,
+          nmm: nmm,
+          handCountOk: false,
+          handshapeOk: false,
+          zoneOk: false,
+          trajectoryOk: false,
+          nmmOk: target.expectedNmm == NmmMarker.neutral,
+        ),
+        handshapeRatio: 0.0,
+        rawPct: 0.0,
+        trajScore: 0.0,
+        zoneScore: 0.0,
       );
     }
 
-    // 1. Hand Count Score (0..0.22)
+    // 1. Strict Hand Count Gate
     final handCountOk = frame.detectedHandCount >= choreo.handsRequired;
-    final handCountScore = handCountOk ? 0.22 : 0.08;
+    final handCountScore = handCountOk ? 0.10 : 0.02;
 
-    // 2. Rotation-invariant 3D Joint-Angle Finger Match (0..0.38)
-    // Pick the best-scoring hand when a 1-hand sign is performed (works for L or R signers!)
+    // 2. Rotation-invariant 3D Joint-Angle Finger Match (supports 1 & 2 hands)
     final nonEmptyHands = frame.hands3D.where((h) => h.isNotEmpty).toList();
-    final expectedFingers = choreo.expectedExtendedFingers;
-    const fingerWeights = [0.12, 0.22, 0.22, 0.22, 0.22];
+    double scorePose(List<HandLandmark3D> hand, HandPoseType pose) {
+      final scores = _estimateFingerExtensionScores(hand);
+      final expected = Hand3DKinematics.expectedFingersForPose(pose);
+      const weights = [0.12, 0.22, 0.22, 0.22, 0.22];
+      var ratio = 0.0;
+      var contradictionCount = 0;
+      for (var i = 0; i < 5; i++) {
+        final match = expected[i]
+            ? ((scores[i] - 0.35) / 0.45).clamp(0.0, 1.0)
+            : ((0.68 - scores[i]) / 0.40).clamp(0.0, 1.0);
+        if (match < 0.35) contradictionCount++;
+        ratio += match * weights[i];
+      }
+      if (contradictionCount >= 2) {
+        ratio *= 0.55;
+      }
+      return ratio.clamp(0.0, 1.0);
+    }
 
     var bestHand = nonEmptyHands.first;
-    var bestHandshapeRatio = -1.0;
+    var bestPrimaryRatio = -1.0;
     var bestZoneCheck = _evaluateZone(
       hand: bestHand,
       zone: choreo.anchorZone,
@@ -607,42 +678,71 @@ class SignRecognitionService {
       pose2D: frame.pose2D,
     );
 
-    for (final candidate in nonEmptyHands) {
-      final scores = _estimateFingerExtensionScores(candidate);
-      var ratio = 0.0;
-      for (var i = 0; i < 5; i++) {
-        final match = expectedFingers[i]
-            ? ((scores[i] - 0.15) / 0.60).clamp(0.0, 1.0)
-            : ((0.88 - scores[i]) / 0.55).clamp(0.0, 1.0);
-        ratio += match * fingerWeights[i];
+    final secondaryPose = choreo.keyframes
+        .map((k) => k.secondaryPose)
+        .firstWhere((p) => p != null, orElse: () => null);
+
+    var handshapeRatio = 0.0;
+    if (choreo.handsRequired >= 2 && nonEmptyHands.length >= 2) {
+      final sPose = secondaryPose ?? choreo.primaryPose;
+      final p0 = scorePose(nonEmptyHands[0], choreo.primaryPose);
+      final s1 = scorePose(nonEmptyHands[1], sPose);
+      final p1 = scorePose(nonEmptyHands[1], choreo.primaryPose);
+      final s0 = scorePose(nonEmptyHands[0], sPose);
+
+      final comboA = p0 * 0.60 + s1 * 0.40;
+      final comboB = p1 * 0.60 + s0 * 0.40;
+      if (comboA >= comboB) {
+        handshapeRatio = comboA;
+        bestHand = nonEmptyHands[0];
+        bestZoneCheck = _evaluateZone(
+          hand: bestHand,
+          zone: choreo.anchorZone,
+          faceAnchor: frame.faceAnchor,
+          pose2D: frame.pose2D,
+        );
+      } else {
+        handshapeRatio = comboB;
+        bestHand = nonEmptyHands[1];
+        bestZoneCheck = _evaluateZone(
+          hand: bestHand,
+          zone: choreo.anchorZone,
+          faceAnchor: frame.faceAnchor,
+          pose2D: frame.pose2D,
+        );
       }
-      final zc = _evaluateZone(
-        hand: candidate,
-        zone: choreo.anchorZone,
-        faceAnchor: frame.faceAnchor,
-        pose2D: frame.pose2D,
-      );
-      if (ratio + zc.score * 0.25 >
-          bestHandshapeRatio + bestZoneCheck.score * 0.25) {
-        bestHandshapeRatio = ratio;
-        bestHand = candidate;
-        bestZoneCheck = zc;
+    } else {
+      for (final candidate in nonEmptyHands) {
+        final ratio = scorePose(candidate, choreo.primaryPose);
+        final zc = _evaluateZone(
+          hand: candidate,
+          zone: choreo.anchorZone,
+          faceAnchor: frame.faceAnchor,
+          pose2D: frame.pose2D,
+        );
+        if (ratio + zc.score * 0.25 >
+            bestPrimaryRatio + bestZoneCheck.score * 0.25) {
+          bestPrimaryRatio = ratio;
+          bestHand = candidate;
+          bestZoneCheck = zc;
+        }
       }
+      handshapeRatio = bestPrimaryRatio.clamp(0.0, 1.0);
     }
 
-    final handshapeRatio = bestHandshapeRatio.clamp(0.0, 1.0);
-    final handshapeScore = handshapeRatio * 0.38;
-
-    // 3. Dynamic Window-Aware Anatomical Zone Score (0..0.20)
-    _windowBestZoneScore = math.max(
+    // 3. Anatomical Zone Score
+    if (recordMetrics) {
+      _windowBestZoneScore = math.max(
+        bestZoneCheck.score,
+        _windowBestZoneScore * 0.90,
+      );
+    }
+    final effectiveZoneScore = math.max(
       bestZoneCheck.score,
-      _windowBestZoneScore * 0.94,
+      _windowBestZoneScore * 0.85,
     );
-    final effectiveZoneScore =
-        math.max(bestZoneCheck.score, _windowBestZoneScore * 0.92);
-    final zoneScore = effectiveZoneScore * 0.20;
 
-    // 4. Motion, Trajectory Direction & NMM Score (0..0.20)
+    // 4. Human-Tolerant Trajectory Corridor, Motion & Direction Score
     var motionEnergy = 0.025;
     if (_frameBuffer.length >= 4) {
       final recent = _frameBuffer
@@ -655,88 +755,282 @@ class SignRecognitionService {
           .toList();
       motionEnergy = FastDtwEngine.meanMotionEnergy(recent);
     }
-    final motionGood = motionEnergy > 0.008;
-    final trajAlign = _evaluateTrajectoryAlignment(target, bestHand);
+    final trajEval = _evaluateTrajectoryAlignment(
+      target,
+      frame,
+      bestHand,
+      motionEnergy,
+    );
+
+    // 5. Non-Manual Markers (NMM) — only rewarded when word expects NMM
     var nmmOk = true;
     if (target.expectedNmm == NmmMarker.question) {
-      nmmOk = nmm == NmmMarker.question || frame.nmmSignal.eyebrowRaiseScore >= 0.28;
+      nmmOk = nmm == NmmMarker.question ||
+          frame.nmmSignal.eyebrowRaiseScore >= 0.28;
     } else if (target.expectedNmm == NmmMarker.negation) {
       nmmOk = nmm == NmmMarker.negation || headMotion == HeadMotion.shake;
     }
-    final motionNmmScore =
-        (motionGood ? 0.08 : 0.04) + (trajAlign * 0.04) + (nmmOk ? 0.08 : 0.0);
 
-    final rawPct =
-        ((handCountScore + handshapeScore + zoneScore + motionNmmScore) * 100)
-            .clamp(0.0, 100.0);
-    _smoothedAccuracy = _smoothedAccuracy == 0.0
-        ? rawPct
-        : (_smoothedAccuracy * 0.60 + rawPct * 0.40);
-    _windowPeakAccuracy = math.max(_windowPeakAccuracy, _smoothedAccuracy);
-    if (rawPct >= 55.0) {
-      _goodFrameStreak++;
+    final double weightedScore;
+    if (target.expectedNmm == NmmMarker.neutral) {
+      weightedScore = handCountScore +
+          handshapeRatio * 0.45 +
+          effectiveZoneScore * 0.20 +
+          trajEval.score * 0.25;
     } else {
-      _goodFrameStreak = math.max(0, _goodFrameStreak - 1);
+      weightedScore = handCountScore +
+          handshapeRatio * 0.38 +
+          effectiveZoneScore * 0.18 +
+          trajEval.score * 0.22 +
+          (nmmOk ? 0.12 : 0.0);
     }
 
-    // Choose single highest-priority actionable diagnostic hint with human tolerance
-    String hint;
+    var rawPct = (weightedScore * 100).clamp(0.0, 100.0);
+    if (!handCountOk) {
+      rawPct = math.min(rawPct, 42.0);
+    } else if (handshapeRatio < 0.55) {
+      rawPct = math.min(rawPct, 54.0);
+    }
+
+    if (recordMetrics) {
+      _smoothedAccuracy = _smoothedAccuracy == 0.0
+          ? rawPct
+          : (_smoothedAccuracy * 0.60 + rawPct * 0.40);
+      final allFrameGatesOk = handCountOk &&
+          handshapeRatio >= 0.72 &&
+          effectiveZoneScore >= 0.65 &&
+          trajEval.ok &&
+          nmmOk &&
+          rawPct >= 72.0;
+      if (allFrameGatesOk) {
+        _goodFrameStreak++;
+      } else {
+        _goodFrameStreak = math.max(0, _goodFrameStreak - 2);
+      }
+    }
+
+    final handshapeOk = handshapeRatio >= 0.72;
+    final zoneOk = bestZoneCheck.ok || effectiveZoneScore >= 0.65;
+    final trajectoryOk = _frameBuffer.length < 6 ? true : trajEval.ok;
+
+    // Specific highest-priority diagnostic emphasizing exact user mistake
+    final String hint;
     if (!handCountOk) {
       hint = 'Gunakan 2 tangan (${frame.detectedHandCount}/2)';
-    } else if (handshapeRatio < 0.62) {
-      hint = _poseHintFor(choreo.primaryPose);
-    } else if (!bestZoneCheck.ok &&
-        effectiveZoneScore < 0.60 &&
-        bestZoneCheck.hint != null) {
-      hint = bestZoneCheck.hint!;
+    } else if (!handshapeOk) {
+      hint = 'Jari belum tepat: ${_poseHintFor(choreo.primaryPose)}';
+    } else if (!zoneOk) {
+      hint = bestZoneCheck.hint ?? 'Posisikan tangan sesuai area panduan';
     } else if (!nmmOk) {
       hint = target.expectedNmm == NmmMarker.question
           ? 'Angkat sedikit alis (ekspresi tanya)'
           : 'Gelengkan kepala ringan';
-    } else if ((!motionGood || trajAlign < 0.45) && _frameBuffer.length >= 6) {
-      hint = 'Gerakkan tangan mengikuti garis panduan';
+    } else if (!trajectoryOk) {
+      hint = trajEval.hint ?? 'Gerakkan tangan mengikuti jalur garis panduan';
     } else {
       hint = 'Bagus! Pertahankan gerakan!';
     }
 
-    return PracticeFeedback(
-      accuracyPercent: _smoothedAccuracy.round().clamp(0, 100),
-      diagnosticHint: hint,
-      expressionLabel: exprLabel,
-      headMotion: headMotion,
-      nmm: nmm,
+    return (
+      feedback: PracticeFeedback(
+        accuracyPercent: _smoothedAccuracy.round().clamp(0, 100),
+        diagnosticHint: hint,
+        expressionLabel: exprLabel,
+        headMotion: headMotion,
+        nmm: nmm,
+        handCountOk: handCountOk,
+        handshapeOk: handshapeOk,
+        zoneOk: zoneOk,
+        trajectoryOk: trajectoryOk,
+        nmmOk: nmmOk,
+      ),
+      handshapeRatio: handshapeRatio,
+      rawPct: rawPct,
+      trajScore: trajEval.score,
+      zoneScore: bestZoneCheck.score,
     );
   }
 
-  /// Compares recent wrist travel vector against [target.trajectoryPoints] direction.
-  /// Returns 1.0 when aligned or for closed-loop circular signs.
-  double _evaluateTrajectoryAlignment(
+  /// Evaluates wrist trajectory corridor adherence, travel distance, and
+  /// forward directional alignment with human-friendly spatial slack (~14% width).
+  ({double score, bool ok, String? hint}) _evaluateTrajectoryAlignment(
     BisindoWord target,
+    LandmarkFrame currentFrame,
     List<HandLandmark3D> currentHand,
+    double motionEnergy,
   ) {
     if (_frameBuffer.length < 4 ||
-        target.trajectoryPoints.length < 2 ||
+        target.trajectoryPoints.isEmpty ||
         currentHand.isEmpty) {
-      return 1.0;
-    }
-    final expectedDelta = target.trajectoryPoints.last - target.trajectoryPoints.first;
-    final expLen = expectedDelta.distance;
-    if (expLen < 0.08) {
-      return 1.0; // Closed loop/wave signs (start ~ end)
+      return (score: 0.68, ok: true, hint: null);
     }
 
-    final oldestFrame = _frameBuffer[math.max(0, _frameBuffer.length - 8)];
-    if (!oldestFrame.hasHand) return 1.0;
-    final oldHand = oldestFrame.hands3D.firstWhere((h) => h.isNotEmpty);
-    final actualDelta = currentHand[0].offset - oldHand[0].offset;
-    final actLen = actualDelta.distance;
-    if (actLen < 0.03) return 0.75;
+    final slice = _frameBuffer
+        .sublist(math.max(0, _frameBuffer.length - 12));
 
-    final cosSim = ((actualDelta.dx * expectedDelta.dx +
-                actualDelta.dy * expectedDelta.dy) /
-            (actLen * expLen))
-        .clamp(-1.0, 1.0);
-    return ((cosSim + 1.0) * 0.5).clamp(0.2, 1.0);
+    List<Offset> extractWristTrack({
+      required List<Offset> referencePoly,
+      required bool wantLeftHand,
+    }) {
+      final track = <Offset>[];
+      for (final f in slice) {
+        final hands = f.hands3D;
+        if (hands.isEmpty) continue;
+        List<HandLandmark3D>? picked;
+        if (wantLeftHand && f.handedness.length == hands.length) {
+          final lIdx = f.handedness.indexOf('Left');
+          if (lIdx >= 0) picked = hands[lIdx];
+        } else if (!wantLeftHand && f.handedness.length == hands.length) {
+          final rIdx = f.handedness.indexOf('Right');
+          if (rIdx >= 0) picked = hands[rIdx];
+        }
+        picked ??= wantLeftHand && hands.length >= 2 ? hands[1] : hands.first;
+        if (picked.isNotEmpty) {
+          track.add(picked[0].offset);
+        }
+      }
+      return track;
+    }
+
+    final rightTrack = extractWristTrack(
+      referencePoly: target.trajectoryPoints,
+      wantLeftHand: false,
+    );
+    if (rightTrack.length < 3) {
+      return (score: 0.68, ok: true, hint: null);
+    }
+
+    double corridorScoreFor(
+      List<Offset> track,
+      List<Offset> poly, {
+      bool allowMirrorX = false,
+    }) {
+      if (track.isEmpty || poly.isEmpty) return 0.7;
+      double evalDist(List<Offset> targetPoly) {
+        var distSum = 0.0;
+        for (final pt in track) {
+          distSum += _distanceToPolyline(pt, targetPoly);
+        }
+        return distSum / track.length;
+      }
+
+      var meanDist = evalDist(poly);
+      if (allowMirrorX) {
+        final mirrored =
+            poly.map((p) => Offset(1.0 - p.dx, p.dy)).toList(growable: false);
+        meanDist = math.min(meanDist, evalDist(mirrored));
+      }
+      if (meanDist <= 0.14) return 1.0;
+      if (meanDist < 0.34) {
+        return (1.0 - ((meanDist - 0.14) / 0.20) * 0.90).clamp(0.10, 1.0);
+      }
+      return 0.0;
+    }
+
+    var corridorScore = corridorScoreFor(
+      rightTrack,
+      target.trajectoryPoints,
+      allowMirrorX: target.handsRequired == 1,
+    );
+    if (target.handsRequired >= 2 &&
+        target.secondaryTrajectoryPoints.isNotEmpty &&
+        currentFrame.detectedHandCount >= 2) {
+      final leftTrack = extractWristTrack(
+        referencePoly: target.secondaryTrajectoryPoints,
+        wantLeftHand: true,
+      );
+      if (leftTrack.length >= 3) {
+        final leftCorr =
+            corridorScoreFor(leftTrack, target.secondaryTrajectoryPoints);
+        corridorScore = corridorScore * 0.55 + leftCorr * 0.45;
+      }
+    }
+
+    var travelDist = 0.0;
+    for (var i = 1; i < rightTrack.length; i++) {
+      travelDist += (rightTrack[i] - rightTrack[i - 1]).distance;
+    }
+    final motionOk = travelDist >= 0.065 || motionEnergy >= 0.014;
+    final double motionScore;
+    if (travelDist >= 0.065) {
+      motionScore = 1.0;
+    } else if (travelDist >= 0.035 || motionEnergy >= 0.010) {
+      motionScore = 0.60;
+    } else {
+      motionScore = 0.20;
+    }
+
+    var dirScore = 1.0;
+    var dirReversed = false;
+    if (target.trajectoryPoints.length >= 2 && !target.curvedTrajectory) {
+      final expectedDelta =
+          target.trajectoryPoints.last - target.trajectoryPoints.first;
+      final expLen = expectedDelta.distance;
+      if (expLen >= 0.09) {
+        final actualDelta = rightTrack.last - rightTrack.first;
+        final actLen = actualDelta.distance;
+        if (actLen >= 0.04) {
+          final cosSim = ((actualDelta.dx * expectedDelta.dx +
+                      actualDelta.dy * expectedDelta.dy) /
+                  (actLen * expLen))
+              .clamp(-1.0, 1.0);
+          if (cosSim >= 0.25) {
+            dirScore = 1.0;
+          } else if (cosSim >= 0.05) {
+            dirScore = 0.60;
+          } else {
+            dirScore = 0.15;
+            dirReversed = true;
+          }
+        }
+      }
+    }
+
+    final score =
+        (corridorScore * 0.45 + motionScore * 0.30 + dirScore * 0.25)
+            .clamp(0.0, 1.0);
+    final ok = score >= 0.60 && motionOk;
+
+    String? hint;
+    if (!ok) {
+      if (!motionOk) {
+        hint = 'Gerakkan tangan (jangan diam) mengikuti jalur';
+      } else if (corridorScore < 0.50) {
+        hint = 'Gerakan keluar jalur — ikuti garis panduan';
+      } else if (dirReversed) {
+        hint = 'Arah gerakan terbalik — ikuti urutan titik';
+      } else {
+        hint = 'Gerakkan tangan mengikuti jalur garis panduan';
+      }
+    }
+
+    return (score: score, ok: ok, hint: hint);
+  }
+
+  double _distanceToPolyline(Offset pt, List<Offset> poly) {
+    if (poly.isEmpty) return 1.0;
+    if (poly.length == 1) return (pt - poly.first).distance;
+    var minDist = double.infinity;
+    for (var i = 0; i < poly.length - 1; i++) {
+      final a = poly[i];
+      final b = poly[i + 1];
+      final ab = b - a;
+      final lenSq = ab.dx * ab.dx + ab.dy * ab.dy;
+      if (lenSq < 1e-6) {
+        final d = (pt - a).distance;
+        if (d < minDist) minDist = d;
+        continue;
+      }
+      final t =
+          (((pt.dx - a.dx) * ab.dx + (pt.dy - a.dy) * ab.dy) / lenSq).clamp(
+        0.0,
+        1.0,
+      );
+      final proj = Offset(a.dx + ab.dx * t, a.dy + ab.dy * t);
+      final d = (pt - proj).distance;
+      if (d < minDist) minDist = d;
+    }
+    return minDist;
   }
 
   String _buildExpressionLabel(
@@ -1009,23 +1303,46 @@ class SignRecognitionService {
     final matchedWord = BisindoCurriculum.findByLabelOrGloss(predictedGloss);
     final label = matchedWord?.label ?? predictedGloss;
 
-    // 3. Evaluate against target word combining TFLite + 3D Pose/Handshape/NMM feedback
+    // 3. Evaluate against target word combining TFLite + strict biomechanical gates
     final target = _targetWord;
     if (target != null) {
       final matchesTarget =
           label.toLowerCase() == target.label.toLowerCase() ||
               predictedGloss.toUpperCase() == target.gloss.toUpperCase();
-      final avgHands = _frameBuffer
-              .map((f) => f.detectedHandCount)
-              .reduce((a, b) => a + b) /
-          _frameBuffer.length;
+
+      final sufficientHandFrames = _frameBuffer
+          .where((f) => f.detectedHandCount >= target.handsRequired)
+          .length;
+      final handCountGate =
+          (sufficientHandFrames / _frameBuffer.length) >= 0.80;
+
       final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
-      final activeTargetMotion =
-          avgHands >= target.handsRequired * 0.65 && motionEnergy > 0.008;
-      if (activeTargetMotion) {
-        _targetMotionWindows += 1;
-      } else {
-        _targetMotionWindows = math.max(0, _targetMotionWindows - 1);
+      var wristTravel = 0.0;
+      for (var i = 1; i < _frameBuffer.length; i++) {
+        final prev = _frameBuffer[i - 1].hands3D;
+        final curr = _frameBuffer[i].hands3D;
+        if (prev.isNotEmpty &&
+            prev.first.isNotEmpty &&
+            curr.isNotEmpty &&
+            curr.first.isNotEmpty) {
+          wristTravel += (curr.first[0].offset - prev.first[0].offset).distance;
+        }
+      }
+      final hasMotion = wristTravel >= 0.065 || motionEnergy > 0.012;
+
+      double avgHandshape = 0.0;
+      double meanWindowAcc = 0.0;
+      double windowBestZone = _windowBestZoneScore;
+      double windowBestTraj = 0.0;
+      if (_recentFrameMetrics.isNotEmpty) {
+        for (final m in _recentFrameMetrics) {
+          avgHandshape += m.handshape;
+          meanWindowAcc += m.acc;
+          if (m.zone > windowBestZone) windowBestZone = m.zone;
+          if (m.traj > windowBestTraj) windowBestTraj = m.traj;
+        }
+        avgHandshape /= _recentFrameMetrics.length;
+        meanWindowAcc /= _recentFrameMetrics.length;
       }
 
       var nmmOk = true;
@@ -1037,29 +1354,49 @@ class SignRecognitionService {
         nmmOk = nmm == NmmMarker.negation;
       }
 
-      final completedViaModel = matchesTarget && inf.confidence >= 0.42;
-      final completedViaChoreo = activeTargetMotion &&
-          nmmOk &&
-          (_windowPeakAccuracy >= 64.0 || _goodFrameStreak >= 8);
+      final handshapeGate = avgHandshape >= 0.72;
+      final zoneGate = windowBestZone >= 0.65;
+      final trajectoryGate = windowBestTraj >= 0.60 && hasMotion;
+      final allGatesOk =
+          handCountGate && handshapeGate && zoneGate && trajectoryGate && nmmOk;
+
+      final completedViaModel =
+          allGatesOk && matchesTarget && inf.confidence >= 0.55;
+      final completedViaChoreo =
+          allGatesOk && meanWindowAcc >= 75.0 && _goodFrameStreak >= 8;
       final completed = completedViaModel || completedViaChoreo;
 
-      final peakScore = math.max(_smoothedAccuracy, _windowPeakAccuracy);
-      final effectiveConfidence = completed
-          ? math.max(inf.confidence, peakScore / 100.0).clamp(0.75, 0.99)
-          : math.max(inf.confidence, peakScore / 100.0).clamp(0.15, 0.72);
-
-      final eval = completed
-          ? SignEvaluation.correct
-          : ((matchesTarget || activeTargetMotion) &&
-                  effectiveConfidence >= 0.45
-              ? SignEvaluation.almost
-              : SignEvaluation.retry);
-
-      final latestFb = evaluatePracticeFrame(
+      final latestDetailed = _evaluatePracticeFrameDetailed(
         target: target,
         frame: _frameBuffer.last,
         smoothedNmm: nmm,
+        recordMetrics: false,
       );
+      final latestFb = latestDetailed.feedback;
+
+      final SignEvaluation eval;
+      if (completed) {
+        eval = SignEvaluation.correct;
+      } else if (handCountGate &&
+          avgHandshape >= 0.62 &&
+          zoneGate &&
+          trajectoryGate &&
+          nmmOk &&
+          meanWindowAcc >= 64.0) {
+        eval = SignEvaluation.almost;
+      } else {
+        eval = SignEvaluation.retry;
+      }
+
+      final double effectiveConfidence;
+      if (eval == SignEvaluation.correct) {
+        effectiveConfidence =
+            math.max(inf.confidence, meanWindowAcc / 100.0).clamp(0.75, 0.99);
+      } else if (eval == SignEvaluation.almost) {
+        effectiveConfidence = (meanWindowAcc / 100.0).clamp(0.50, 0.72);
+      } else {
+        effectiveConfidence = (meanWindowAcc / 100.0).clamp(0.12, 0.49);
+      }
 
       _resultController.add(
         SignRecognitionResult(

@@ -316,16 +316,61 @@ void main() {
 
     expect(find.text('Sapaan Dasar'), findsOneWidget);
 
-    // Horizontal swipe left moves from Belajar -> Jembatan
+    final headerBefore = tester.getTopLeft(find.byType(IsyaraGamifiedHeader));
+    final bottomNavBefore = tester.getTopLeft(find.byType(IsyaraBottomNav));
+
+    // Horizontal swipe left moves from Belajar -> Jembatan without moving top or bottom navbars
     await tester.drag(find.byType(PageView), const Offset(-450, 0));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.getTopLeft(find.byType(IsyaraGamifiedHeader)), headerBefore);
+    expect(tester.getTopLeft(find.byType(IsyaraBottomNav)), bottomNavBefore);
     await tester.pumpAndSettle();
     expect(find.text('TERJEMAHAN LIVE'), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(IsyaraGamifiedHeader)), headerBefore);
+    expect(tester.getTopLeft(find.byType(IsyaraBottomNav)), bottomNavBefore);
 
     // Tapping Profil in BottomNav animates cleanly to ProfilPenggunaScreen (Guest)
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('Mode Offline (Tamu)'), findsOneWidget);
     expect(find.text('DAFTAR UNTUK MASUK LEADERBOARD'), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(IsyaraGamifiedHeader)), headerBefore);
+    expect(tester.getTopLeft(find.byType(IsyaraBottomNav)), bottomNavBefore);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'LessonPeragaanGerakanScreen includes tutorials for all signs in the module session',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+    await appState.completeLesson('halo', 15);
+    await appState.completeLesson('terima_kasih', 15);
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        child: LessonPeragaanGerakanScreen(
+          word: BisindoCurriculum.findById('maaf'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('KOSAKATA BARU'), findsOneWidget);
+    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('TUTORIAL BERIKUTNYA (TERIMA KASIH)'), findsOneWidget);
+
+    await tester.tap(find.text('TUTORIAL BERIKUTNYA (TERIMA KASIH)'));
+    await tester.pump();
+    expect(find.text('TUTORIAL GERAKAN LAINNYA'), findsOneWidget);
+    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('TUTORIAL BERIKUTNYA (HALO)'), findsOneWidget);
+
+    await tester.tap(find.text('TUTORIAL BERIKUTNYA (HALO)'));
+    await tester.pump();
+    expect(find.text('3/3'), findsOneWidget);
+    expect(find.text('PRAKTIKKAN DENGAN KAMERA'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

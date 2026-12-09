@@ -343,27 +343,42 @@ class _BossLevelAiRoleplayScreenState
               ),
             ),
 
-            // Target Prompt
+            // Target Prompt + Quick Tutorial Sheet Button
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: RichText(
-                  text: TextSpan(
-                    style: Theme.of(context).textTheme.titleMedium,
-                    children: [
-                      const TextSpan(text: 'Jawab: '),
-                      TextSpan(
-                        text: expectedWord.label,
-                        style: TextStyle(color: p.primary),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        style: Theme.of(context).textTheme.titleMedium,
+                        children: [
+                          const TextSpan(text: 'Jawab: '),
+                          TextSpan(
+                            text: expectedWord.label,
+                            style: TextStyle(color: p.primary),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  IsyaraIconButton(
+                    icon: Icons.ondemand_video_rounded,
+                    semanticLabel: 'Lihat Tutorial Gerakan',
+                    backgroundColor: p.surface,
+                    iconColor: p.secondary,
+                    borderColor: p.secondary,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      showSignTutorialSheet(context, expectedWord);
+                    },
+                  ),
+                ],
               ),
             ),
 
-            // Unobstructed Camera Viewport + 3D Hands + Low-Opacity Guide
+            // Unobstructed Camera Viewport + 3D Hands + Dual-Hand Path Guide
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -386,6 +401,8 @@ class _BossLevelAiRoleplayScreenState
                                 painter: ArTrajectoryPainter(
                                   trajectoryPoints:
                                       expectedWord.trajectoryPoints,
+                                  secondaryTrajectoryPoints:
+                                      expectedWord.secondaryTrajectoryPoints,
                                   progress: _guideController.value,
                                   palette: p,
                                   highlightWarning: _latestResult?.evaluation ==
@@ -448,13 +465,15 @@ class _BossLevelAiRoleplayScreenState
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _feedback!.diagnosticHint,
+                          isRetry
+                              ? 'Belum tepat — ${_feedback!.diagnosticHint}'
+                              : _feedback!.diagnosticHint,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'Nunito',
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             color: isRetry ? p.error : p.onSurfaceVariant,
                           ),
                         ),

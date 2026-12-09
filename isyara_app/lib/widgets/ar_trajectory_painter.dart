@@ -9,6 +9,7 @@ import '../theme/isyara_theme.dart';
 /// and an animated guide dot driven by [progress] (0..1).
 class ArTrajectoryPainter extends CustomPainter {
   final List<Offset> trajectoryPoints;
+  final List<Offset> secondaryTrajectoryPoints;
   final double progress;
   final IsyaraPalette palette;
   final bool highlightWarning;
@@ -16,6 +17,7 @@ class ArTrajectoryPainter extends CustomPainter {
 
   const ArTrajectoryPainter({
     required this.trajectoryPoints,
+    this.secondaryTrajectoryPoints = const [],
     required this.progress,
     required this.palette,
     this.highlightWarning = false,
@@ -24,25 +26,60 @@ class ArTrajectoryPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (trajectoryPoints.isEmpty || size.isEmpty) return;
+    if (size.isEmpty) return;
 
-    final scaled = trajectoryPoints
+    final hasDualHand = secondaryTrajectoryPoints.isNotEmpty;
+    final rightColor = palette.isHighContrast
+        ? palette.primary
+        : const Color(0xFF58CC02);
+    const rightDark = Color(0xFF2E7D00);
+
+    final leftColor = palette.isHighContrast
+        ? palette.secondary
+        : const Color(0xFF1CB0F6);
+    const leftDark = Color(0xFF006499);
+
+    if (trajectoryPoints.isNotEmpty) {
+      _paintHandTrajectory(
+        canvas: canvas,
+        size: size,
+        normPoints: trajectoryPoints,
+        mainColor: rightColor,
+        darkColor: rightDark,
+        handPrefix: hasDualHand ? 'R' : '',
+      );
+    }
+
+    if (secondaryTrajectoryPoints.isNotEmpty) {
+      _paintHandTrajectory(
+        canvas: canvas,
+        size: size,
+        normPoints: secondaryTrajectoryPoints,
+        mainColor: leftColor,
+        darkColor: leftDark,
+        handPrefix: 'L',
+      );
+    }
+  }
+
+  void _paintHandTrajectory({
+    required Canvas canvas,
+    required Size size,
+    required List<Offset> normPoints,
+    required Color mainColor,
+    required Color darkColor,
+    required String handPrefix,
+  }) {
+    final scaled = normPoints
         .map((pt) => Offset(pt.dx * size.width, pt.dy * size.height))
         .toList();
-
-    final Color ribbonColor =
-        highlightWarning ? palette.error : palette.secondary;
-    final Color accentColor =
-        highlightWarning ? palette.streak : palette.primaryBright;
-    final Color ringBorderColor =
-        highlightWarning ? palette.error : palette.primaryBright;
 
     final path = _buildPath(scaled);
 
     // 1. Accessible Curved / Straight Directional Ribbon + Arrow Chevrons
     if (scaled.length >= 2) {
       final ribbonPaint = Paint()
-        ..color = ribbonColor.withValues(alpha: 0.26)
+        ..color = mainColor.withValues(alpha: 0.28)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 14
         ..strokeCap = StrokeCap.round
@@ -50,9 +87,9 @@ class ArTrajectoryPainter extends CustomPainter {
       canvas.drawPath(path, ribbonPaint);
 
       final guideLinePaint = Paint()
-        ..color = accentColor.withValues(alpha: 0.92)
+        ..color = mainColor.withValues(alpha: 0.94)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5
+        ..strokeWidth = 3.8
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(path, guideLinePaint);
@@ -64,39 +101,47 @@ class ArTrajectoryPainter extends CustomPainter {
         if ((b - a).distance < 16) continue;
         final mid = Offset.lerp(a, b, 0.55)!;
         final angle = math.atan2(b.dy - a.dy, b.dx - a.dx);
-        _drawChevron(canvas, mid, angle, accentColor);
+        _drawChevron(canvas, mid, angle, darkColor);
       }
     }
 
-    // 2. Numbered Point-to-Point Accessible Guide Nodes (1, 2, 3...)
+    // 2. Numbered Point-to-Point Accessible Guide Nodes (1, 2, 3 or R1/L1...)
     for (var i = 0; i < scaled.length; i++) {
       final pt = scaled[i];
-      final isFirst = i == 0;
       final isLast = i == scaled.length - 1;
-      final nodeStroke = isFirst
-          ? ribbonColor
-          : (isLast ? ringBorderColor : accentColor);
       _drawNumberedNode(
         canvas: canvas,
         center: pt,
-        index: i + 1,
-        fillColor: palette.surface.withValues(alpha: 0.92),
-        strokeColor: nodeStroke,
+        label: '$handPrefix${i + 1}',
+        fillColor: palette.surface.withValues(alpha: 0.94),
+        strokeColor: mainColor,
+        textColor: darkColor,
         highlightEnd: isLast && scaled.length >= 2,
       );
     }
 
     // 3. Animated Guide Dot along exact curve/segment metric
     final dotPos = _samplePathPoint(path, scaled, progress.clamp(0.0, 1.0));
-    canvas.drawCircle(
-      dotPos,
-      15,
-      Paint()..color = accentColor.withValues(alpha: 0.32),
-    );
+    if (highlightWarning) {
+      canvas.drawCircle(
+        dotPos,
+        19,
+        Paint()
+          ..color = palette.error.withValues(alpha: 0.85)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    } else {
+      canvas.drawCircle(
+        dotPos,
+        15,
+        Paint()..color = mainColor.withValues(alpha: 0.32),
+      );
+    }
     canvas.drawCircle(
       dotPos,
       10,
-      Paint()..color = accentColor,
+      Paint()..color = mainColor,
     );
     canvas.drawCircle(
       dotPos,
@@ -131,17 +176,28 @@ class ArTrajectoryPainter extends CustomPainter {
   void _drawNumberedNode({
     required Canvas canvas,
     required Offset center,
-    required int index,
+    required String label,
     required Color fillColor,
     required Color strokeColor,
+    required Color textColor,
     required bool highlightEnd,
   }) {
-    const double radius = 14;
+    const double radius = 14.5;
     if (highlightEnd) {
       canvas.drawCircle(
         center,
         20,
-        Paint()..color = strokeColor.withValues(alpha: 0.22),
+        Paint()..color = strokeColor.withValues(alpha: 0.24),
+      );
+    }
+    if (highlightWarning) {
+      canvas.drawCircle(
+        center,
+        17.5,
+        Paint()
+          ..color = palette.error.withValues(alpha: 0.72)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
       );
     }
     canvas.drawCircle(center, radius, Paint()..color = fillColor);
@@ -155,10 +211,10 @@ class ArTrajectoryPainter extends CustomPainter {
     );
     final tp = TextPainter(
       text: TextSpan(
-        text: '$index',
+        text: label,
         style: TextStyle(
-          color: strokeColor,
-          fontSize: 12,
+          color: textColor,
+          fontSize: label.length > 1 ? 10.5 : 12,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -225,7 +281,8 @@ class ArTrajectoryPainter extends CustomPainter {
         oldDelegate.curved != curved ||
         oldDelegate.palette.isHighContrast != palette.isHighContrast ||
         oldDelegate.palette.isDark != palette.isDark ||
-        oldDelegate.trajectoryPoints != trajectoryPoints;
+        oldDelegate.trajectoryPoints != trajectoryPoints ||
+        oldDelegate.secondaryTrajectoryPoints != secondaryTrajectoryPoints;
   }
 }
 

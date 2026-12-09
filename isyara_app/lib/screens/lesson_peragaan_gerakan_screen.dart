@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../models/bisindo_word.dart';
+import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
@@ -20,9 +22,44 @@ class LessonPeragaanGerakanScreen extends StatefulWidget {
 
 class _LessonPeragaanGerakanScreenState
     extends State<LessonPeragaanGerakanScreen> {
+  late final List<BisindoWord> _tutorialWords;
+  int _currentIndex = 0;
   double _speed = 1.0;
   bool _isPlaying = true;
   bool _loop = true;
+
+  @override
+  void initState() {
+    super.initState();
+    List<BisindoWord> words;
+    try {
+      words = context.read<AppState>().buildModuleTutorialWords(widget.word);
+    } catch (_) {
+      words = [widget.word];
+    }
+    _tutorialWords = words.isEmpty ? [widget.word] : words;
+  }
+
+  BisindoWord get _activeWord =>
+      _tutorialWords[_currentIndex.clamp(0, _tutorialWords.length - 1)];
+
+  void _selectTutorial(int index) {
+    final target = index.clamp(0, _tutorialWords.length - 1);
+    if (target == _currentIndex) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _currentIndex = target;
+      _isPlaying = true;
+    });
+  }
+
+  void _openCameraPractice() {
+    Navigator.pushNamed(
+      context,
+      '/lesson-practice',
+      arguments: widget.word,
+    );
+  }
 
   void _setSpeed(double nextSpeed) {
     HapticFeedback.selectionClick();
@@ -45,14 +82,18 @@ class _LessonPeragaanGerakanScreenState
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
-    final word = widget.word;
+    final word = _activeWord;
+    final hasMultiTutorials = _tutorialWords.length > 1;
+    final hasNextTutorial = _currentIndex + 1 < _tutorialWords.length;
+    final double progressFactor =
+        ((_currentIndex + 1) / (_tutorialWords.length + 1)).clamp(0.25, 0.85);
 
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
         child: Column(
           children: [
-            // Task Flow Header: Close + Chunky Progress Bar + XP Counter
+            // Task Flow Header: Close + Chunky Progress Bar + Counter / XP Counter
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
@@ -65,7 +106,8 @@ class _LessonPeragaanGerakanScreenState
                   const SizedBox(width: 12),
                   Expanded(
                     child: Semantics(
-                      label: 'Progres pelajaran 40 persen',
+                      label:
+                          'Progres tutorial ${(progressFactor * 100).round()} persen',
                       child: Container(
                         height: 16,
                         decoration: BoxDecoration(
@@ -76,7 +118,7 @@ class _LessonPeragaanGerakanScreenState
                         clipBehavior: Clip.antiAlias,
                         child: FractionallySizedBox(
                           alignment: Alignment.centerLeft,
-                          widthFactor: 0.4,
+                          widthFactor: progressFactor,
                           child: Container(
                             decoration: BoxDecoration(
                               color: p.primaryBright,
@@ -102,14 +144,27 @@ class _LessonPeragaanGerakanScreenState
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  if (hasMultiTutorials) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_currentIndex + 1}/${_tutorialWords.length}',
+                      style: TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: p.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 10),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.bolt_rounded, color: p.bee, size: 22),
                       const SizedBox(width: 2),
                       Text(
-                        '+${word.xpReward}',
+                        '+${widget.word.xpReward}',
                         style: TextStyle(
                           fontFamily: 'Nunito',
                           fontSize: 15,
@@ -133,7 +188,9 @@ class _LessonPeragaanGerakanScreenState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'KOSAKATA BARU',
+                      _currentIndex == 0
+                          ? 'KOSAKATA BARU'
+                          : 'TUTORIAL GERAKAN LAINNYA',
                       style: TextStyle(
                         fontFamily: 'Nunito',
                         fontSize: 13,
@@ -147,7 +204,26 @@ class _LessonPeragaanGerakanScreenState
                       word.label,
                       style: Theme.of(context).textTheme.displaySmall,
                     ),
-                    const SizedBox(height: 18),
+                    if (hasMultiTutorials) ...[
+                      const SizedBox(height: 12),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < _tutorialWords.length; i++) ...[
+                              _TutorialWordChip(
+                                label: _tutorialWords[i].label,
+                                selected: i == _currentIndex,
+                                onTap: () => _selectTutorial(i),
+                              ),
+                              if (i < _tutorialWords.length - 1)
+                                const SizedBox(width: 8),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
 
                     // Clean Stitch Demonstration Card
                     IsyaraCard(
@@ -160,6 +236,7 @@ class _LessonPeragaanGerakanScreenState
                               Padding(
                                 padding: const EdgeInsets.all(16),
                                 child: IsyaraSignIllustration(
+                                  key: ValueKey('demo_${word.id}'),
                                   word: word,
                                   speed: _speed,
                                   isPlaying: _isPlaying,
@@ -259,96 +336,52 @@ class _LessonPeragaanGerakanScreenState
                     ),
                     const SizedBox(height: 16),
 
-                    // Step-by-Step Sign Guide
-                    IsyaraCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'LANGKAH GERAKAN',
-                            style: TextStyle(
-                              fontFamily: 'Nunito',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                              color: p.secondary,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          ...() {
-                            final stepsList = word.steps.isNotEmpty
-                                ? word.steps
-                                : [word.description];
-                            return List.generate(stepsList.length, (i) {
-                              final stepText = stepsList[i];
-                              return Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: i < stepsList.length - 1 ? 10 : 0,
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 26,
-                                      height: 26,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: p.primaryContainer,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: p.primaryBright,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        '${i + 1}',
-                                        style: TextStyle(
-                                          fontFamily: 'Nunito',
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w900,
-                                          color: p.onPrimaryContainer,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        stepText,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: p.onSurface,
-                                              fontWeight: FontWeight.w700,
-                                              height: 1.35,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            });
-                          }(),
-                        ],
-                      ),
-                    ),
+                    // Shared Hand Color Legend + Step-by-Step Sign Guide
+                    SignStepsCard(word: word),
                   ],
                 ),
               ),
             ),
 
-            // Bottom Primary CTA
+            // Bottom Primary CTA (Next tutorial or start camera)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: IsyaraTactileButton(
-                label: 'Praktikkan dengan Kamera',
-                icon: Icons.videocam_rounded,
-                fullWidth: true,
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  '/lesson-practice',
-                  arguments: word,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  IsyaraTactileButton(
+                    label: hasNextTutorial
+                        ? 'Tutorial Berikutnya (${_tutorialWords[_currentIndex + 1].label})'
+                        : 'Praktikkan dengan Kamera',
+                    icon: hasNextTutorial
+                        ? Icons.arrow_forward_rounded
+                        : Icons.videocam_rounded,
+                    fullWidth: true,
+                    onPressed: hasNextTutorial
+                        ? () => _selectTutorial(_currentIndex + 1)
+                        : _openCameraPractice,
+                  ),
+                  if (hasNextTutorial) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _openCameraPractice,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        foregroundColor: p.secondary,
+                      ),
+                      icon: const Icon(Icons.videocam_rounded, size: 18),
+                      label: const Text(
+                        'Langsung ke Kamera',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
@@ -472,6 +505,64 @@ class _LoopToggleButton extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TutorialWordChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TutorialWordChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Tutorial kata $label',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: selected ? p.primaryContainer : p.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? p.primaryBright : p.outline,
+                width: 2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: selected ? p.primaryShadow : p.outline,
+                  offset: const Offset(0, 3),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Nunito',
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: selected ? p.onPrimaryContainer : p.onSurface,
+              ),
             ),
           ),
         ),
