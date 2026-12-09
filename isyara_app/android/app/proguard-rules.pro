@@ -1,6 +1,15 @@
 # MediaPipe Tasks Vision & Core JNI classes
 -keep class com.google.mediapipe.** { *; }
 
+# Google Flogger used by MediaPipe Graph.<clinit> (stack-frame caller inspection)
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**
+-keepattributes SourceFile,LineNumberTable
+
+# Protobuf classes used by MediaPipe Tasks options & graph serialization
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-keep class com.google.protobuf.** { *; }
+
 # TensorFlow Lite / tflite_flutter JNI & GPU delegate classes
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**

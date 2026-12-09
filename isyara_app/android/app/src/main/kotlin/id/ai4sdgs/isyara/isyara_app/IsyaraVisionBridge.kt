@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -147,7 +148,8 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
 
                 isInitialized = true
                 mainHandler.post { result.success(true) }
-            } catch (_: Exception) {
+            } catch (t: Throwable) {
+                Log.e("IsyaraVisionBridge", "initLandmarkers failed", t)
                 isInitialized = false
                 mainHandler.post { result.success(false) }
             }
@@ -443,7 +445,8 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     "latencyMs" to (SystemClock.uptimeMillis() - frameStartMs).toInt()
                 )
                 mainHandler.post { result.success(payload) }
-            } catch (_: Exception) {
+            } catch (t: Throwable) {
+                Log.e("IsyaraVisionBridge", "processFrame failed", t)
                 mainHandler.post { result.success(null) }
             } finally {
                 isProcessing.set(false)
