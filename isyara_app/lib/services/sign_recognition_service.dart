@@ -894,7 +894,7 @@ class SignRecognitionService {
           ? 'Angkat sedikit alis (ekspresi tanya)'
           : 'Gelengkan kepala ringan';
     } else if (!trajectoryOk) {
-      hint = trajEval.hint ?? 'Gerakkan tangan mengikuti jalur garis panduan';
+      hint = trajEval.hint ?? 'Ikuti pola arah gerakan (tidak harus persis di garis)';
     } else {
       hint = 'Bagus! Pertahankan gerakan!';
     }
@@ -914,13 +914,15 @@ class SignRecognitionService {
       ),
       handshapeRatio: handshapeRatio,
       rawPct: rawPct,
-      trajScore: trajEval.score,
+      trajScore: trajEval.ok ? trajEval.score : math.min(trajEval.score, 0.45),
       zoneScore: bestZoneCheck.score,
     );
   }
 
-  /// Evaluates wrist trajectory corridor adherence, travel distance, and
-  /// forward directional alignment with human-friendly spatial slack (~14% width).
+  /// Evaluates translation-invariant wrist motion pattern, 1-hand / 2-hand
+  /// coordination, travel distance, and directional alignment.
+  /// Users do not need to place hands strictly over the drawn guide line as long
+  /// as they trace the matching gesture shape, direction, and hand count.
   ({double score, bool ok, String? hint}) _evaluateTrajectoryAlignment(
     BisindoWord target,
     LandmarkFrame currentFrame,
@@ -930,27 +932,29 @@ class SignRecognitionService {
     if (_frameBuffer.length < 4 ||
         target.trajectoryPoints.isEmpty ||
         currentHand.isEmpty) {
-      return (score: 0.68, ok: true, hint: null);
+      return (score: 0.50, ok: true, hint: null);
     }
 
     final slice = _frameBuffer
         .sublist(math.max(0, _frameBuffer.length - 12));
 
     List<Offset> extractWristTrack({
-      required List<Offset> referencePoly,
       required bool wantLeftHand,
+      int? fallbackIndex,
     }) {
       final track = <Offset>[];
       for (final f in slice) {
         final hands = f.hands3D;
         if (hands.isEmpty) continue;
         List<HandLandmark3D>? picked;
-        if (wantLeftHand && f.handedness.length == hands.length) {
-          final lIdx = f.handedness.indexOf('Left');
-          if (lIdx >= 0) picked = hands[lIdx];
-        } else if (!wantLeftHand && f.handedness.length == hands.length) {
-          final rIdx = f.handedness.indexOf('Right');
-          if (rIdx >= 0) picked = hands[rIdx];
+        if (f.handedness.length == hands.length) {
+          final idx = f.handedness.indexOf(wantLeftHand ? 'Left' : 'Right');
+          if (idx >= 0) picked = hands[idx];
+        }
+        if (picked == null &&
+            fallbackIndex != null &&
+            fallbackIndex < hands.length) {
+          picked = hands[fallbackIndex];
         }
         picked ??= wantLeftHand && hands.length >= 2 ? hands[1] : hands.first;
         if (picked.isNotEmpty) {
@@ -960,21 +964,42 @@ class SignRecognitionService {
       return track;
     }
 
-    final rightTrack = extractWristTrack(
-      referencePoly: target.trajectoryPoints,
-      wantLeftHand: false,
-    );
-    if (rightTrack.length < 3) {
-      return (score: 0.68, ok: true, hint: null);
+    Offset centroidOf(List<Offset> pts) {
+      var sx = 0.0;
+      var sy = 0.0;
+      for (final p in pts) {
+        sx += p.dx;
+        sy += p.dy;
+      }
+      return Offset(sx / pts.length, sy / pts.length);
     }
 
-    double corridorScoreFor(
+    double rmsRadiusOf(List<Offset> centered) {
+      var sq = 0.0;
+      for (final p in centered) {
+        sq += p.dx * p.dx + p.dy * p.dy;
+      }
+      return math.sqrt(sq / centered.length);
+    }
+
+    double trackTravel(List<Offset> track) {
+      var dist = 0.0;
+      for (var i = 1; i < track.length; i++) {
+        dist += (track[i] - track[i - 1]).distance;
+      }
+      return dist;
+    }
+
+    double patternScoreFor(
       List<Offset> track,
       List<Offset> poly, {
       bool allowMirrorX = false,
+      bool allowStationaryBase = false,
     }) {
       if (track.isEmpty || poly.isEmpty) return 0.7;
-      double evalDist(List<Offset> targetPoly) {
+
+      // 1. Absolute corridor bonus if the user directly traces on top of the guide
+      double absMeanDist(List<Offset> targetPoly) {
         var distSum = 0.0;
         for (final pt in track) {
           distSum += _distanceToPolyline(pt, targetPoly);
@@ -982,42 +1007,133 @@ class SignRecognitionService {
         return distSum / track.length;
       }
 
-      var meanDist = evalDist(poly);
+      var bestAbsDist = absMeanDist(poly);
       if (allowMirrorX) {
-        final mirrored =
+        final mirroredAbs =
             poly.map((p) => Offset(1.0 - p.dx, p.dy)).toList(growable: false);
-        meanDist = math.min(meanDist, evalDist(mirrored));
+        bestAbsDist = math.min(bestAbsDist, absMeanDist(mirroredAbs));
       }
-      if (meanDist <= 0.14) return 1.0;
-      if (meanDist < 0.34) {
-        return (1.0 - ((meanDist - 0.14) / 0.20) * 0.90).clamp(0.10, 1.0);
+      final double absScore;
+      if (bestAbsDist <= 0.14) {
+        absScore = 1.0;
+      } else if (bestAbsDist < 0.34) {
+        absScore = (1.0 - ((bestAbsDist - 0.14) / 0.20) * 0.90).clamp(0.10, 1.0);
+      } else {
+        absScore = 0.0;
       }
-      return 0.0;
+
+      // 2. Translation-invariant shape pattern matching (shift/position independent)
+      if (track.length < 2 || poly.length < 2) {
+        return math.max(absScore, 0.72);
+      }
+      final cT = centroidOf(track);
+      final cP = centroidOf(poly);
+      final centeredTrack =
+          track.map((p) => p - cT).toList(growable: false);
+      final centeredPoly =
+          poly.map((p) => p - cP).toList(growable: false);
+      final spanT = rmsRadiusOf(centeredTrack);
+      final spanP = rmsRadiusOf(centeredPoly);
+
+      // Static hold/base hands (e.g. non-dominant hand in pagi/nama/belajar/kapan)
+      final isStaticPoly = spanP < (allowStationaryBase ? 0.055 : 0.035);
+      if (isStaticPoly) {
+        if (spanT <= 0.10) return math.max(absScore, 1.0);
+        if (spanT <= 0.18) {
+          return math.max(
+            absScore,
+            (1.0 - ((spanT - 0.10) / 0.08) * 0.55).clamp(0.35, 1.0),
+          );
+        }
+        return math.max(absScore, 0.35);
+      }
+
+      if (spanT < 0.014) {
+        return math.max(absScore, 0.25);
+      }
+
+      final scale = (spanP / spanT).clamp(0.55, 1.80);
+      final scaledTrack =
+          centeredTrack.map((p) => p * scale).toList(growable: false);
+
+      double meanShapeDist(List<Offset> refPoly) {
+        var distSum = 0.0;
+        for (final pt in scaledTrack) {
+          distSum += _distanceToPolyline(pt, refPoly);
+        }
+        return distSum / scaledTrack.length;
+      }
+
+      var minShapeDist = meanShapeDist(centeredPoly);
+      if (allowMirrorX) {
+        final mirroredCentered =
+            centeredPoly.map((p) => Offset(-p.dx, p.dy)).toList(growable: false);
+        minShapeDist = math.min(minShapeDist, meanShapeDist(mirroredCentered));
+      }
+
+      final normErr = minShapeDist / math.max(0.06, spanP);
+      final double shapeScore;
+      if (normErr <= 0.58) {
+        shapeScore = 1.0;
+      } else if (normErr < 1.38) {
+        shapeScore =
+            (1.0 - ((normErr - 0.58) / 0.80) * 0.85).clamp(0.15, 1.0);
+      } else {
+        shapeScore = 0.15;
+      }
+
+      return math.max(absScore, shapeScore);
     }
 
-    var corridorScore = corridorScoreFor(
+    final rightTrack = extractWristTrack(wantLeftHand: false, fallbackIndex: 0);
+    if (rightTrack.length < 3) {
+      return (score: 0.68, ok: true, hint: null);
+    }
+
+    var primaryTrack = rightTrack;
+    var corridorScore = patternScoreFor(
       rightTrack,
       target.trajectoryPoints,
       allowMirrorX: target.handsRequired == 1,
     );
+    var travelDist = trackTravel(rightTrack);
+
     if (target.handsRequired >= 2 &&
         target.secondaryTrajectoryPoints.isNotEmpty &&
         currentFrame.detectedHandCount >= 2) {
-      final leftTrack = extractWristTrack(
-        referencePoly: target.secondaryTrajectoryPoints,
-        wantLeftHand: true,
-      );
+      final leftTrack =
+          extractWristTrack(wantLeftHand: true, fallbackIndex: 1);
       if (leftTrack.length >= 3) {
-        final leftCorr =
-            corridorScoreFor(leftTrack, target.secondaryTrajectoryPoints);
-        corridorScore = corridorScore * 0.55 + leftCorr * 0.45;
+        final directScore = corridorScore * 0.55 +
+            patternScoreFor(
+                  leftTrack,
+                  target.secondaryTrajectoryPoints,
+                  allowStationaryBase: true,
+                ) *
+                0.45;
+        final swappedScore = patternScoreFor(
+                  leftTrack,
+                  target.trajectoryPoints,
+                  allowMirrorX: true,
+                ) *
+                0.55 +
+            patternScoreFor(
+                  rightTrack,
+                  target.secondaryTrajectoryPoints,
+                  allowMirrorX: true,
+                  allowStationaryBase: true,
+                ) *
+                0.45;
+        if (swappedScore > directScore) {
+          corridorScore = swappedScore;
+          primaryTrack = leftTrack;
+        } else {
+          corridorScore = directScore;
+        }
+        travelDist = math.max(travelDist, trackTravel(leftTrack));
       }
     }
 
-    var travelDist = 0.0;
-    for (var i = 1; i < rightTrack.length; i++) {
-      travelDist += (rightTrack[i] - rightTrack[i - 1]).distance;
-    }
     final isHoldFriendly = _holdFriendlyWords.contains(target.id);
     final motionOk = isHoldFriendly
         ? (travelDist >= 0.020 || motionEnergy >= 0.006 || corridorScore >= 0.75)
@@ -1042,13 +1158,20 @@ class SignRecognitionService {
           target.trajectoryPoints.last - target.trajectoryPoints.first;
       final expLen = expectedDelta.distance;
       if (expLen >= 0.09) {
-        final actualDelta = rightTrack.last - rightTrack.first;
+        final actualDelta = primaryTrack.last - primaryTrack.first;
         final actLen = actualDelta.distance;
         if (actLen >= 0.04) {
-          final cosSim = ((actualDelta.dx * expectedDelta.dx +
+          var cosSim = ((actualDelta.dx * expectedDelta.dx +
                       actualDelta.dy * expectedDelta.dy) /
                   (actLen * expLen))
               .clamp(-1.0, 1.0);
+          if (target.handsRequired == 1) {
+            final mirroredCos = ((actualDelta.dx * (-expectedDelta.dx) +
+                        actualDelta.dy * expectedDelta.dy) /
+                    (actLen * expLen))
+                .clamp(-1.0, 1.0);
+            cosSim = math.max(cosSim, mirroredCos);
+          }
           if (cosSim >= 0.25) {
             dirScore = 1.0;
           } else if (cosSim >= 0.05) {
@@ -1064,18 +1187,21 @@ class SignRecognitionService {
     final score =
         (corridorScore * 0.45 + motionScore * 0.30 + dirScore * 0.25)
             .clamp(0.0, 1.0);
-    final ok = score >= 0.60 && motionOk;
+    final ok = score >= 0.60 &&
+        motionOk &&
+        !dirReversed &&
+        corridorScore >= 0.45;
 
     String? hint;
     if (!ok) {
       if (!motionOk) {
-        hint = 'Gerakkan tangan (jangan diam) mengikuti jalur';
+        hint = 'Gerakkan tangan (jangan diam) mengikuti pola';
       } else if (corridorScore < 0.50) {
-        hint = 'Gerakan keluar jalur — ikuti garis panduan';
+        hint = 'Ikuti pola arah gerakan (tidak harus persis di garis)';
       } else if (dirReversed) {
         hint = 'Arah gerakan terbalik — ikuti urutan titik';
       } else {
-        hint = 'Gerakkan tangan mengikuti jalur garis panduan';
+        hint = 'Ikuti pola arah gerakan tangan sesuai contoh';
       }
     }
 
@@ -1210,59 +1336,52 @@ class SignRecognitionService {
 
     switch (zone) {
       case SignAnchorZone.forehead:
-        if (cy <= foreheadY + 0.24 && cy >= foreheadY - 0.18) {
+        if (cy <= foreheadY + 0.28 && cy >= foreheadY - 0.18) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
           ok: false,
           score: 0.40,
-          hint: cy > foreheadY + 0.24
+          hint: cy > foreheadY + 0.28
               ? 'Angkat tangan lebih dekat ke dahi'
               : 'Turunkan sedikit ke area dahi',
         );
       case SignAnchorZone.chin:
-        if ((cy - chinY).abs() <= 0.22) {
+        if ((cy - chinY).abs() <= 0.26) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
           ok: false,
           score: 0.40,
-          hint: cy > chinY + 0.22
+          hint: cy > chinY + 0.26
               ? 'Angkat tangan ke area dagu'
               : 'Turunkan sedikit ke area dagu',
         );
       case SignAnchorZone.besideHead:
         final faceX = faceAnchor?.centerX ?? 0.5;
-        final verticalOk = cy >= foreheadY - 0.16 && cy <= shoulderY + 0.18;
+        final verticalOk = cy >= foreheadY - 0.18 && cy <= shoulderY + 0.22;
         final lateralOk = (cx - faceX).abs() >= 0.04;
-        if (verticalOk && lateralOk) {
-          return (ok: true, score: 1.0, hint: null);
-        }
-        if (!verticalOk) {
-          return (
-            ok: false,
-            score: 0.45,
-            hint: 'Angkat tangan setinggi bahu atau wajah',
-          );
+        if (verticalOk) {
+          return (ok: true, score: lateralOk ? 1.0 : 0.85, hint: null);
         }
         return (
           ok: false,
-          score: 0.65,
-          hint: 'Geser sedikit ke samping bahu/wajah',
+          score: 0.45,
+          hint: 'Angkat tangan setinggi bahu atau wajah',
         );
       case SignAnchorZone.chest:
-        if (cy >= chinY - 0.10 && cy <= 0.90) {
+        if (cy >= chinY - 0.14 && cy <= 0.92) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
           ok: false,
           score: 0.45,
-          hint: cy < chinY - 0.10
+          hint: cy < chinY - 0.14
               ? 'Turunkan tangan ke depan dada'
               : 'Angkat tangan ke area dada',
         );
       case SignAnchorZone.neutralFront:
-        if (cy >= 0.12 && cy <= 0.90) {
+        if (cy >= 0.10 && cy <= 0.92) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
@@ -1408,7 +1527,8 @@ class SignRecognitionService {
 
       final isHoldFriendly = _holdFriendlyWords.contains(target.id);
       final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
-      var wristTravel = 0.0;
+      var wristTravelPrimary = 0.0;
+      var wristTravelSecondary = 0.0;
       for (var i = 1; i < _frameBuffer.length; i++) {
         final prev = _frameBuffer[i - 1].hands3D;
         final curr = _frameBuffer[i].hands3D;
@@ -1416,9 +1536,18 @@ class SignRecognitionService {
             prev.first.isNotEmpty &&
             curr.isNotEmpty &&
             curr.first.isNotEmpty) {
-          wristTravel += (curr.first[0].offset - prev.first[0].offset).distance;
+          wristTravelPrimary +=
+              (curr.first[0].offset - prev.first[0].offset).distance;
+        }
+        if (prev.length >= 2 &&
+            prev[1].isNotEmpty &&
+            curr.length >= 2 &&
+            curr[1].isNotEmpty) {
+          wristTravelSecondary +=
+              (curr[1][0].offset - prev[1][0].offset).distance;
         }
       }
+      final wristTravel = math.max(wristTravelPrimary, wristTravelSecondary);
       final hasMotion = wristTravel >= (isHoldFriendly ? 0.020 : 0.065) ||
           motionEnergy > (isHoldFriendly ? 0.006 : 0.012) ||
           (isHoldFriendly && avgHandshape >= 0.68 && windowBestZone >= 0.70);

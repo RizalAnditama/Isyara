@@ -771,6 +771,144 @@ void main() {
       expect(foreshortResults.last.evaluation, SignEvaluation.correct);
       await foreshortSub.cancel();
       await foreshortService.dispose();
+
+      // Case F: Translation-invariant shifted 1-hand "Halo" off the drawn guide line passes
+      final shiftedHaloService = SignRecognitionService();
+      shiftedHaloService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('halo'),
+      );
+      final shiftedHaloResults = <SignRecognitionResult>[];
+      final shiftedHaloSub =
+          shiftedHaloService.resultStream.listen(shiftedHaloResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        // Shift -0.24 X and +0.12 Y away from drawn Halo guide [0.58..0.78, 0.36..0.44]
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.openPalm,
+          wristAnchor: Offset(
+            0.34 + 0.20 * t,
+            0.56 - 0.08 * (1 - (2 * t - 1).abs()),
+          ),
+          isRightHand: true,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await shiftedHaloService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 6000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(shiftedHaloResults, isNotEmpty);
+      expect(shiftedHaloResults.last.evaluation, SignEvaluation.correct);
+      await shiftedHaloSub.cancel();
+      await shiftedHaloService.dispose();
+
+      // Case G: Translation-invariant shifted 2-hand "Tolong" off the drawn guide lines passes
+      final shiftedTolongService = SignRecognitionService();
+      shiftedTolongService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('tolong'),
+      );
+      final shiftedTolongResults = <SignRecognitionResult>[];
+      final shiftedTolongSub =
+          shiftedTolongService.resultStream.listen(shiftedTolongResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        // Both hands shifted +0.18 X / +0.06 Y away from drawn Tolong lines, lifting UP together
+        final rHand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.fist,
+          wristAnchor: Offset(0.74, 0.72 - 0.30 * t),
+          isRightHand: true,
+        );
+        final lHand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.flatPalm,
+          wristAnchor: Offset(0.60, 0.76 - 0.30 * t),
+          isRightHand: false,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = lHand[j].x;
+          vec[j * 3 + 1] = lHand[j].y;
+          vec[j * 3 + 2] = lHand[j].z;
+          vec[63 + j * 3] = rHand[j].x;
+          vec[63 + j * 3 + 1] = rHand[j].y;
+          vec[63 + j * 3 + 2] = rHand[j].z;
+        }
+        await shiftedTolongService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [rHand, lHand],
+            handedness: const ['Right', 'Left'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 7000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(shiftedTolongResults, isNotEmpty);
+      expect(shiftedTolongResults.last.evaluation, SignEvaluation.correct);
+      await shiftedTolongSub.cancel();
+      await shiftedTolongService.dispose();
+
+      // Case H: Wrong direction on 2-hand "Tolong" (pushing DOWN instead of UP) returns retry
+      final revTolongService = SignRecognitionService();
+      revTolongService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('tolong'),
+      );
+      final revTolongResults = <SignRecognitionResult>[];
+      final revTolongSub =
+          revTolongService.resultStream.listen(revTolongResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        final rHand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.fist,
+          wristAnchor: Offset(0.56, 0.40 + 0.30 * t),
+          isRightHand: true,
+        );
+        final lHand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.flatPalm,
+          wristAnchor: Offset(0.42, 0.44 + 0.30 * t),
+          isRightHand: false,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = lHand[j].x;
+          vec[j * 3 + 1] = lHand[j].y;
+          vec[j * 3 + 2] = lHand[j].z;
+          vec[63 + j * 3] = rHand[j].x;
+          vec[63 + j * 3 + 1] = rHand[j].y;
+          vec[63 + j * 3 + 2] = rHand[j].z;
+        }
+        await revTolongService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [rHand, lHand],
+            handedness: const ['Right', 'Left'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 8000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(revTolongResults, isNotEmpty);
+      expect(revTolongResults.last.evaluation, SignEvaluation.retry);
+      await revTolongSub.cancel();
+      await revTolongService.dispose();
     });
   });
 }

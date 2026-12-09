@@ -31,6 +31,10 @@
       let bones = {};
       let bodyMat = null;
       let jointsMat = null;
+      const armLengths = {
+        Right: { l1: 0.2784, l2: 0.2833 },
+        Left: { l1: 0.2784, l2: 0.2833 },
+      };
 
       let state = {
         wordId: 'halo',
@@ -45,115 +49,167 @@
       let progress = 0.0;
       let lastTime = performance.now();
       let cycleEmitted = false;
-      const CYCLE_BASE_MS = 2200;
+      const CYCLE_BASE_MS = 2400;
 
-      // Finger curl presets in radians (positive magnitude; sign applied per hand X-direction)
-      // Each array: [MCP, PIP, DIP, splayY]
+      // Scratch objects to avoid per-frame allocations
+      const _vS = new THREE.Vector3();
+      const _vT = new THREE.Vector3();
+      const _vP = new THREE.Vector3();
+      const _vU = new THREE.Vector3();
+      const _vN = new THREE.Vector3();
+      const _vE = new THREE.Vector3();
+      const _vPoleTmp = new THREE.Vector3();
+      const _vF = new THREE.Vector3();
+      const _vPalm = new THREE.Vector3();
+      const _vU1 = new THREE.Vector3();
+      const _vU2 = new THREE.Vector3();
+      const _vX1 = new THREE.Vector3();
+      const _vY1 = new THREE.Vector3();
+      const _vZ1 = new THREE.Vector3();
+      const _vX2 = new THREE.Vector3();
+      const _vY2 = new THREE.Vector3();
+      const _vZ2 = new THREE.Vector3();
+      const _vXh = new THREE.Vector3();
+      const _vYh = new THREE.Vector3();
+      const _vZh = new THREE.Vector3();
+      const _mBasis = new THREE.Matrix4();
+      const _qParent = new THREE.Quaternion();
+      const _qParentInv = new THREE.Quaternion();
+      const _qArmWorld = new THREE.Quaternion();
+      const _qArmInv = new THREE.Quaternion();
+      const _qForeWorld = new THREE.Quaternion();
+      const _qForeInv = new THREE.Quaternion();
+      const _qHandWorld = new THREE.Quaternion();
+      const _vForePos = new THREE.Vector3();
+      const _vHandPos = new THREE.Vector3();
+
+      // Finger curl presets in radians (positive = curl toward palm)
+      // Tuple: [MCP, PIP, DIP, splayY, thumbTwistX?]
       const POSES = {
         openPalm: {
-          thumb: [0.10, 0.06, 0.04, -0.35],
-          index: [0.05, 0.06, 0.04, -0.10],
-          middle: [0.04, 0.05, 0.04, -0.02],
-          ring: [0.06, 0.07, 0.04, 0.06],
-          pinky: [0.08, 0.08, 0.05, 0.14],
+          thumb: [-0.22, -0.15, -0.08, 0.16, 0.0],
+          index: [0.05, 0.06, 0.04, -0.10, 0.0],
+          middle: [0.04, 0.05, 0.04, -0.02, 0.0],
+          ring: [0.06, 0.07, 0.04, 0.06, 0.0],
+          pinky: [0.08, 0.08, 0.05, 0.14, 0.0],
         },
         flatPalm: {
-          thumb: [0.16, 0.10, 0.08, 0.12],
-          index: [0.02, 0.03, 0.02, 0.0],
-          middle: [0.02, 0.03, 0.02, 0.0],
-          ring: [0.03, 0.03, 0.02, 0.0],
-          pinky: [0.04, 0.04, 0.03, 0.0],
+          thumb: [0.05, 0.06, 0.04, -0.15, 0.15],
+          index: [0.02, 0.03, 0.02, 0.0, 0.0],
+          middle: [0.02, 0.03, 0.02, 0.0, 0.0],
+          ring: [0.03, 0.03, 0.02, 0.0, 0.0],
+          pinky: [0.04, 0.04, 0.03, 0.0, 0.0],
         },
         fist: {
-          thumb: [0.45, 0.55, 0.40, 0.52],
-          index: [1.35, 1.48, 1.05, 0.0],
-          middle: [1.38, 1.50, 1.08, 0.0],
-          ring: [1.36, 1.48, 1.05, 0.0],
-          pinky: [1.30, 1.42, 1.00, 0.0],
+          thumb: [-0.10, 0.40, 0.35, -0.35, 0.65],
+          index: [1.38, 1.50, 1.08, 0.0, 0.0],
+          middle: [1.40, 1.52, 1.10, 0.0, 0.0],
+          ring: [1.38, 1.50, 1.08, 0.0, 0.0],
+          pinky: [1.32, 1.44, 1.02, 0.0, 0.0],
         },
         pointIndex: {
-          thumb: [0.42, 0.50, 0.35, 0.48],
-          index: [0.03, 0.04, 0.03, 0.0],
-          middle: [1.36, 1.46, 1.05, 0.0],
-          ring: [1.36, 1.46, 1.05, 0.0],
-          pinky: [1.30, 1.42, 1.00, 0.0],
+          thumb: [-0.08, 0.36, 0.30, -0.34, 0.62],
+          index: [0.02, 0.03, 0.02, 0.0, 0.0],
+          middle: [1.38, 1.48, 1.08, 0.0, 0.0],
+          ring: [1.38, 1.48, 1.08, 0.0, 0.0],
+          pinky: [1.32, 1.44, 1.02, 0.0, 0.0],
         },
         hookIndex: {
-          thumb: [0.42, 0.46, 0.32, 0.46],
-          index: [0.65, 1.05, 0.72, 0.0],
-          middle: [1.36, 1.46, 1.05, 0.0],
-          ring: [1.36, 1.46, 1.05, 0.0],
-          pinky: [1.30, 1.42, 1.00, 0.0],
+          thumb: [-0.08, 0.34, 0.28, -0.32, 0.60],
+          index: [0.68, 1.10, 0.78, 0.0, 0.0],
+          middle: [1.38, 1.48, 1.08, 0.0, 0.0],
+          ring: [1.38, 1.48, 1.08, 0.0, 0.0],
+          pinky: [1.32, 1.44, 1.02, 0.0, 0.0],
         },
         twoFingers: {
-          thumb: [0.42, 0.48, 0.35, 0.48],
-          index: [0.03, 0.04, 0.03, -0.08],
-          middle: [0.03, 0.04, 0.03, 0.08],
-          ring: [1.36, 1.46, 1.05, 0.0],
-          pinky: [1.30, 1.42, 1.00, 0.0],
+          thumb: [-0.08, 0.36, 0.30, -0.34, 0.62],
+          index: [0.02, 0.03, 0.02, -0.07, 0.0],
+          middle: [0.02, 0.03, 0.02, 0.07, 0.0],
+          ring: [1.38, 1.48, 1.08, 0.0, 0.0],
+          pinky: [1.32, 1.44, 1.02, 0.0, 0.0],
         },
         cShape: {
-          thumb: [0.30, 0.25, 0.20, 0.18],
-          index: [0.55, 0.70, 0.45, 0.0],
-          middle: [0.58, 0.72, 0.46, 0.0],
-          ring: [0.60, 0.74, 0.46, 0.0],
-          pinky: [0.62, 0.72, 0.44, 0.0],
+          thumb: [0.10, 0.25, 0.18, -0.10, 0.35],
+          index: [0.58, 0.72, 0.48, 0.0, 0.0],
+          middle: [0.60, 0.74, 0.48, 0.0, 0.0],
+          ring: [0.62, 0.75, 0.48, 0.0, 0.0],
+          pinky: [0.64, 0.72, 0.46, 0.0, 0.0],
         },
         graspClose: {
-          thumb: [0.52, 0.35, 0.22, 0.50],
-          index: [0.95, 0.45, 0.22, 0.0],
-          middle: [0.98, 0.48, 0.22, 0.0],
-          ring: [1.00, 0.48, 0.22, 0.0],
-          pinky: [0.98, 0.45, 0.22, 0.0],
+          thumb: [0.12, 0.32, 0.22, -0.28, 0.50],
+          index: [0.96, 0.42, 0.20, 0.0, 0.0],
+          middle: [0.98, 0.44, 0.20, 0.0, 0.0],
+          ring: [1.00, 0.44, 0.20, 0.0, 0.0],
+          pinky: [0.98, 0.42, 0.20, 0.0, 0.0],
         },
       };
 
-      // Mixamo Xbot T-pose coordinate reference:
-      // RightArm extends along -X: rz > 0 lowers arm to side, ry > 0 swings forward (+Z), rx < 0 faces palm forward (+Z).
-      // RightForeArm extends along -X: ry > 0 bends elbow forward toward chest, rz < 0 bends upward (+Y).
-      // LeftArm uses mirrored signs for y & z (same x): (rx, -ry, -rz).
-      const REST_R = { arm: [-0.10, 0.15, 1.18], fore: [-0.15, 0.25, -0.15], hand: [0, 0, 0], pose: 'flatPalm' };
-      const REST_L = { arm: [-0.10, 0.15, 1.18], fore: [-0.15, 0.25, -0.15], hand: [0, 0, 0], pose: 'flatPalm' };
+      // Rest pose for inactive arm (comfortably lowered outside center chest frame)
+      const REST_R = {
+        pos: [-0.24, 1.06, 0.04],
+        pole: [-0.32, 1.15, -0.05],
+        fDir: [0.0, -1.0, 0.15],
+        pDir: [1.0, 0.0, 0.20],
+        pose: 'flatPalm',
+      };
+      const REST_L = {
+        pos: [0.24, 1.06, 0.04],
+        pole: [0.32, 1.15, -0.05],
+        fDir: [0.0, -1.0, 0.15],
+        pDir: [-1.0, 0.0, 0.20],
+        pose: 'flatPalm',
+      };
 
-      // Helper to mirror Right-axis tuple to Left bone axes
-      function mirrorTuple(v) {
-        return [v[0], -v[1], -v[2]];
+      // World-space keyframe helper: mirrors Right target horizontally onto Left
+      function mirrorRight(stateR) {
+        return {
+          pos: [-stateR.pos[0], stateR.pos[1], stateR.pos[2]],
+          pole: stateR.pole ? [-stateR.pole[0], stateR.pole[1], stateR.pole[2]] : undefined,
+          fDir: [-stateR.fDir[0], stateR.fDir[1], stateR.fDir[2]],
+          pDir: [-stateR.pDir[0], stateR.pDir[1], stateR.pDir[2]],
+          pose: stateR.pose,
+        };
       }
 
+      // World-space centered BISINDO choreographies driven by 2-bone IK
+      // Character stands facing +Z; Right side is -X, Left side is +X.
+      // Shoulders ~ y=1.44, Chin ~ y=1.50, Forehead ~ y=1.65, Chest ~ (0, 1.35, +0.16).
       const CHOREOS = {
         halo: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-1.10, 0.35, -0.12], fore: [0.20, 0.55, -1.25], hand: [-0.35, 0.0, -0.15], pose: 'openPalm' }, l: REST_L },
-            { t: 0.33, r: { arm: [-1.10, 0.25, -0.22], fore: [0.20, 0.45, -1.05], hand: [-0.35, 0.0, -0.40], pose: 'openPalm' }, l: REST_L },
-            { t: 0.68, r: { arm: [-1.10, 0.42, -0.05], fore: [0.20, 0.65, -1.35], hand: [-0.35, 0.0, 0.18], pose: 'openPalm' }, l: REST_L },
-            { t: 1.0, r: { arm: [-1.10, 0.35, -0.12], fore: [0.20, 0.55, -1.25], hand: [-0.35, 0.0, -0.15], pose: 'openPalm' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.17, 1.54, 0.25], fDir: [-0.15, 0.98, 0.10], pDir: [0.05, 0.0, 1.0], pose: 'openPalm' }, l: REST_L },
+            { t: 0.28, r: { pos: [-0.07, 1.55, 0.26], fDir: [0.25, 0.96, 0.10], pDir: [0.0, 0.0, 1.0], pose: 'openPalm' }, l: REST_L },
+            { t: 0.56, r: { pos: [-0.19, 1.53, 0.25], fDir: [-0.28, 0.95, 0.10], pDir: [0.08, 0.0, 1.0], pose: 'openPalm' }, l: REST_L },
+            { t: 0.80, r: { pos: [-0.08, 1.55, 0.26], fDir: [0.22, 0.97, 0.10], pDir: [0.0, 0.0, 1.0], pose: 'openPalm' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.17, 1.54, 0.25], fDir: [-0.15, 0.98, 0.10], pDir: [0.05, 0.0, 1.0], pose: 'openPalm' }, l: REST_L },
           ],
         },
         terima_kasih: {
           twoHands: false, nod: true, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.35, 0.65, 0.85], fore: [0.95, 1.35, -1.25], hand: [0.15, -0.20, -0.15], pose: 'flatPalm' }, l: REST_L },
-            { t: 0.35, r: { arm: [-0.35, 0.65, 0.85], fore: [0.95, 1.35, -1.25], hand: [0.15, -0.20, -0.15], pose: 'flatPalm' }, l: REST_L },
-            { t: 0.85, r: { arm: [-0.35, 0.72, 0.75], fore: [0.85, 0.75, -0.55], hand: [0.25, 0.10, 0.20], pose: 'flatPalm' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.35, 0.72, 0.75], fore: [0.85, 0.75, -0.55], hand: [0.25, 0.10, 0.20], pose: 'flatPalm' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.01, 1.48, 0.17], fDir: [0.0, 0.96, 0.25], pDir: [0.0, 0.25, -0.96], pose: 'flatPalm' }, l: REST_L },
+            { t: 0.25, r: { pos: [-0.01, 1.48, 0.18], fDir: [0.0, 0.96, 0.25], pDir: [0.0, 0.25, -0.96], pose: 'flatPalm' }, l: REST_L },
+            { t: 0.78, r: { pos: [-0.02, 1.38, 0.37], fDir: [0.0, 0.22, 0.97], pDir: [0.0, 0.96, -0.22], pose: 'flatPalm' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.02, 1.38, 0.37], fDir: [0.0, 0.22, 0.97], pDir: [0.0, 0.96, -0.22], pose: 'flatPalm' }, l: REST_L },
           ],
         },
         maaf: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.25, 0.55, 0.92], fore: [0.45, 1.55, -0.85], hand: [-0.25, 0.0, 0.10], pose: 'fist' }, l: REST_L },
-            { t: 0.35, r: { arm: [-0.25, 0.45, 0.78], fore: [0.45, 1.40, -1.05], hand: [-0.25, 0.12, -0.15], pose: 'fist' }, l: REST_L },
-            { t: 0.70, r: { arm: [-0.25, 0.68, 0.88], fore: [0.45, 1.65, -0.75], hand: [-0.25, -0.10, 0.18], pose: 'fist' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.25, 0.55, 0.92], fore: [0.45, 1.55, -0.85], hand: [-0.25, 0.0, 0.10], pose: 'fist' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.02, 1.33, 0.19], fDir: [0.35, 0.92, -0.10], pDir: [-0.10, 0.0, -1.0], pose: 'fist' }, l: REST_L },
+            { t: 0.25, r: { pos: [0.05, 1.38, 0.19], fDir: [0.30, 0.94, -0.10], pDir: [-0.10, 0.0, -1.0], pose: 'fist' }, l: REST_L },
+            { t: 0.50, r: { pos: [-0.01, 1.43, 0.19], fDir: [0.35, 0.92, -0.10], pDir: [0.0, 0.0, -1.0], pose: 'fist' }, l: REST_L },
+            { t: 0.75, r: { pos: [-0.07, 1.38, 0.19], fDir: [0.40, 0.90, -0.10], pDir: [0.10, 0.0, -1.0], pose: 'fist' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.02, 1.33, 0.19], fDir: [0.35, 0.92, -0.10], pDir: [-0.10, 0.0, -1.0], pose: 'fist' }, l: REST_L },
           ],
         },
         permisi: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.20, 0.40, 0.98], fore: [-0.45, 1.05, -0.65], hand: [0.0, 0.25, 0.05], pose: 'flatPalm' }, l: REST_L },
-            { t: 0.65, r: { arm: [-0.20, 0.82, 0.72], fore: [-0.45, 0.60, -0.35], hand: [0.0, -0.10, 0.15], pose: 'flatPalm' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.20, 0.85, 0.70], fore: [-0.45, 0.55, -0.32], hand: [0.0, -0.12, 0.15], pose: 'flatPalm' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.14, 1.31, 0.21], fDir: [0.22, 0.20, 0.95], pDir: [0.95, 0.0, -0.22], pose: 'flatPalm' }, l: REST_L },
+            { t: 0.65, r: { pos: [0.04, 1.37, 0.36], fDir: [0.28, 0.30, 0.91], pDir: [0.90, 0.0, -0.28], pose: 'flatPalm' }, l: REST_L },
+            { t: 1.0, r: { pos: [0.05, 1.37, 0.37], fDir: [0.28, 0.30, 0.91], pDir: [0.90, 0.0, -0.28], pose: 'flatPalm' }, l: REST_L },
           ],
         },
         tolong: {
@@ -161,18 +217,18 @@
           keys: [
             {
               t: 0.0,
-              r: { arm: [-0.20, 0.55, 0.92], fore: [0.35, 1.45, -0.75], hand: [0.0, 0.0, 0.05], pose: 'fist' },
-              l: { arm: [0.25, 0.60, 0.95], fore: [1.10, 1.35, -0.65], hand: [0.0, 0.0, -0.10], pose: 'flatPalm' },
+              r: { pos: [-0.01, 1.33, 0.27], fDir: [0.35, 0.35, 0.87], pDir: [0.85, -0.35, -0.20], pose: 'fist' },
+              l: { pos: [0.03, 1.27, 0.27], fDir: [-0.45, 0.05, 0.89], pDir: [0.0, 1.0, -0.05], pose: 'flatPalm' },
             },
             {
               t: 0.65,
-              r: { arm: [-0.20, 0.75, 0.52], fore: [0.35, 1.30, -0.95], hand: [0.0, 0.0, 0.15], pose: 'fist' },
-              l: { arm: [0.25, 0.78, 0.55], fore: [1.10, 1.20, -0.85], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
+              r: { pos: [-0.01, 1.50, 0.31], fDir: [0.30, 0.45, 0.84], pDir: [0.85, -0.30, -0.20], pose: 'fist' },
+              l: { pos: [0.03, 1.44, 0.31], fDir: [-0.45, 0.12, 0.88], pDir: [0.0, 1.0, -0.10], pose: 'flatPalm' },
             },
             {
               t: 1.0,
-              r: { arm: [-0.20, 0.78, 0.48], fore: [0.35, 1.28, -0.98], hand: [0.0, 0.0, 0.15], pose: 'fist' },
-              l: { arm: [0.25, 0.80, 0.52], fore: [1.10, 1.18, -0.88], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
+              r: { pos: [-0.01, 1.51, 0.31], fDir: [0.30, 0.45, 0.84], pDir: [0.85, -0.30, -0.20], pose: 'fist' },
+              l: { pos: [0.03, 1.45, 0.31], fDir: [-0.45, 0.12, 0.88], pDir: [0.0, 1.0, -0.10], pose: 'flatPalm' },
             },
           ],
         },
@@ -181,27 +237,32 @@
           keys: [
             {
               t: 0.0,
-              r: { arm: [-0.30, 0.55, 0.95], fore: [0.20, 1.25, -0.45], hand: [0.0, 0.0, 0.10], pose: 'flatPalm' },
-              l: { arm: [-0.15, 0.70, 0.88], fore: [0.0, 1.45, -0.35], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
+              r: { pos: [-0.04, 1.25, 0.25], fDir: [0.25, 0.70, 0.66], pDir: [0.0, 0.60, -0.80], pose: 'flatPalm' },
+              l: { pos: [0.02, 1.32, 0.27], fDir: [-0.95, 0.0, 0.30], pDir: [0.0, 0.0, -1.0], pose: 'flatPalm' },
             },
             {
-              t: 0.70,
-              r: { arm: [-0.80, 0.48, 0.32], fore: [-0.40, 0.95, -1.15], hand: [-0.25, 0.0, 0.0], pose: 'openPalm' },
-              l: { arm: [-0.15, 0.70, 0.88], fore: [0.0, 1.45, -0.35], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
+              t: 0.45,
+              r: { pos: [-0.07, 1.42, 0.28], fDir: [0.10, 0.94, 0.32], pDir: [0.0, -0.20, 0.98], pose: 'openPalm' },
+              l: { pos: [0.02, 1.32, 0.27], fDir: [-0.95, 0.0, 0.30], pDir: [0.0, 0.0, -1.0], pose: 'flatPalm' },
+            },
+            {
+              t: 0.80,
+              r: { pos: [-0.09, 1.55, 0.27], fDir: [-0.05, 0.98, 0.15], pDir: [0.0, 0.0, 1.0], pose: 'openPalm' },
+              l: { pos: [0.02, 1.32, 0.27], fDir: [-0.95, 0.0, 0.30], pDir: [0.0, 0.0, -1.0], pose: 'flatPalm' },
             },
             {
               t: 1.0,
-              r: { arm: [-0.80, 0.48, 0.28], fore: [-0.40, 0.95, -1.18], hand: [-0.25, 0.0, 0.0], pose: 'openPalm' },
-              l: { arm: [-0.15, 0.70, 0.88], fore: [0.0, 1.45, -0.35], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
+              r: { pos: [-0.09, 1.55, 0.27], fDir: [-0.05, 0.98, 0.15], pDir: [0.0, 0.0, 1.0], pose: 'openPalm' },
+              l: { pos: [0.02, 1.32, 0.27], fDir: [-0.95, 0.0, 0.30], pDir: [0.0, 0.0, -1.0], pose: 'flatPalm' },
             },
           ],
         },
         saya: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.15, 0.55, 0.85], fore: [0.65, 1.05, -0.75], hand: [0.10, 0.30, 0.15], pose: 'pointIndex' }, l: REST_L },
-            { t: 0.65, r: { arm: [-0.15, 0.50, 0.92], fore: [0.75, 1.55, -0.92], hand: [0.20, 0.55, 0.25], pose: 'pointIndex' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.15, 0.50, 0.92], fore: [0.75, 1.55, -0.92], hand: [0.20, 0.55, 0.25], pose: 'pointIndex' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.04, 1.36, 0.31], fDir: [0.18, 0.15, -0.97], pDir: [-0.88, -0.40, -0.15], pose: 'pointIndex' }, l: REST_L },
+            { t: 0.65, r: { pos: [-0.02, 1.36, 0.17], fDir: [0.22, 0.10, -0.97], pDir: [-0.88, -0.40, -0.15], pose: 'pointIndex' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.02, 1.36, 0.17], fDir: [0.22, 0.10, -0.97], pDir: [-0.88, -0.40, -0.15], pose: 'pointIndex' }, l: REST_L },
           ],
         },
         teman: {
@@ -209,55 +270,49 @@
           keys: [
             {
               t: 0.0,
-              r: { arm: [-0.15, 0.55, 0.88], fore: [0.25, 1.35, -0.82], hand: [0.0, 0.15, 0.15], pose: 'hookIndex' },
-              l: { arm: [-0.15, 0.55, 0.88], fore: [0.25, 1.35, -0.82], hand: [0.0, 0.15, 0.15], pose: 'hookIndex' },
+              r: { pos: [-0.04, 1.40, 0.28], fDir: [0.70, -0.25, 0.66], pDir: [-0.45, -0.80, 0.38], pose: 'hookIndex' },
+              l: { pos: [0.04, 1.36, 0.28], fDir: [-0.70, 0.25, 0.66], pDir: [0.45, 0.80, 0.38], pose: 'hookIndex' },
             },
             {
               t: 0.50,
-              r: { arm: [-0.15, 0.65, 0.80], fore: [0.45, 1.55, -0.92], hand: [0.25, 0.25, 0.25], pose: 'hookIndex' },
-              l: { arm: [-0.15, 0.65, 0.85], fore: [-0.15, 1.55, -0.75], hand: [-0.25, 0.25, -0.15], pose: 'hookIndex' },
+              r: { pos: [-0.03, 1.35, 0.28], fDir: [0.70, 0.25, 0.66], pDir: [-0.45, 0.80, 0.38], pose: 'hookIndex' },
+              l: { pos: [0.03, 1.41, 0.28], fDir: [-0.70, -0.25, 0.66], pDir: [0.45, -0.80, 0.38], pose: 'hookIndex' },
             },
             {
               t: 1.0,
-              r: { arm: [-0.15, 0.55, 0.88], fore: [0.25, 1.35, -0.82], hand: [0.0, 0.15, 0.15], pose: 'hookIndex' },
-              l: { arm: [-0.15, 0.55, 0.88], fore: [0.25, 1.35, -0.82], hand: [0.0, 0.15, 0.15], pose: 'hookIndex' },
+              r: { pos: [-0.04, 1.40, 0.28], fDir: [0.70, -0.25, 0.66], pDir: [-0.45, -0.80, 0.38], pose: 'hookIndex' },
+              l: { pos: [0.04, 1.36, 0.28], fDir: [-0.70, 0.25, 0.66], pDir: [0.45, 0.80, 0.38], pose: 'hookIndex' },
             },
           ],
         },
-        keluarga: {
-          twoHands: true, nod: false, question: false,
-          keys: [
-            {
-              t: 0.0,
-              r: { arm: [-0.25, 0.55, 0.86], fore: [0.0, 1.45, -0.72], hand: [0.0, 0.25, 0.0], pose: 'cShape' },
-              l: { arm: [-0.25, 0.55, 0.86], fore: [0.0, 1.45, -0.72], hand: [0.0, 0.25, 0.0], pose: 'cShape' },
-            },
-            {
-              t: 0.50,
-              r: { arm: [-0.25, 0.25, 0.72], fore: [0.0, 0.75, -0.58], hand: [0.0, 0.0, 0.0], pose: 'cShape' },
-              l: { arm: [-0.25, 0.25, 0.72], fore: [0.0, 0.75, -0.58], hand: [0.0, 0.0, 0.0], pose: 'cShape' },
-            },
-            {
-              t: 1.0,
-              r: { arm: [-0.25, 0.68, 0.82], fore: [0.0, 1.55, -0.68], hand: [0.0, 0.40, 0.0], pose: 'cShape' },
-              l: { arm: [-0.25, 0.68, 0.82], fore: [0.0, 1.55, -0.68], hand: [0.0, 0.40, 0.0], pose: 'cShape' },
-            },
-          ],
-        },
+        keluarga: (() => {
+          const r0 = { pos: [-0.06, 1.37, 0.22], fDir: [0.15, 0.25, 0.95], pDir: [0.95, 0.0, -0.15], pose: 'cShape' };
+          const r1 = { pos: [-0.17, 1.36, 0.29], fDir: [-0.10, 0.20, 0.97], pDir: [0.95, 0.0, 0.10], pose: 'cShape' };
+          const r2 = { pos: [-0.05, 1.35, 0.36], fDir: [0.45, 0.15, 0.88], pDir: [0.85, 0.0, -0.45], pose: 'cShape' };
+          return {
+            twoHands: true, nod: false, question: false,
+            keys: [
+              { t: 0.0, r: r0, l: mirrorRight(r0) },
+              { t: 0.45, r: r1, l: mirrorRight(r1) },
+              { t: 0.85, r: r2, l: mirrorRight(r2) },
+              { t: 1.0, r: r2, l: mirrorRight(r2) },
+            ],
+          };
+        })(),
         ibu: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.45, 0.55, 0.65], fore: [0.15, 1.25, -1.25], hand: [-0.20, 0.20, 0.0], pose: 'openPalm' }, l: REST_L },
-            { t: 0.50, r: { arm: [-0.45, 0.62, 0.60], fore: [0.15, 1.38, -1.35], hand: [-0.20, 0.25, -0.15], pose: 'openPalm' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.45, 0.55, 0.65], fore: [0.15, 1.25, -1.25], hand: [-0.20, 0.20, 0.0], pose: 'openPalm' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.07, 1.48, 0.21], fDir: [-0.10, 0.98, 0.15], pDir: [0.90, 0.0, 0.44], pose: 'openPalm' }, l: REST_L },
+            { t: 0.45, r: { pos: [-0.05, 1.49, 0.17], fDir: [0.0, 0.98, 0.15], pDir: [0.94, 0.0, 0.34], pose: 'openPalm' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.07, 1.48, 0.21], fDir: [-0.10, 0.98, 0.15], pDir: [0.90, 0.0, 0.44], pose: 'openPalm' }, l: REST_L },
           ],
         },
         ayah: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.65, 0.52, 0.12], fore: [0.15, 1.15, -1.45], hand: [-0.20, 0.20, 0.0], pose: 'openPalm' }, l: REST_L },
-            { t: 0.50, r: { arm: [-0.65, 0.58, 0.08], fore: [0.15, 1.28, -1.52], hand: [-0.20, 0.25, -0.15], pose: 'openPalm' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.65, 0.52, 0.12], fore: [0.15, 1.15, -1.45], hand: [-0.20, 0.20, 0.0], pose: 'openPalm' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.08, 1.62, 0.21], fDir: [-0.10, 0.98, 0.15], pDir: [0.90, 0.0, 0.44], pose: 'openPalm' }, l: REST_L },
+            { t: 0.45, r: { pos: [-0.06, 1.64, 0.17], fDir: [0.0, 0.98, 0.15], pDir: [0.94, 0.0, 0.34], pose: 'openPalm' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.08, 1.62, 0.21], fDir: [-0.10, 0.98, 0.15], pDir: [0.90, 0.0, 0.44], pose: 'openPalm' }, l: REST_L },
           ],
         },
         nama: {
@@ -265,18 +320,28 @@
           keys: [
             {
               t: 0.0,
-              r: { arm: [-0.20, 0.55, 0.85], fore: [0.15, 1.35, -0.85], hand: [0.0, 0.0, 0.20], pose: 'twoFingers' },
-              l: { arm: [-0.20, 0.55, 0.90], fore: [0.15, 1.38, -0.68], hand: [0.0, 0.0, 0.10], pose: 'twoFingers' },
+              r: { pos: [-0.03, 1.43, 0.28], fDir: [0.65, -0.30, 0.69], pDir: [-0.30, -0.95, 0.0], pose: 'twoFingers' },
+              l: { pos: [0.02, 1.35, 0.27], fDir: [-0.70, 0.10, 0.70], pDir: [0.0, -0.95, 0.30], pose: 'twoFingers' },
             },
             {
-              t: 0.45,
-              r: { arm: [-0.20, 0.58, 0.88], fore: [0.15, 1.48, -0.72], hand: [0.0, 0.10, 0.30], pose: 'twoFingers' },
-              l: { arm: [-0.20, 0.55, 0.90], fore: [0.15, 1.38, -0.68], hand: [0.0, 0.0, 0.10], pose: 'twoFingers' },
+              t: 0.35,
+              r: { pos: [0.0, 1.37, 0.28], fDir: [0.65, -0.35, 0.68], pDir: [-0.30, -0.95, 0.0], pose: 'twoFingers' },
+              l: { pos: [0.02, 1.35, 0.27], fDir: [-0.70, 0.10, 0.70], pDir: [0.0, -0.95, 0.30], pose: 'twoFingers' },
+            },
+            {
+              t: 0.65,
+              r: { pos: [-0.03, 1.43, 0.28], fDir: [0.65, -0.30, 0.69], pDir: [-0.30, -0.95, 0.0], pose: 'twoFingers' },
+              l: { pos: [0.02, 1.35, 0.27], fDir: [-0.70, 0.10, 0.70], pDir: [0.0, -0.95, 0.30], pose: 'twoFingers' },
+            },
+            {
+              t: 0.85,
+              r: { pos: [0.0, 1.37, 0.28], fDir: [0.65, -0.35, 0.68], pDir: [-0.30, -0.95, 0.0], pose: 'twoFingers' },
+              l: { pos: [0.02, 1.35, 0.27], fDir: [-0.70, 0.10, 0.70], pDir: [0.0, -0.95, 0.30], pose: 'twoFingers' },
             },
             {
               t: 1.0,
-              r: { arm: [-0.20, 0.55, 0.85], fore: [0.15, 1.35, -0.85], hand: [0.0, 0.0, 0.20], pose: 'twoFingers' },
-              l: { arm: [-0.20, 0.55, 0.90], fore: [0.15, 1.38, -0.68], hand: [0.0, 0.0, 0.10], pose: 'twoFingers' },
+              r: { pos: [-0.03, 1.43, 0.28], fDir: [0.65, -0.30, 0.69], pDir: [-0.30, -0.95, 0.0], pose: 'twoFingers' },
+              l: { pos: [0.02, 1.35, 0.27], fDir: [-0.70, 0.10, 0.70], pDir: [0.0, -0.95, 0.30], pose: 'twoFingers' },
             },
           ],
         },
@@ -285,48 +350,45 @@
           keys: [
             {
               t: 0.0,
-              r: { arm: [-0.25, 0.62, 0.85], fore: [0.40, 1.35, -0.82], hand: [0.15, 0.0, 0.0], pose: 'openPalm' },
-              l: { arm: [0.25, 0.60, 0.92], fore: [1.15, 1.35, -0.65], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
+              r: { pos: [-0.01, 1.34, 0.28], fDir: [0.25, -0.20, 0.94], pDir: [0.0, -0.95, -0.30], pose: 'openPalm' },
+              l: { pos: [0.05, 1.28, 0.28], fDir: [-0.45, 0.05, 0.89], pDir: [0.0, 1.0, -0.05], pose: 'flatPalm' },
             },
             {
-              t: 0.70,
-              r: { arm: [-0.55, 0.55, 0.18], fore: [0.55, 1.35, -1.45], hand: [0.25, 0.15, 0.0], pose: 'graspClose' },
-              l: { arm: [0.25, 0.60, 0.92], fore: [1.15, 1.35, -0.65], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
+              t: 0.45,
+              r: { pos: [-0.02, 1.46, 0.26], fDir: [0.0, 0.75, 0.66], pDir: [0.0, 0.50, -0.86], pose: 'graspClose' },
+              l: { pos: [0.05, 1.28, 0.28], fDir: [-0.45, 0.05, 0.89], pDir: [0.0, 1.0, -0.05], pose: 'flatPalm' },
             },
             {
-              t: 1.0,
-              r: { arm: [-0.55, 0.55, 0.15], fore: [0.55, 1.35, -1.48], hand: [0.25, 0.15, 0.0], pose: 'graspClose' },
-              l: { arm: [0.25, 0.60, 0.92], fore: [1.15, 1.35, -0.65], hand: [0.0, 0.0, 0.0], pose: 'flatPalm' },
-            },
-          ],
-        },
-        apa: {
-          twoHands: true, nod: false, question: true,
-          keys: [
-            {
-              t: 0.0,
-              r: { arm: [-0.15, 0.45, 0.82], fore: [1.05, 0.95, -0.65], hand: [0.15, 0.0, 0.0], pose: 'openPalm' },
-              l: { arm: [-0.15, 0.45, 0.82], fore: [1.05, 0.95, -0.65], hand: [0.15, 0.0, 0.0], pose: 'openPalm' },
-            },
-            {
-              t: 0.50,
-              r: { arm: [-0.15, 0.35, 0.72], fore: [1.35, 0.75, -0.78], hand: [0.30, 0.15, -0.15], pose: 'openPalm' },
-              l: { arm: [-0.15, 0.35, 0.72], fore: [1.35, 0.75, -0.78], hand: [0.30, 0.15, -0.15], pose: 'openPalm' },
+              t: 0.80,
+              r: { pos: [-0.03, 1.62, 0.20], fDir: [0.0, 0.96, -0.25], pDir: [0.0, -0.25, -0.96], pose: 'graspClose' },
+              l: { pos: [0.05, 1.28, 0.28], fDir: [-0.45, 0.05, 0.89], pDir: [0.0, 1.0, -0.05], pose: 'flatPalm' },
             },
             {
               t: 1.0,
-              r: { arm: [-0.15, 0.45, 0.82], fore: [1.05, 0.95, -0.65], hand: [0.15, 0.0, 0.0], pose: 'openPalm' },
-              l: { arm: [-0.15, 0.45, 0.82], fore: [1.05, 0.95, -0.65], hand: [0.15, 0.0, 0.0], pose: 'openPalm' },
+              r: { pos: [-0.03, 1.62, 0.20], fDir: [0.0, 0.96, -0.25], pDir: [0.0, -0.25, -0.96], pose: 'graspClose' },
+              l: { pos: [0.05, 1.28, 0.28], fDir: [-0.45, 0.05, 0.89], pDir: [0.0, 1.0, -0.05], pose: 'flatPalm' },
             },
           ],
         },
+        apa: (() => {
+          const r0 = { pos: [-0.11, 1.34, 0.28], fDir: [-0.10, 0.15, 0.98], pDir: [-0.20, 0.96, -0.10], pose: 'openPalm' };
+          const r1 = { pos: [-0.17, 1.37, 0.30], fDir: [-0.30, 0.25, 0.92], pDir: [-0.40, 0.90, -0.15], pose: 'openPalm' };
+          return {
+            twoHands: true, nod: false, question: true,
+            keys: [
+              { t: 0.0, r: r0, l: mirrorRight(r0) },
+              { t: 0.45, r: r1, l: mirrorRight(r1) },
+              { t: 1.0, r: r0, l: mirrorRight(r0) },
+            ],
+          };
+        })(),
         dimana: {
           twoHands: false, nod: false, question: true,
           keys: [
-            { t: 0.0, r: { arm: [-0.75, 0.45, 0.42], fore: [0.0, 0.95, -1.10], hand: [-0.30, 0.0, -0.15], pose: 'pointIndex' }, l: REST_L },
-            { t: 0.45, r: { arm: [-0.75, 0.35, 0.34], fore: [0.0, 0.85, -0.95], hand: [-0.30, 0.0, -0.40], pose: 'pointIndex' }, l: REST_L },
-            { t: 0.80, r: { arm: [-0.75, 0.55, 0.50], fore: [0.0, 1.05, -1.18], hand: [-0.30, 0.0, 0.18], pose: 'pointIndex' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.75, 0.45, 0.42], fore: [0.0, 0.95, -1.10], hand: [-0.30, 0.0, -0.15], pose: 'pointIndex' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.13, 1.46, 0.28], fDir: [-0.22, 0.97, 0.05], pDir: [0.0, 0.0, 1.0], pose: 'pointIndex' }, l: REST_L },
+            { t: 0.33, r: { pos: [0.01, 1.47, 0.29], fDir: [0.22, 0.97, 0.05], pDir: [0.0, 0.0, 1.0], pose: 'pointIndex' }, l: REST_L },
+            { t: 0.66, r: { pos: [-0.14, 1.46, 0.28], fDir: [-0.24, 0.96, 0.05], pDir: [0.0, 0.0, 1.0], pose: 'pointIndex' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.13, 1.46, 0.28], fDir: [-0.22, 0.97, 0.05], pDir: [0.0, 0.0, 1.0], pose: 'pointIndex' }, l: REST_L },
           ],
         },
         kapan: {
@@ -334,51 +396,57 @@
           keys: [
             {
               t: 0.0,
-              r: { arm: [-0.20, 0.55, 0.78], fore: [0.10, 1.15, -0.88], hand: [0.0, 0.0, 0.0], pose: 'pointIndex' },
-              l: { arm: [-0.20, 0.58, 0.92], fore: [0.0, 1.40, -0.75], hand: [0.0, 0.15, 0.0], pose: 'pointIndex' },
+              r: { pos: [-0.04, 1.43, 0.29], fDir: [0.80, -0.10, 0.58], pDir: [0.0, 0.98, 0.15], pose: 'pointIndex' },
+              l: { pos: [0.05, 1.36, 0.28], fDir: [0.0, 0.98, 0.15], pDir: [-0.85, 0.0, 0.50], pose: 'pointIndex' },
             },
             {
-              t: 0.50,
-              r: { arm: [-0.20, 0.65, 0.85], fore: [0.10, 1.38, -0.78], hand: [0.25, 0.20, 0.10], pose: 'pointIndex' },
-              l: { arm: [-0.20, 0.58, 0.92], fore: [0.0, 1.40, -0.75], hand: [0.0, 0.15, 0.0], pose: 'pointIndex' },
+              t: 0.35,
+              r: { pos: [-0.02, 1.49, 0.25], fDir: [0.75, -0.35, 0.56], pDir: [0.0, 0.85, 0.52], pose: 'pointIndex' },
+              l: { pos: [0.05, 1.36, 0.28], fDir: [0.0, 0.98, 0.15], pDir: [-0.85, 0.0, 0.50], pose: 'pointIndex' },
+            },
+            {
+              t: 0.70,
+              r: { pos: [-0.02, 1.42, 0.30], fDir: [0.85, 0.05, 0.52], pDir: [0.0, -0.20, 0.98], pose: 'pointIndex' },
+              l: { pos: [0.05, 1.36, 0.28], fDir: [0.0, 0.98, 0.15], pDir: [-0.85, 0.0, 0.50], pose: 'pointIndex' },
             },
             {
               t: 1.0,
-              r: { arm: [-0.20, 0.55, 0.78], fore: [0.10, 1.15, -0.88], hand: [0.0, 0.0, 0.0], pose: 'pointIndex' },
-              l: { arm: [-0.20, 0.58, 0.92], fore: [0.0, 1.40, -0.75], hand: [0.0, 0.15, 0.0], pose: 'pointIndex' },
+              r: { pos: [-0.02, 1.42, 0.30], fDir: [0.85, 0.05, 0.52], pDir: [0.0, -0.20, 0.98], pose: 'pointIndex' },
+              l: { pos: [0.05, 1.36, 0.28], fDir: [0.0, 0.98, 0.15], pDir: [-0.85, 0.0, 0.50], pose: 'pointIndex' },
             },
           ],
         },
         siapa: {
           twoHands: false, nod: false, question: true,
           keys: [
-            { t: 0.0, r: { arm: [-0.45, 0.55, 0.58], fore: [0.25, 1.25, -1.25], hand: [-0.20, 0.0, 0.0], pose: 'hookIndex' }, l: REST_L },
-            { t: 0.50, r: { arm: [-0.45, 0.60, 0.54], fore: [0.25, 1.35, -1.32], hand: [-0.20, 0.15, 0.20], pose: 'hookIndex' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.45, 0.55, 0.58], fore: [0.25, 1.25, -1.25], hand: [-0.20, 0.0, 0.0], pose: 'hookIndex' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.02, 1.47, 0.22], fDir: [0.0, 0.90, -0.44], pDir: [0.0, -0.44, -0.90], pose: 'hookIndex' }, l: REST_L },
+            { t: 0.45, r: { pos: [-0.02, 1.49, 0.20], fDir: [0.0, 0.96, -0.28], pDir: [0.0, -0.28, -0.96], pose: 'hookIndex' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.02, 1.47, 0.22], fDir: [0.0, 0.90, -0.44], pDir: [0.0, -0.44, -0.90], pose: 'hookIndex' }, l: REST_L },
           ],
         },
         cari: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.55, 0.52, 0.42], fore: [0.0, 1.15, -1.22], hand: [0.0, 0.25, 0.0], pose: 'cShape' }, l: REST_L },
-            { t: 0.50, r: { arm: [-0.55, 0.38, 0.34], fore: [0.0, 0.92, -1.12], hand: [0.0, -0.15, -0.20], pose: 'cShape' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.55, 0.52, 0.42], fore: [0.0, 1.15, -1.22], hand: [0.0, 0.25, 0.0], pose: 'cShape' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.09, 1.48, 0.27], fDir: [-0.10, 0.95, 0.25], pDir: [0.88, 0.0, 0.47], pose: 'cShape' }, l: REST_L },
+            { t: 0.33, r: { pos: [-0.01, 1.54, 0.29], fDir: [0.05, 0.95, 0.25], pDir: [0.88, 0.0, 0.47], pose: 'cShape' }, l: REST_L },
+            { t: 0.66, r: { pos: [-0.02, 1.42, 0.29], fDir: [0.05, 0.95, 0.25], pDir: [0.88, 0.0, 0.47], pose: 'cShape' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.09, 1.48, 0.27], fDir: [-0.10, 0.95, 0.25], pDir: [0.88, 0.0, 0.47], pose: 'cShape' }, l: REST_L },
           ],
         },
         berangkat: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.20, 0.50, 0.92], fore: [-0.35, 1.35, -0.78], hand: [0.0, 0.15, 0.0], pose: 'flatPalm' }, l: REST_L },
-            { t: 0.70, r: { arm: [-0.25, 0.95, 0.58], fore: [-0.25, 0.35, -0.25], hand: [0.0, -0.10, 0.10], pose: 'flatPalm' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.25, 0.98, 0.55], fore: [-0.25, 0.32, -0.22], hand: [0.0, -0.10, 0.10], pose: 'flatPalm' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.05, 1.32, 0.19], fDir: [0.10, 0.25, 0.96], pDir: [0.96, 0.0, -0.10], pose: 'flatPalm' }, l: REST_L },
+            { t: 0.68, r: { pos: [-0.04, 1.39, 0.39], fDir: [0.05, 0.32, 0.94], pDir: [0.95, 0.0, -0.05], pose: 'flatPalm' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.04, 1.39, 0.39], fDir: [0.05, 0.32, 0.94], pDir: [0.95, 0.0, -0.05], pose: 'flatPalm' }, l: REST_L },
           ],
         },
         datang: {
           twoHands: false, nod: false, question: false,
           keys: [
-            { t: 0.0, r: { arm: [-0.25, 0.95, 0.52], fore: [0.15, 0.35, -0.45], hand: [0.0, 0.0, 0.0], pose: 'pointIndex' }, l: REST_L },
-            { t: 0.75, r: { arm: [-0.20, 0.48, 0.92], fore: [0.35, 1.45, -0.85], hand: [0.15, 0.25, 0.15], pose: 'hookIndex' }, l: REST_L },
-            { t: 1.0, r: { arm: [-0.20, 0.48, 0.92], fore: [0.35, 1.45, -0.85], hand: [0.15, 0.25, 0.15], pose: 'hookIndex' }, l: REST_L },
+            { t: 0.0, r: { pos: [-0.05, 1.44, 0.39], fDir: [0.0, 0.85, 0.52], pDir: [0.15, -0.50, 0.85], pose: 'pointIndex' }, l: REST_L },
+            { t: 0.72, r: { pos: [-0.03, 1.37, 0.20], fDir: [0.10, 0.55, -0.82], pDir: [-0.25, -0.80, -0.54], pose: 'hookIndex' }, l: REST_L },
+            { t: 1.0, r: { pos: [-0.03, 1.37, 0.20], fDir: [0.10, 0.55, -0.82], pDir: [-0.25, -0.80, -0.54], pose: 'hookIndex' }, l: REST_L },
           ],
         },
       };
@@ -441,33 +509,163 @@
           const c2 = lerp(a[1], b[1], t) * sign;
           const c3 = lerp(a[2], b[2], t) * sign;
           const splay = lerp(a[3], b[3], t) * sign;
+          const twist = lerp(a[4] || 0.0, b[4] || 0.0, t);
           const b1 = getBone(side + 'Hand' + boneKey + '1');
           const b2 = getBone(side + 'Hand' + boneKey + '2');
           const b3 = getBone(side + 'Hand' + boneKey + '3');
-          if (b1) b1.rotation.set(0, splay, c1);
+          if (b1) b1.rotation.set(twist, splay, c1);
           if (b2) b2.rotation.set(0, 0, c2);
           if (b3) b3.rotation.set(0, 0, c3);
         }
       }
 
-      function applyArmSide(side, stateA, stateB, t) {
+      function measureArmLengths(side) {
+        const armBone = getBone(side + 'Arm');
+        const foreBone = getBone(side + 'ForeArm');
+        const handBone = getBone(side + 'Hand');
+        if (!armBone || !foreBone || !handBone) return;
+        armBone.getWorldPosition(_vS);
+        foreBone.getWorldPosition(_vForePos);
+        handBone.getWorldPosition(_vHandPos);
+        const l1 = _vS.distanceTo(_vForePos);
+        const l2 = _vForePos.distanceTo(_vHandPos);
+        if (l1 > 0.05 && l2 > 0.05) {
+          armLengths[side] = { l1: l1, l2: l2 };
+        }
+      }
+
+      // Exact analytic 2-bone IK + world-space palm basis solver
+      function applyArmSideIK(side, stateA, stateB, t, isActive) {
         const isRight = side === 'Right';
-        const arm = isRight ? lerp3(stateA.arm, stateB.arm, t) : mirrorTuple(lerp3(stateA.arm, stateB.arm, t));
-        const fore = isRight ? lerp3(stateA.fore, stateB.fore, t) : mirrorTuple(lerp3(stateA.fore, stateB.fore, t));
-        const hand = isRight ? lerp3(stateA.hand, stateB.hand, t) : mirrorTuple(lerp3(stateA.hand, stateB.hand, t));
+        const sign = isRight ? -1.0 : 1.0;
 
         const shoulderBone = getBone(side + 'Shoulder');
         const armBone = getBone(side + 'Arm');
         const foreBone = getBone(side + 'ForeArm');
         const handBone = getBone(side + 'Hand');
-        if (shoulderBone) {
-          const shSign = isRight ? 1.0 : -1.0;
-          const lift = Math.abs(arm[2]) < 0.7 ? -0.10 * shSign : 0.0;
-          shoulderBone.rotation.set(0, 0, lift);
+        if (!armBone || !foreBone || !handBone) {
+          applyFingerPose(side, stateA.pose, stateB.pose, t);
+          return;
         }
-        if (armBone) armBone.rotation.set(arm[0], arm[1], arm[2]);
-        if (foreBone) foreBone.rotation.set(fore[0], fore[1], fore[2]);
-        if (handBone) handBone.rotation.set(hand[0], hand[1], hand[2]);
+
+        if (shoulderBone) {
+          if (isActive) {
+            shoulderBone.rotation.set(0.0, isRight ? 0.06 : -0.06, isRight ? 0.04 : -0.04);
+          } else {
+            shoulderBone.rotation.set(0.0, 0.0, 0.0);
+          }
+        }
+        armBone.parent.updateMatrixWorld(true);
+        armBone.getWorldPosition(_vS);
+        armBone.parent.getWorldQuaternion(_qParent);
+
+        const pos = lerp3(stateA.pos, stateB.pos, t);
+        const fDir = lerp3(stateA.fDir, stateB.fDir, t);
+        const pDir = lerp3(stateA.pDir, stateB.pDir, t);
+        const defaultPole = isRight ? [-0.36, 1.08, 0.04] : [0.36, 1.08, 0.04];
+        const pole = (stateA.pole && stateB.pole)
+          ? lerp3(stateA.pole, stateB.pole, t)
+          : (stateA.pole || stateB.pole || defaultPole);
+
+        _vT.set(pos[0], pos[1], pos[2]);
+        _vP.set(pole[0], pole[1], pole[2]);
+
+        const { l1, l2 } = armLengths[side];
+        const rawDiffX = _vT.x - _vS.x;
+        const rawDiffY = _vT.y - _vS.y;
+        const rawDiffZ = _vT.z - _vS.z;
+        const rawDist = Math.sqrt(rawDiffX * rawDiffX + rawDiffY * rawDiffY + rawDiffZ * rawDiffZ);
+        const minReach = Math.abs(l1 - l2) + 0.03;
+        const maxReach = l1 + l2 - 0.008;
+        const d = Math.max(minReach, Math.min(maxReach, rawDist));
+
+        if (rawDist > 1e-4) {
+          _vU.set(rawDiffX / rawDist, rawDiffY / rawDist, rawDiffZ / rawDist);
+        } else {
+          _vU.set(0, -1, 0);
+        }
+
+        _vPoleTmp.subVectors(_vP, _vS);
+        _vN.copy(_vPoleTmp).addScaledVector(_vU, -_vPoleTmp.dot(_vU));
+        if (_vN.lengthSq() < 1e-5) {
+          _vPoleTmp.set(isRight ? -0.45 : 0.45, -1.0, 0.05);
+          _vN.copy(_vPoleTmp).addScaledVector(_vU, -_vPoleTmp.dot(_vU));
+        }
+        _vN.normalize();
+
+        const a = (l1 * l1 + d * d - l2 * l2) / (2.0 * d);
+        const h = Math.sqrt(Math.max(0.0, l1 * l1 - a * a));
+        _vE.copy(_vS).addScaledVector(_vU, a).addScaledVector(_vN, h);
+
+        // Unit segment vectors in world space
+        _vU1.subVectors(_vE, _vS).normalize();
+        _vU2.subVectors(_vT, _vE);
+        if (_vU2.lengthSq() < 1e-6) {
+          _vU2.copy(_vU1);
+        } else {
+          _vU2.normalize();
+        }
+
+        // Hinge normal aligns both upper-arm and forearm without sleeve twist
+        if (isRight) {
+          _vY1.crossVectors(_vU1, _vU2);
+        } else {
+          _vY1.crossVectors(_vU2, _vU1);
+        }
+        if (_vY1.lengthSq() < 1e-5) {
+          _vPoleTmp.set(0, 0, 1);
+          if (isRight) {
+            _vY1.crossVectors(_vU1, _vPoleTmp);
+          } else {
+            _vY1.crossVectors(_vPoleTmp, _vU1);
+          }
+          if (_vY1.lengthSq() < 1e-5) {
+            _vY1.set(0, 1, 0);
+          }
+        }
+        _vY1.normalize();
+
+        _vX1.copy(_vU1).multiplyScalar(sign);
+        _vZ1.crossVectors(_vX1, _vY1).normalize();
+        _vY1.crossVectors(_vZ1, _vX1).normalize();
+        _mBasis.makeBasis(_vX1, _vY1, _vZ1);
+        _qArmWorld.setFromRotationMatrix(_mBasis);
+
+        _qParentInv.copy(_qParent).invert();
+        armBone.quaternion.multiplyQuaternions(_qParentInv, _qArmWorld);
+
+        _vX2.copy(_vU2).multiplyScalar(sign);
+        _vY2.copy(_vY1);
+        _vZ2.crossVectors(_vX2, _vY2).normalize();
+        _vY2.crossVectors(_vZ2, _vX2).normalize();
+        _mBasis.makeBasis(_vX2, _vY2, _vZ2);
+        _qForeWorld.setFromRotationMatrix(_mBasis);
+
+        _qArmInv.copy(_qArmWorld).invert();
+        foreBone.quaternion.multiplyQuaternions(_qArmInv, _qForeWorld);
+
+        // Exact world-space hand orientation: X=fingers(*sign), -Y=palm
+        _vF.set(fDir[0], fDir[1], fDir[2]).normalize();
+        _vPalm.set(pDir[0], pDir[1], pDir[2]);
+        _vPalm.addScaledVector(_vF, -_vPalm.dot(_vF));
+        if (_vPalm.lengthSq() < 1e-5) {
+          _vPoleTmp.set(0, 0, 1);
+          _vPalm.copy(_vPoleTmp).addScaledVector(_vF, -_vPoleTmp.dot(_vF));
+          if (_vPalm.lengthSq() < 1e-5) {
+            _vPalm.set(0, 1, 0).addScaledVector(_vF, -_vF.y);
+          }
+        }
+        _vPalm.normalize();
+
+        _vXh.copy(_vF).multiplyScalar(sign);
+        _vYh.copy(_vPalm).multiplyScalar(-1.0);
+        _vZh.crossVectors(_vXh, _vYh).normalize();
+        _mBasis.makeBasis(_vXh, _vYh, _vZh);
+        _qHandWorld.setFromRotationMatrix(_mBasis);
+
+        _qForeInv.copy(_qForeWorld).invert();
+        handBone.quaternion.multiplyQuaternions(_qForeInv, _qHandWorld);
+
         applyFingerPose(side, stateA.pose, stateB.pose, t);
       }
 
@@ -497,9 +695,10 @@
         scene = new THREE.Scene();
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
-        camera = new THREE.PerspectiveCamera(34, w / h, 0.05, 20);
-        camera.position.set(0, 1.40, 1.34);
-        camera.lookAt(0, 1.32, 0);
+        // Shoulder-focused framing covering shoulders, head, chest, and centered signing plane
+        camera = new THREE.PerspectiveCamera(36, w / h, 0.05, 20);
+        camera.position.set(0.0, 1.44, 1.24);
+        camera.lookAt(0.0, 1.42, 0.14);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
         renderer.setSize(w, h);
@@ -582,9 +781,12 @@
                 }
               }
             });
+            scene.add(avatarRoot);
+            avatarRoot.updateMatrixWorld(true);
+            measureArmLengths('Right');
+            measureArmLengths('Left');
             attachWristBadges();
             applyThemePalette();
-            scene.add(avatarRoot);
           });
         } catch (e) {
           console.error('loadAvatarGlbBase64 error', e);
@@ -622,13 +824,13 @@
 
       function updateCameraPose() {
         const isSide = state.viewAngle === 'side45';
-        const tx = isSide ? 0.62 : 0.0;
-        const ty = isSide ? 1.44 : 1.40;
-        const tz = isSide ? 1.15 : 1.34;
+        const tx = isSide ? 0.60 : 0.0;
+        const ty = isSide ? 1.46 : 1.44;
+        const tz = isSide ? 1.08 : 1.24;
         camera.position.x += (tx - camera.position.x) * 0.14;
         camera.position.y += (ty - camera.position.y) * 0.14;
         camera.position.z += (tz - camera.position.z) * 0.14;
-        camera.lookAt(0, 1.32, 0);
+        camera.lookAt(0.0, 1.42, 0.14);
       }
 
       function animate(now) {
@@ -658,27 +860,29 @@
         const sample = sampleKeyframes(choreo, progress);
 
         if (avatarRoot && sample) {
-          applyArmSide('Right', sample.a.r, sample.b.r, sample.t);
-          applyArmSide(
+          const head = getBone('Head');
+          const spine = getBone('Spine2');
+          const breath = Math.sin(now * 0.0025) * 0.012;
+          if (head) {
+            const nodAngle = choreo.nod
+              ? 0.16 * Math.sin(progress * Math.PI * 2)
+              : (choreo.question ? -0.09 : 0.03);
+            const tiltAngle = choreo.question ? 0.07 * Math.sin(progress * Math.PI) : 0.0;
+            head.rotation.set(nodAngle + breath * 0.4, 0.0, tiltAngle);
+          }
+          if (spine) {
+            spine.rotation.set((choreo.question ? -0.05 : 0.01) + breath, 0.0, 0.0);
+          }
+
+          avatarRoot.updateMatrixWorld(true);
+          applyArmSideIK('Right', sample.a.r, sample.b.r, sample.t, true);
+          applyArmSideIK(
             'Left',
             choreo.twoHands ? sample.a.l : REST_L,
             choreo.twoHands ? sample.b.l : REST_L,
-            sample.t
+            sample.t,
+            Boolean(choreo.twoHands)
           );
-
-          const head = getBone('Head');
-          const spine = getBone('Spine2');
-          const breath = Math.sin(now * 0.0025) * 0.015;
-          if (head) {
-            const nodAngle = choreo.nod
-              ? 0.18 * Math.sin(progress * Math.PI * 2)
-              : (choreo.question ? -0.10 : 0.04);
-            const tiltAngle = choreo.question ? 0.08 * Math.sin(progress * Math.PI) : 0.0;
-            head.rotation.set(nodAngle + breath * 0.5, 0.0, tiltAngle);
-          }
-          if (spine) {
-            spine.rotation.set((choreo.question ? -0.06 : 0.02) + breath, 0.0, 0.0);
-          }
         }
 
         renderer.render(scene, camera);
