@@ -49,32 +49,32 @@ class Hand3DMeshPainter extends CustomPainter {
     this.handedness = const [],
     this.pose2D = const [],
     this.frameAspectRatio,
-    this.opacity = 0.72,
+    this.opacity = 0.52,
     this.isGhostGuide = false,
     required this.palette,
   });
 
   static const List<_BoneSegment3D> _handSegments = [
     // Thumb
-    _BoneSegment3D(1, 2, 1.05, 0.92),
-    _BoneSegment3D(2, 3, 0.90, 0.78),
-    _BoneSegment3D(3, 4, 0.76, 0.64),
+    _BoneSegment3D(1, 2, 0.76, 0.66),
+    _BoneSegment3D(2, 3, 0.66, 0.56),
+    _BoneSegment3D(3, 4, 0.56, 0.46),
     // Index
-    _BoneSegment3D(5, 6, 0.88, 0.76),
-    _BoneSegment3D(6, 7, 0.74, 0.64),
-    _BoneSegment3D(7, 8, 0.62, 0.54),
+    _BoneSegment3D(5, 6, 0.66, 0.56),
+    _BoneSegment3D(6, 7, 0.56, 0.48),
+    _BoneSegment3D(7, 8, 0.46, 0.38),
     // Middle
-    _BoneSegment3D(9, 10, 0.90, 0.78),
-    _BoneSegment3D(10, 11, 0.76, 0.66),
-    _BoneSegment3D(11, 12, 0.64, 0.55),
+    _BoneSegment3D(9, 10, 0.68, 0.58),
+    _BoneSegment3D(10, 11, 0.58, 0.48),
+    _BoneSegment3D(11, 12, 0.48, 0.40),
     // Ring
-    _BoneSegment3D(13, 14, 0.84, 0.72),
-    _BoneSegment3D(14, 15, 0.70, 0.60),
-    _BoneSegment3D(15, 16, 0.58, 0.50),
+    _BoneSegment3D(13, 14, 0.62, 0.52),
+    _BoneSegment3D(14, 15, 0.52, 0.44),
+    _BoneSegment3D(15, 16, 0.44, 0.36),
     // Pinky
-    _BoneSegment3D(17, 18, 0.76, 0.64),
-    _BoneSegment3D(18, 19, 0.62, 0.54),
-    _BoneSegment3D(19, 20, 0.52, 0.44),
+    _BoneSegment3D(17, 18, 0.54, 0.46),
+    _BoneSegment3D(18, 19, 0.46, 0.38),
+    _BoneSegment3D(19, 20, 0.38, 0.32),
   ];
 
   static const Set<int> _tipNodes = {4, 8, 12, 16, 20};
@@ -220,12 +220,12 @@ class Hand3DMeshPainter extends CustomPainter {
     final palmLen = math.max(18.0, (middleMcp - wrist).distance);
     final palmWidth = math.max(14.0, (pinkyMcp - indexMcp).distance);
     final unitRadius =
-        ((palmLen * 0.145) + (palmWidth * 0.19)).clamp(4.2, 22.0);
+        ((palmLen * 0.060) + (palmWidth * 0.078)).clamp(2.4, 8.5);
 
     final (hiCol, baseCol, shdCol, rimCol) = _handColors(handIndex);
 
     // 1. Fast 3D Palm Cushion (solid passes without expensive MaskFilter/shader churn)
-    final palmPath = _buildSmoothPalmPath(pts, padding: unitRadius * 0.72);
+    final palmPath = _buildSmoothPalmPath(pts, padding: unitRadius * 0.28);
     final shadowShift = Offset(unitRadius * 0.18, unitRadius * 0.25);
 
     canvas.save();
@@ -252,7 +252,7 @@ class Hand3DMeshPainter extends CustomPainter {
       Paint()
         ..color = hiCol.withValues(alpha: (0.45 * opacity).clamp(0.0, 1.0))
         ..style = PaintingStyle.stroke
-        ..strokeWidth = unitRadius * 0.55
+        ..strokeWidth = unitRadius * 0.35
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
@@ -262,7 +262,7 @@ class Hand3DMeshPainter extends CustomPainter {
       Paint()
         ..color = rimCol.withValues(alpha: (0.45 * opacity).clamp(0.0, 1.0))
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
+        ..strokeWidth = 1.0,
     );
 
     // Thumb base web cushion (0 -> 1 -> 2)
@@ -270,8 +270,8 @@ class Hand3DMeshPainter extends CustomPainter {
       canvas: canvas,
       pA: pts[0],
       pB: pts[1],
-      rA: unitRadius * 1.15,
-      rB: unitRadius * 1.05,
+      rA: unitRadius * 0.78,
+      rB: unitRadius * 0.72,
       lightFactor: 0.72,
       hiCol: hiCol,
       baseCol: baseCol,
@@ -324,7 +324,7 @@ class Hand3DMeshPainter extends CustomPainter {
 
     if (handednessLabel.isNotEmpty) {
       final letter = handednessLabel == 'Left' ? 'L' : 'R';
-      final badgeR = math.max(9.0, unitRadius * 1.05);
+      final badgeR = (unitRadius * 1.15).clamp(8.0, 12.0);
       canvas.drawCircle(
         wrist,
         badgeR,
@@ -477,7 +477,7 @@ class Hand3DMeshPainter extends CustomPainter {
       Paint()
         ..color = rimCol.withValues(alpha: (0.36 * opacity).clamp(0.0, 0.7))
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.25,
+        ..strokeWidth = 1.0,
     );
   }
 

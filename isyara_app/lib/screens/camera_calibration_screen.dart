@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/recognition_models.dart';
+import '../services/screen_wakelock_service.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
@@ -34,6 +35,7 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
   bool _isStreaming = false;
   bool _swapHandedness = false;
   bool _saving = false;
+  bool _wakelockHeld = false;
 
   List<List<HandLandmark3D>> _hands3D = const [];
   List<String> _handedness = const [];
@@ -87,7 +89,7 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
 
       final controller = CameraController(
         front,
-        ResolutionPreset.low,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
@@ -100,6 +102,10 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
+      if (!_wakelockHeld) {
+        _wakelockHeld = true;
+        unawaited(ScreenWakelockService.acquireCameraWakelock());
+      }
 
       try {
         await controller.startImageStream((image) {
@@ -160,6 +166,10 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
 
   @override
   void dispose() {
+    if (_wakelockHeld) {
+      _wakelockHeld = false;
+      unawaited(ScreenWakelockService.releaseCameraWakelock());
+    }
     _landmarkSub?.cancel();
     _service.clearBuffer();
     final controller = _cameraController;

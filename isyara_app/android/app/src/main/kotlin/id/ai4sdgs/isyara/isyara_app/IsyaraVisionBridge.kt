@@ -87,9 +87,9 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         val opts = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(baseBuilder.build())
             .setNumHands(2)
-            .setMinHandDetectionConfidence(0.40f)
-            .setMinHandPresenceConfidence(0.40f)
-            .setMinTrackingConfidence(0.35f)
+            .setMinHandDetectionConfidence(0.25f)
+            .setMinHandPresenceConfidence(0.25f)
+            .setMinTrackingConfidence(0.25f)
             .setRunningMode(RunningMode.VIDEO)
             .build()
         return HandLandmarker.createFromOptions(context, opts)
@@ -133,23 +133,9 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         }
         executor.execute {
             try {
-                handLandmarker = try {
-                    createHandLandmarker(useGpu = true)
-                } catch (_: Throwable) {
-                    createHandLandmarker(useGpu = false)
-                }
-
-                poseLandmarker = try {
-                    createPoseLandmarker(useGpu = true)
-                } catch (_: Throwable) {
-                    createPoseLandmarker(useGpu = false)
-                }
-
-                faceLandmarker = try {
-                    createFaceLandmarker(useGpu = true)
-                } catch (_: Throwable) {
-                    createFaceLandmarker(useGpu = false)
-                }
+                handLandmarker = createHandLandmarker(useGpu = false)
+                poseLandmarker = createPoseLandmarker(useGpu = false)
+                faceLandmarker = createFaceLandmarker(useGpu = false)
 
                 isInitialized = true
                 mainHandler.post { result.success(true) }
@@ -445,7 +431,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
     }
 
     /**
-     * Precomputed LUT integer YUV_420_888 -> upright downscaled ARGB Bitmap (max 224px).
+     * Precomputed LUT integer YUV_420_888 -> upright downscaled ARGB Bitmap (max 320px).
      * Eliminates per-pixel floating-point math, NV21 copy, JPEG compression, and Bitmap copy.
      */
     private fun yuv420ToRotatedRgbBitmap(
@@ -467,7 +453,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
             val uprightW = if (normRot == 90 || normRot == 270) srcH else srcW
             val uprightH = if (normRot == 90 || normRot == 270) srcW else srcH
             val maxSide = maxOf(uprightW, uprightH).coerceAtLeast(1)
-            val scale = if (maxSide > 224) 224.0 / maxSide else 1.0
+            val scale = if (maxSide > 320) 320.0 / maxSide else 1.0
             cachedDstW = maxOf(2, (uprightW * scale).toInt() and 0x7FFFFFFE)
             cachedDstH = maxOf(2, (uprightH * scale).toInt() and 0x7FFFFFFE)
             val total = cachedDstW * cachedDstH

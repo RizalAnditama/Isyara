@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../models/bisindo_word.dart';
 import '../models/recognition_models.dart';
+import '../services/screen_wakelock_service.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
@@ -39,6 +40,7 @@ class _LessonAiCameraPracticeScreenState
   CameraController? _cameraController;
   bool _cameraReady = false;
   bool _isStreaming = false;
+  bool _wakelockHeld = false;
   bool _showSkeleton = true;
   bool _isCompleting = false;
   bool _showingInlineTutorial = false;
@@ -128,7 +130,7 @@ class _LessonAiCameraPracticeScreenState
 
       final controller = CameraController(
         front,
-        ResolutionPreset.low,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
@@ -141,6 +143,7 @@ class _LessonAiCameraPracticeScreenState
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
+      _acquireWakelock();
       await _startImageStream(controller, front.sensorOrientation,
           front.lensDirection == CameraLensDirection.front);
     } catch (_) {
@@ -169,7 +172,20 @@ class _LessonAiCameraPracticeScreenState
     }
   }
 
+  void _acquireWakelock() {
+    if (_wakelockHeld) return;
+    _wakelockHeld = true;
+    unawaited(ScreenWakelockService.acquireCameraWakelock());
+  }
+
+  void _releaseWakelock() {
+    if (!_wakelockHeld) return;
+    _wakelockHeld = false;
+    unawaited(ScreenWakelockService.releaseCameraWakelock());
+  }
+
   Future<void> _pauseStreamForTutorial() async {
+    _releaseWakelock();
     final controller = _cameraController;
     if (controller != null && _isStreaming) {
       try {
@@ -193,6 +209,7 @@ class _LessonAiCameraPracticeScreenState
     if (_cameraController == null) {
       unawaited(_initFrontCamera());
     } else {
+      _acquireWakelock();
       final cam = _cameraController!.description;
       unawaited(_startImageStream(
         _cameraController!,
@@ -251,6 +268,7 @@ class _LessonAiCameraPracticeScreenState
 
   @override
   void dispose() {
+    _releaseWakelock();
     _guideController.dispose();
     _resultSub?.cancel();
     _feedbackSub?.cancel();

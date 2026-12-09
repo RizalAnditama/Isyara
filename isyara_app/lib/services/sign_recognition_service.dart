@@ -100,6 +100,7 @@ class SignRecognitionService {
   static const MethodChannel _visionChannel = MethodChannel('isyara/vision');
   static const int _modelWindowFrames = 30;
   static const int _featureDim = 144;
+  static const Set<String> _holdFriendlyWords = {'saya', 'ibu', 'ayah'};
 
   final FastDtwEngine _fastDtw = const FastDtwEngine();
 
@@ -655,6 +656,32 @@ class SignRecognitionService {
     double scorePose(List<HandLandmark3D> hand, HandPoseType pose) {
       final scores = _estimateFingerExtensionScores(hand);
       final expected = Hand3DKinematics.expectedFingersForPose(pose);
+
+      if (pose == HandPoseType.pointIndex) {
+        final maxOther = math.max(scores[2], math.max(scores[3], scores[4]));
+        final indexExt = ((scores[1] - 0.25) / 0.42).clamp(0.0, 1.0);
+        final indexDom = ((scores[1] - maxOther + 0.05) / 0.30).clamp(0.0, 1.0);
+        final indexMatch = math.max(indexExt, indexDom);
+        final thumbMatch = ((0.88 - scores[0]) / 0.45).clamp(0.4, 1.0);
+        final mMatch = ((0.72 - scores[2]) / 0.40).clamp(0.0, 1.0);
+        final rMatch = ((0.72 - scores[3]) / 0.40).clamp(0.0, 1.0);
+        final pMatch = ((0.72 - scores[4]) / 0.40).clamp(0.0, 1.0);
+        var ratio = thumbMatch * 0.05 +
+            indexMatch * 0.38 +
+            mMatch * 0.19 +
+            rMatch * 0.19 +
+            pMatch * 0.19;
+        var contradictionCount = 0;
+        if (indexMatch < 0.35) contradictionCount++;
+        if (mMatch < 0.35) contradictionCount++;
+        if (rMatch < 0.35) contradictionCount++;
+        if (pMatch < 0.35) contradictionCount++;
+        if (contradictionCount >= 2) {
+          ratio *= 0.55;
+        }
+        return ratio.clamp(0.0, 1.0);
+      }
+
       const weights = [0.12, 0.22, 0.22, 0.22, 0.22];
       var ratio = 0.0;
       var contradictionCount = 0;
@@ -952,11 +979,16 @@ class SignRecognitionService {
     for (var i = 1; i < rightTrack.length; i++) {
       travelDist += (rightTrack[i] - rightTrack[i - 1]).distance;
     }
-    final motionOk = travelDist >= 0.065 || motionEnergy >= 0.014;
+    final isHoldFriendly = _holdFriendlyWords.contains(target.id);
+    final motionOk = isHoldFriendly
+        ? (travelDist >= 0.020 || motionEnergy >= 0.006 || corridorScore >= 0.75)
+        : (travelDist >= 0.065 || motionEnergy >= 0.014);
     final double motionScore;
-    if (travelDist >= 0.065) {
+    if (travelDist >= (isHoldFriendly ? 0.020 : 0.065) ||
+        (isHoldFriendly && corridorScore >= 0.75)) {
       motionScore = 1.0;
-    } else if (travelDist >= 0.035 || motionEnergy >= 0.010) {
+    } else if (travelDist >= (isHoldFriendly ? 0.010 : 0.035) ||
+        motionEnergy >= (isHoldFriendly ? 0.005 : 0.010)) {
       motionScore = 0.60;
     } else {
       motionScore = 0.20;
@@ -964,7 +996,9 @@ class SignRecognitionService {
 
     var dirScore = 1.0;
     var dirReversed = false;
-    if (target.trajectoryPoints.length >= 2 && !target.curvedTrajectory) {
+    if (!isHoldFriendly &&
+        target.trajectoryPoints.length >= 2 &&
+        !target.curvedTrajectory) {
       final expectedDelta =
           target.trajectoryPoints.last - target.trajectoryPoints.first;
       final expLen = expectedDelta.distance;
@@ -1318,20 +1352,6 @@ class SignRecognitionService {
       final handCountGate =
           (sufficientHandFrames / _frameBuffer.length) >= 0.80;
 
-      final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
-      var wristTravel = 0.0;
-      for (var i = 1; i < _frameBuffer.length; i++) {
-        final prev = _frameBuffer[i - 1].hands3D;
-        final curr = _frameBuffer[i].hands3D;
-        if (prev.isNotEmpty &&
-            prev.first.isNotEmpty &&
-            curr.isNotEmpty &&
-            curr.first.isNotEmpty) {
-          wristTravel += (curr.first[0].offset - prev.first[0].offset).distance;
-        }
-      }
-      final hasMotion = wristTravel >= 0.065 || motionEnergy > 0.012;
-
       double avgHandshape = 0.0;
       double meanWindowAcc = 0.0;
       double windowBestZone = _windowBestZoneScore;
@@ -1347,6 +1367,23 @@ class SignRecognitionService {
         meanWindowAcc /= _recentFrameMetrics.length;
       }
 
+      final isHoldFriendly = _holdFriendlyWords.contains(target.id);
+      final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
+      var wristTravel = 0.0;
+      for (var i = 1; i < _frameBuffer.length; i++) {
+        final prev = _frameBuffer[i - 1].hands3D;
+        final curr = _frameBuffer[i].hands3D;
+        if (prev.isNotEmpty &&
+            prev.first.isNotEmpty &&
+            curr.isNotEmpty &&
+            curr.first.isNotEmpty) {
+          wristTravel += (curr.first[0].offset - prev.first[0].offset).distance;
+        }
+      }
+      final hasMotion = wristTravel >= (isHoldFriendly ? 0.020 : 0.065) ||
+          motionEnergy > (isHoldFriendly ? 0.006 : 0.012) ||
+          (isHoldFriendly && avgHandshape >= 0.68 && windowBestZone >= 0.70);
+
       var nmmOk = true;
       final latestSignal = _frameBuffer.last.nmmSignal;
       if (target.expectedNmm == NmmMarker.question) {
@@ -1358,7 +1395,8 @@ class SignRecognitionService {
 
       final handshapeGate = avgHandshape >= 0.72;
       final zoneGate = windowBestZone >= 0.65;
-      final trajectoryGate = windowBestTraj >= 0.60 && hasMotion;
+      final trajectoryGate =
+          windowBestTraj >= (isHoldFriendly ? 0.55 : 0.60) && hasMotion;
       final allGatesOk =
           handCountGate && handshapeGate && zoneGate && trajectoryGate && nmmOk;
 

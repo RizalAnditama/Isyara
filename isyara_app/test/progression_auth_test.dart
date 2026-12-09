@@ -399,11 +399,28 @@ void main() {
       expect(bytes.sublist(0, 4), [0x67, 0x6C, 0x54, 0x46]);
 
       expect(File('assets/3d/isyara_hand_rigged.glb').existsSync(), isFalse);
-      for (final word in BisindoCurriculum.allWords) {
+      final withVideo = BisindoCurriculum.allWords
+          .where((w) => w.youtubeVideoId != null && w.youtubeVideoId!.isNotEmpty)
+          .toList();
+      expect(withVideo.length, 11);
+      final ids = withVideo.map((w) => w.youtubeVideoId!).toList();
+      expect(ids.toSet().length, ids.length);
+      expect(BisindoCurriculum.findById('ayah').youtubeVideoId, '-xeL9SVqouw');
+      for (final nullWordId in [
+        'permisi',
+        'tolong',
+        'saya',
+        'teman',
+        'keluarga',
+        'nama',
+        'belajar',
+        'cari',
+        'berangkat',
+      ]) {
         expect(
-          word.youtubeVideoId != null && word.youtubeVideoId!.isNotEmpty,
-          isTrue,
-          reason: 'Missing youtubeVideoId for ${word.id}',
+          BisindoCurriculum.findById(nullWordId).youtubeVideoId,
+          isNull,
+          reason: '$nullWordId must not point to an unrelated compilation video',
         );
       }
     });
@@ -663,6 +680,45 @@ void main() {
       expect(validResults.last.evaluation, SignEvaluation.correct);
       await validSub.cancel();
       await validService.dispose();
+
+      // Case D: Hold-friendly "Saya" steady pointing-at-chest passes even with minimal wrist travel
+      final sayaService = SignRecognitionService();
+      sayaService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('saya'),
+      );
+      final sayaResults = <SignRecognitionResult>[];
+      final sayaSub = sayaService.resultStream.listen(sayaResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.pointIndex,
+          wristAnchor: Offset(0.52 - 0.0012 * i, 0.62),
+          isRightHand: true,
+          pitch: -0.55,
+          yaw: 0.75,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await sayaService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 4000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(sayaResults, isNotEmpty);
+      expect(sayaResults.last.evaluation, SignEvaluation.correct);
+      await sayaSub.cancel();
+      await sayaService.dispose();
     });
   });
 }

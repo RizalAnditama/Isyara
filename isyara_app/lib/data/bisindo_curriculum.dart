@@ -72,7 +72,6 @@ class BisindoCurriculum {
       iconKey: 'pan_tool',
       trajectoryPoints: [Offset(0.32, 0.62), Offset(0.50, 0.52), Offset(0.70, 0.48)],
       curvedTrajectory: true,
-      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Rapatkan kelima jari dengan posisi telapak miring di samping tubuh.',
         'Ayunkan perlahan melengkung ke arah depan dengan sikap sopan.',
@@ -91,7 +90,6 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.56, 0.66), Offset(0.56, 0.50), Offset(0.56, 0.36)],
       secondaryTrajectoryPoints: [Offset(0.42, 0.70), Offset(0.42, 0.54), Offset(0.42, 0.40)],
       curvedTrajectory: false,
-      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Buka telapak tangan kiri menghadap atas sebagai alas di depan dada.',
         'Kepalkan tangan kanan dan tumpangkan di atas telapak tangan kiri.',
@@ -132,7 +130,6 @@ class BisindoCurriculum {
       iconKey: 'person',
       trajectoryPoints: [Offset(0.62, 0.55), Offset(0.54, 0.56), Offset(0.48, 0.58)],
       curvedTrajectory: false,
-      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Acungkan jari telunjuk tangan kanan, tekuk jari lainnya.',
         'Tarik lurus mengarah tepat ke tengah dada sendiri.',
@@ -151,7 +148,6 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.64, 0.54), Offset(0.54, 0.50), Offset(0.58, 0.58)],
       secondaryTrajectoryPoints: [Offset(0.36, 0.54), Offset(0.46, 0.58), Offset(0.42, 0.50)],
       curvedTrajectory: true,
-      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Tekuk kedua jari telunjuk kanan dan kiri membentuk kait.',
         'Tautkan kedua telunjuk di depan dada lalu putar posisi atas-bawah bergantian.',
@@ -170,7 +166,6 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.54, 0.52), Offset(0.72, 0.56), Offset(0.56, 0.66)],
       secondaryTrajectoryPoints: [Offset(0.46, 0.52), Offset(0.28, 0.56), Offset(0.44, 0.66)],
       curvedTrajectory: true,
-      youtubeVideoId: 'eY7-QC3ik9o',
       steps: [
         'Bentuk huruf C dengan kedua tangan sejajar di depan dada.',
         'Gerakkan kedua tangan melebar keluar melingkar hingga saling bertemu di depan.',
@@ -206,7 +201,7 @@ class BisindoCurriculum {
       iconKey: 'face_6',
       trajectoryPoints: [Offset(0.58, 0.45), Offset(0.52, 0.34), Offset(0.48, 0.26)],
       curvedTrajectory: true,
-      youtubeVideoId: 'eY7-QC3ik9o',
+      youtubeVideoId: '-xeL9SVqouw',
       steps: [
         'Buka kelima jari tangan kanan selebar-lebarnya.',
         'Sentuhkan ibu jari di area dahi dengan jari lain mengarah ke atas.',
@@ -225,7 +220,6 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.64, 0.48), Offset(0.54, 0.56), Offset(0.60, 0.48)],
       secondaryTrajectoryPoints: [Offset(0.38, 0.58), Offset(0.46, 0.58)],
       curvedTrajectory: true,
-      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Luruskan jari telunjuk dan jari tengah pada kedua tangan.',
         'Ketukkan jari kanan menyilang di atas jari kiri dua kali.',
@@ -244,7 +238,6 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.54, 0.64), Offset(0.56, 0.46), Offset(0.54, 0.28)],
       secondaryTrajectoryPoints: [Offset(0.36, 0.66), Offset(0.44, 0.66)],
       curvedTrajectory: false,
-      youtubeVideoId: 'B14w8GYVxjg',
       steps: [
         'Buka telapak tangan kiri menghadap atas sebagai buku di depan dada.',
         'Ambil gerakan dari telapak kiri dengan tangan kanan lalu kuncupkan jari.',
@@ -344,7 +337,6 @@ class BisindoCurriculum {
       iconKey: 'search',
       trajectoryPoints: [Offset(0.42, 0.42), Offset(0.58, 0.36), Offset(0.58, 0.52), Offset(0.42, 0.42)],
       curvedTrajectory: true,
-      youtubeVideoId: 'p_gC6DPAuhs',
       steps: [
         'Lengkungkan jari tangan kanan membentuk huruf C di depan wajah.',
         'Putar perlahan membentuk lingkaran seolah melihat melalui kaca pembesar.',
@@ -362,7 +354,6 @@ class BisindoCurriculum {
       iconKey: 'directions_transit',
       trajectoryPoints: [Offset(0.40, 0.60), Offset(0.55, 0.52), Offset(0.72, 0.44)],
       curvedTrajectory: false,
-      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Rapatkan telapak tangan kanan tegak di depan dada/pinggang.',
         'Dorong telapak lurus dan tegas maju ke arah depan.',

@@ -6,6 +6,7 @@ import '../screens/auth_screen.dart';
 import '../screens/boss_level_ai_roleplay_screen.dart';
 import '../screens/camera_calibration_screen.dart';
 import '../screens/complete_profile_screen.dart';
+import '../screens/feelsound_demo_screen.dart';
 import '../screens/feelsound_musik_taktil_screen.dart';
 import '../screens/feelsound_radar_musik_taktil_screen.dart';
 import '../screens/kamus_dialek_pribadi_screen.dart';
@@ -63,6 +64,8 @@ class AppRouter {
         return _page(const KamusDialekPribadiScreen(), settings);
       case '/feelsound':
         return _page(const FeelSoundRadarScreen(), settings);
+      case '/feelsound-demo':
+        return _page(const FeelSoundDemoScreen(), settings);
       case '/musik-taktil':
         return _page(const FeelSoundMusikTaktilScreen(), settings);
       case '/aksesibilitas':

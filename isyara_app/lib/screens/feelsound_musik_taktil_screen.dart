@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../models/feelsound_models.dart';
@@ -17,46 +20,106 @@ class FeelSoundMusikTaktilScreen extends StatefulWidget {
 
 class _FeelSoundMusikTaktilScreenState
     extends State<FeelSoundMusikTaktilScreen> {
-  static const List<String> _beatStyles = ['Pop', 'Lo-Fi', 'Klasik'];
+  static const List<String> _focusModes = [
+    'Semua Suara',
+    'Bass & Ketukan',
+    'Suara & Vokal',
+  ];
 
-  late String _selectedBeatStyle;
+  late FeelSoundService _feelSound;
+  late String _selectedFocusMode;
+  late double _sensitivity;
+  bool _isListening = false;
+  bool _ambientActive = false;
+  bool _startedByThisScreen = false;
 
   @override
   void initState() {
     super.initState();
-    final feelSound = context.read<FeelSoundService>();
+    _feelSound = context.read<FeelSoundService>();
     final appState = context.read<AppState>();
-    _selectedBeatStyle = feelSound.beatStyle;
-    feelSound.setHapticEnabled(appState.settings.hapticEnabled);
-    if (feelSound.isConductiveEqEnabled !=
+    _selectedFocusMode = _feelSound.tactileFocusMode;
+    _sensitivity = _feelSound.tactileSensitivity;
+    _isListening = _feelSound.isListening;
+    _ambientActive = _feelSound.isAmbientTactileMode;
+    _feelSound.setHapticEnabled(appState.settings.hapticEnabled);
+    if (_feelSound.isConductiveEqEnabled !=
         appState.settings.conductiveEqEnabled) {
-      feelSound.setConductiveEq(appState.settings.conductiveEqEnabled);
+      _feelSound.setConductiveEq(appState.settings.conductiveEqEnabled);
     }
   }
 
-  void _selectBeatStyle(String style) {
-    final feelSound = context.read<FeelSoundService>();
-    feelSound.setBeatStyle(style);
+  void _selectFocusMode(String mode) {
+    _feelSound.setTactileFocusMode(mode);
     setState(() {
-      _selectedBeatStyle = style;
+      _selectedFocusMode = mode;
+    });
+  }
+
+  void _updateSensitivity(double value) {
+    _feelSound.setTactileSensitivity(value);
+    setState(() {
+      _sensitivity = value;
     });
   }
 
   Future<void> _toggleConductiveEq(bool enabled) async {
-    final feelSound = context.read<FeelSoundService>();
     final appState = context.read<AppState>();
-    await feelSound.setConductiveEq(enabled);
+    await _feelSound.setConductiveEq(enabled);
     await appState.updateSettings(
       appState.settings.copyWith(conductiveEqEnabled: enabled),
     );
+  }
+
+  Future<void> _toggleAmbientTactile() async {
+    if (_isListening && _ambientActive) {
+      _feelSound.setAmbientTactileMode(false);
+      await _feelSound.stopListening();
+      _startedByThisScreen = false;
+      if (!mounted) return;
+      setState(() {
+        _ambientActive = false;
+        _isListening = false;
+      });
+      return;
+    }
+
+    var granted = true;
+    try {
+      final status = await Permission.microphone.request();
+      granted = status.isGranted;
+    } catch (_) {
+      granted = true;
+    }
+    if (!granted) return;
+
+    _feelSound.setAmbientTactileMode(true);
+    _startedByThisScreen = !_feelSound.isListening;
+    await _feelSound.startListening();
+    if (!mounted) return;
+    setState(() {
+      _ambientActive = _feelSound.isAmbientTactileMode;
+      _isListening = _feelSound.isListening;
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_ambientActive) {
+      _feelSound.setAmbientTactileMode(false);
+    }
+    if (_startedByThisScreen && _feelSound.isListening) {
+      unawaited(_feelSound.stopListening());
+    }
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
-    final feelSound = context.read<FeelSoundService>();
-    feelSound.setHapticEnabled(appState.settings.hapticEnabled);
+    _feelSound.setHapticEnabled(appState.settings.hapticEnabled);
+    final isRunning = _isListening && _ambientActive;
 
     return Scaffold(
       backgroundColor: p.surface,
@@ -93,9 +156,11 @@ class _FeelSoundMusikTaktilScreenState
                   children: [
                     _buildModeSwitcher(p),
                     const SizedBox(height: 16),
-                    _buildEqualizerCard(p, feelSound),
+                    _buildEqualizerCard(p, isRunning),
                     const SizedBox(height: 16),
-                    _buildBeatStyleSelector(p),
+                    _buildFocusModeSelector(p),
+                    const SizedBox(height: 16),
+                    _buildSensitivityCard(p),
                     const SizedBox(height: 16),
                     _buildConductiveEqRow(
                       p,
@@ -109,13 +174,13 @@ class _FeelSoundMusikTaktilScreenState
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: IsyaraTactileButton(
-                label: 'Rasakan Getaran',
-                icon: Icons.vibration_rounded,
-                backgroundColor: p.primary,
-                shadowColor: p.primaryShadow,
-                textColor: p.onPrimary,
+                label: isRunning ? 'Hentikan Suara Taktil' : 'Mulai Suara Taktil',
+                icon: isRunning ? Icons.vibration_rounded : Icons.mic_rounded,
+                backgroundColor: isRunning ? p.error : p.primary,
+                shadowColor: isRunning ? p.errorShadow : p.primaryShadow,
+                textColor: isRunning ? p.onError : p.onPrimary,
                 fullWidth: true,
-                onPressed: () => feelSound.triggerMusicTestPulse(),
+                onPressed: _toggleAmbientTactile,
               ),
             ),
           ],
@@ -169,7 +234,7 @@ class _FeelSoundMusikTaktilScreenState
             child: Semantics(
               button: true,
               selected: true,
-              label: 'Musik Taktil aktif',
+              label: 'Suara Taktil aktif',
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 alignment: Alignment.center,
@@ -187,7 +252,7 @@ class _FeelSoundMusikTaktilScreenState
                   ],
                 ),
                 child: Text(
-                  'MUSIK TAKTIL',
+                  'SUARA TAKTIL',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Nunito',
@@ -204,10 +269,7 @@ class _FeelSoundMusikTaktilScreenState
     );
   }
 
-  Widget _buildEqualizerCard(
-    IsyaraPalette p,
-    FeelSoundService feelSound,
-  ) {
+  Widget _buildEqualizerCard(IsyaraPalette p, bool isRunning) {
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final barColors = [
       p.primaryBright,
@@ -222,28 +284,45 @@ class _FeelSoundMusikTaktilScreenState
     return IsyaraCard(
       padding: const EdgeInsets.all(20),
       child: StreamBuilder<MusicSpectrumFrame>(
-        stream: feelSound.musicStream,
+        stream: _feelSound.musicStream,
         initialData: MusicSpectrumFrame.idle,
         builder: (context, snapshot) {
           final frame = snapshot.data ?? MusicSpectrumFrame.idle;
           final energies = frame.bandEnergies.length >= 7
               ? frame.bandEnergies
               : MusicSpectrumFrame.idle.bandEnergies;
+          final intensityPct = (frame.subBassEnergy * 100).round().clamp(0, 100);
 
           return Column(
             children: [
-              Text(
-                'SUB-BASS 20–250 HZ',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
-                  color: p.beetle,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'SPEKTRUM SUARA SEKITAR',
+                      style: TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                        color: p.beetle,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Intensitas $intensityPct%',
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: isRunning ? p.primary : p.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               ExcludeSemantics(
                 child: SizedBox(
                   height: 128,
@@ -277,10 +356,13 @@ class _FeelSoundMusikTaktilScreenState
               ),
               const SizedBox(height: 16),
               Text(
-                'Ritme Bass Aktif',
+                isRunning
+                    ? 'Aktif • Mengubah suara sekitar ke getaran'
+                    : 'Siaga • Ketuk Mulai untuk dengar sekitar',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: p.onSurface,
+                      fontWeight: FontWeight.w800,
                     ),
               ),
             ],
@@ -290,26 +372,26 @@ class _FeelSoundMusikTaktilScreenState
     );
   }
 
-  Widget _buildBeatStyleSelector(IsyaraPalette p) {
+  Widget _buildFocusModeSelector(IsyaraPalette p) {
     return Row(
-      children: List.generate(_beatStyles.length, (i) {
-        final style = _beatStyles[i];
-        final selected = _selectedBeatStyle == style;
+      children: List.generate(_focusModes.length, (i) {
+        final mode = _focusModes[i];
+        final selected = _selectedFocusMode == mode;
         return Expanded(
           child: Padding(
-            padding: EdgeInsets.only(right: i < _beatStyles.length - 1 ? 8 : 0),
+            padding: EdgeInsets.only(right: i < _focusModes.length - 1 ? 8 : 0),
             child: Semantics(
               button: true,
               selected: selected,
-              label: style,
+              label: mode,
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => _selectBeatStyle(style),
+                onTap: () => _selectFocusMode(mode),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 6,
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
@@ -328,13 +410,13 @@ class _FeelSoundMusikTaktilScreenState
                     ],
                   ),
                   child: Text(
-                    style,
+                    mode,
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Nunito',
-                      fontSize: 14,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: selected ? p.onSecondary : p.onSurface,
                     ),
@@ -345,6 +427,46 @@ class _FeelSoundMusikTaktilScreenState
           ),
         );
       }),
+    );
+  }
+
+  Widget _buildSensitivityCard(IsyaraPalette p) {
+    return IsyaraCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Sensitivitas Getaran',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: p.onSurface,
+                    ),
+              ),
+              Text(
+                '${(_sensitivity * 100).round()}%',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: p.secondary,
+                ),
+              ),
+            ],
+          ),
+          Slider(
+            value: _sensitivity,
+            min: 0.2,
+            max: 1.0,
+            divisions: 8,
+            activeColor: p.primaryBright,
+            onChanged: _updateSensitivity,
+          ),
+        ],
+      ),
     );
   }
 

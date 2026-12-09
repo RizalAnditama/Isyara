@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../models/bisindo_word.dart';
+import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import 'rigged_hand_3d_viewer.dart';
 
@@ -104,16 +106,81 @@ class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
     if (vid == null || vid.isEmpty) {
       return Container(
         height: widget.height,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
           color: p.surfaceContainer,
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: p.outline, width: 2),
         ),
         alignment: Alignment.center,
-        child: Text(
-          'Video belum tersedia untuk ${widget.word.label}',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: p.onSurfaceVariant,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.videocam_off_rounded,
+              size: 36,
+              color: p.onSurfaceVariant,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Video manusia BISINDO untuk "${widget.word.label}" belum tersedia',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: p.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              button: true,
+              label: 'Gunakan Avatar 3D',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  try {
+                    final appState = context.read<AppState>();
+                    appState.updateSettings(
+                      appState.settings.copyWith(demoVariant: 'avatar_3d'),
+                    );
+                  } catch (_) {}
+                },
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.secondary,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.secondaryShadow,
+                        offset: const Offset(0, 3),
+                        blurRadius: 0,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.view_in_ar_rounded, size: 18, color: p.onSecondary),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Gunakan Avatar 3D',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: p.onSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+            ),
+          ],
         ),
       );
     }

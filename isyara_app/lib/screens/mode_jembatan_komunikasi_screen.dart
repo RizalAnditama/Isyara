@@ -9,6 +9,7 @@ import '../data/bisindo_curriculum.dart';
 import '../models/bisindo_word.dart';
 import '../models/recognition_models.dart';
 import '../services/gloss_rewriter_service.dart';
+import '../services/screen_wakelock_service.dart';
 import '../services/sign_recognition_service.dart';
 import '../services/tts_service.dart';
 import '../state/app_state.dart';
@@ -47,6 +48,7 @@ class _ModeJembatanKomunikasiScreenState
 
   CameraController? _cameraController;
   bool _cameraReady = false;
+  bool _wakelockHeld = false;
   final List<String> _glossTokens = [];
   NmmMarker _lastNmm = NmmMarker.neutral;
   String _translatedText = '';
@@ -161,7 +163,7 @@ class _ModeJembatanKomunikasiScreenState
 
       final controller = CameraController(
         front,
-        ResolutionPreset.low,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
@@ -174,6 +176,10 @@ class _ModeJembatanKomunikasiScreenState
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
+      if (!_wakelockHeld) {
+        _wakelockHeld = true;
+        unawaited(ScreenWakelockService.acquireCameraWakelock());
+      }
 
       try {
         await controller.startImageStream((image) {
@@ -190,6 +196,10 @@ class _ModeJembatanKomunikasiScreenState
   }
 
   Future<void> _releaseCamera() async {
+    if (_wakelockHeld) {
+      _wakelockHeld = false;
+      unawaited(ScreenWakelockService.releaseCameraWakelock());
+    }
     final cam = _cameraController;
     _cameraController = null;
     if (mounted) {
@@ -209,6 +219,10 @@ class _ModeJembatanKomunikasiScreenState
 
   @override
   void dispose() {
+    if (_wakelockHeld) {
+      _wakelockHeld = false;
+      unawaited(ScreenWakelockService.releaseCameraWakelock());
+    }
     _resultSub?.cancel();
     final cam = _cameraController;
     _cameraController = null;

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../data/bisindo_curriculum.dart';
 import '../models/bisindo_word.dart';
 import '../models/recognition_models.dart';
+import '../services/screen_wakelock_service.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
@@ -37,6 +38,7 @@ class _BossLevelAiRoleplayScreenState
   CameraController? _cameraController;
   bool _cameraReady = false;
   bool _isStreaming = false;
+  bool _wakelockHeld = false;
 
   int _stepIndex = 0;
   bool _completing = false;
@@ -124,7 +126,7 @@ class _BossLevelAiRoleplayScreenState
 
       final controller = CameraController(
         front,
-        ResolutionPreset.low,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
@@ -137,6 +139,10 @@ class _BossLevelAiRoleplayScreenState
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
+      if (!_wakelockHeld) {
+        _wakelockHeld = true;
+        unawaited(ScreenWakelockService.acquireCameraWakelock());
+      }
 
       try {
         await controller.startImageStream((image) {
@@ -185,6 +191,10 @@ class _BossLevelAiRoleplayScreenState
 
   @override
   void dispose() {
+    if (_wakelockHeld) {
+      _wakelockHeld = false;
+      unawaited(ScreenWakelockService.releaseCameraWakelock());
+    }
     _guideController.dispose();
     _resultSub?.cancel();
     _feedbackSub?.cancel();

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../models/recognition_models.dart';
 import '../services/fast_dtw_engine.dart';
+import '../services/screen_wakelock_service.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
@@ -31,6 +32,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
   bool _cameraReady = false;
   bool _isRecordingTake = false;
   bool _isSaving = false;
+  bool _wakelockHeld = false;
 
   StreamSubscription<LandmarkFrame>? _landmarkSub;
   LandmarkFrame? _latestLandmark;
@@ -81,7 +83,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
       final controller = CameraController(
         front,
-        ResolutionPreset.low,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
@@ -93,6 +95,10 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
+      if (!_wakelockHeld) {
+        _wakelockHeld = true;
+        unawaited(ScreenWakelockService.acquireCameraWakelock());
+      }
 
       await controller.startImageStream((image) {
         signService.processCameraImage(
@@ -109,6 +115,10 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
   @override
   void dispose() {
+    if (_wakelockHeld) {
+      _wakelockHeld = false;
+      unawaited(ScreenWakelockService.releaseCameraWakelock());
+    }
     _landmarkSub?.cancel();
     _wordController.dispose();
     final ctrl = _cameraController;

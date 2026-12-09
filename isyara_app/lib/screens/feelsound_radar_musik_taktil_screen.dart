@@ -156,6 +156,20 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
                         _buildActiveAlertBanner(p),
                         const SizedBox(height: 16),
                         _buildRadarListCard(p, feelSound),
+                        const SizedBox(height: 16),
+                        IsyaraTactileButton(
+                          label: 'Pergi ke demo',
+                          icon: Icons.science_rounded,
+                          backgroundColor: p.surface,
+                          borderColor: p.secondary,
+                          shadowColor: p.secondaryShadow,
+                          textColor: p.secondary,
+                          fullWidth: true,
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            '/feelsound-demo',
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -269,7 +283,7 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                   child: Text(
-                    'MUSIK TAKTIL',
+                    'SUARA TAKTIL',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: 'Nunito',
@@ -368,6 +382,12 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
         icon: Icons.doorbell_rounded,
         color: p.secondary,
       ),
+      (
+        category: SoundAlertCategory.voiceCall,
+        label: 'Panggilan Suara',
+        icon: Icons.record_voice_over_rounded,
+        color: p.beetle,
+      ),
     ];
 
     return IsyaraCard(
@@ -375,53 +395,64 @@ class _FeelSoundRadarScreenState extends State<FeelSoundRadarScreen>
       child: Column(
         children: List.generate(rows.length, (i) {
           final row = rows[i];
-          final isActive = _latestEvent?.category == row.category;
+          final isEnabled = feelSound.isCategoryEnabled(row.category);
+          final isDetected = isEnabled && _latestEvent?.category == row.category;
+          final String statusText = isDetected
+              ? 'Terdeteksi'
+              : (isEnabled ? 'Siaga' : 'Mati');
+          final Color statusColor = isDetected
+              ? p.error
+              : (isEnabled ? p.primary : p.onSurfaceVariant);
+
           return Column(
             children: [
-              Semantics(
-                button: true,
-                label: row.label,
-                child: InkWell(
-                  borderRadius: BorderRadius.vertical(
-                    top: i == 0 ? const Radius.circular(18) : Radius.zero,
-                    bottom: i == rows.length - 1
-                        ? const Radius.circular(18)
-                        : Radius.zero,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
                   ),
-                  onTap: () => feelSound.emitTestAlert(row.category),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 64),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(row.icon, size: 24, color: row.color),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
+                  child: Row(
+                    children: [
+                      Icon(row.icon, size: 24, color: row.color),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
                               row.label,
                               style: Theme.of(context)
                                   .textTheme
                                   .titleMedium
                                   ?.copyWith(color: p.onSurface),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            isActive ? 'Terdeteksi' : 'Siaga',
-                            style: TextStyle(
-                              fontFamily: 'Nunito',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: isActive ? p.error : p.primary,
+                            Text(
+                              statusText,
+                              style: TextStyle(
+                                fontFamily: 'Nunito',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: statusColor,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Switch(
+                        value: isEnabled,
+                        activeThumbColor: p.onPrimary,
+                        activeTrackColor: p.primaryBright,
+                        onChanged: (enabled) {
+                          setState(() {
+                            feelSound.setCategoryEnabled(row.category, enabled);
+                          });
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ),

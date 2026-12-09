@@ -20,6 +20,7 @@ class _AudioIsolateOutput {
   final int topClassIndex;
   final double topScore;
   final double subBassEnergy;
+  final double rmsEnergy;
   final List<double> bandEnergies;
   final bool isBeatOnset;
 
@@ -27,13 +28,14 @@ class _AudioIsolateOutput {
     required this.topClassIndex,
     required this.topScore,
     required this.subBassEnergy,
+    required this.rmsEnergy,
     required this.bandEnergies,
     required this.isBeatOnset,
   });
 }
 
-/// Pure Dart 1024-point Radix-2 Cooley-Tukey FFT analyzer for Sub-Bass (20–250 Hz)
-/// and 7 visual equalizer bands. Public for unit verification.
+/// Pure Dart 1024-point Radix-2 Cooley-Tukey FFT analyzer for Sub-Bass (20–250 Hz),
+/// broadband RMS energy, and 7 visual equalizer bands. Public for unit verification.
 class FeelSoundFftAnalyzer {
   static const int fftSize = 1024;
   static const int sampleRate = 16000;
@@ -42,6 +44,7 @@ class FeelSoundFftAnalyzer {
 
   static ({
     double subBassEnergy,
+    double rmsEnergy,
     List<double> bandEnergies,
     bool isBeatOnset,
   }) analyze(List<double> samples) {
@@ -49,11 +52,16 @@ class FeelSoundFftAnalyzer {
     final im = List<double>.filled(fftSize, 0.0);
 
     final copyLen = math.min(samples.length, fftSize);
+    var sumSq = 0.0;
     for (var i = 0; i < copyLen; i++) {
+      final s = samples[i];
+      sumSq += s * s;
       // Hann window to avoid spectral leakage
       final w = 0.5 * (1.0 - math.cos((2.0 * math.pi * i) / (fftSize - 1)));
-      re[i] = samples[i] * w;
+      re[i] = s * w;
     }
+    final rms = copyLen > 0 ? math.sqrt(sumSq / copyLen) : 0.0;
+    final rmsEnergy = (rms * 4.5).clamp(0.0, 1.0);
 
     _fftInPlace(re, im);
 
@@ -105,6 +113,7 @@ class FeelSoundFftAnalyzer {
 
     return (
       subBassEnergy: subBass,
+      rmsEnergy: rmsEnergy,
       bandEnergies: bands,
       isBeatOnset: onset,
     );
@@ -232,6 +241,7 @@ void _feelsoundIsolateMain(Map<String, dynamic> initArgs) {
           topClassIndex: bestIdx,
           topScore: bestScore,
           subBassEnergy: fft.subBassEnergy,
+          rmsEnergy: fft.rmsEnergy,
           bandEnergies: fft.bandEnergies,
           isBeatOnset: fft.isBeatOnset,
         ),
@@ -261,7 +271,17 @@ class FeelSoundService {
   bool _hasAmplitudeControl = false;
   bool _hapticEnabled = true;
   bool _conductiveEqEnabled = false;
+  bool _ambientTactileMode = false;
+  String _tactileFocusMode = 'Semua Suara';
+  double _tactileSensitivity = 0.70;
   String _beatStyle = 'Pop';
+
+  final Set<SoundAlertCategory> _enabledCategories = {
+    SoundAlertCategory.sirenAlarm,
+    SoundAlertCategory.vehicleHorn,
+    SoundAlertCategory.doorbellKnock,
+    SoundAlertCategory.voiceCall,
+  };
 
   Isolate? _isolate;
   SendPort? _isolateSendPort;
@@ -283,7 +303,33 @@ class FeelSoundService {
   bool get isYamnetLoaded => _isYamnetLoaded;
   bool get hasAmplitudeControl => _hasAmplitudeControl;
   bool get isConductiveEqEnabled => _conductiveEqEnabled;
+  bool get isAmbientTactileMode => _ambientTactileMode;
+  String get tactileFocusMode => _tactileFocusMode;
+  double get tactileSensitivity => _tactileSensitivity;
   String get beatStyle => _beatStyle;
+
+  bool isCategoryEnabled(SoundAlertCategory category) =>
+      _enabledCategories.contains(category);
+
+  void setCategoryEnabled(SoundAlertCategory category, bool enabled) {
+    if (enabled) {
+      _enabledCategories.add(category);
+    } else {
+      _enabledCategories.remove(category);
+    }
+  }
+
+  void setAmbientTactileMode(bool enabled) {
+    _ambientTactileMode = enabled;
+  }
+
+  void setTactileFocusMode(String mode) {
+    _tactileFocusMode = mode;
+  }
+
+  void setTactileSensitivity(double value) {
+    _tactileSensitivity = value.clamp(0.2, 1.0);
+  }
 
   void setHapticEnabled(bool enabled) {
     _hapticEnabled = enabled;
@@ -375,37 +421,47 @@ class FeelSoundService {
     }
   }
 
-  /// Triggers semantic tactile signatures (with LRA amplitude or ERM duration fallback).
+  /// Triggers semantic tactile signatures via Android USAGE_ACCESSIBILITY native bridge (with ERM/plugin fallback).
   Future<void> triggerSemanticHaptic(SoundAlertCategory category) async {
     if (!_hapticEnabled) return;
     final now = DateTime.now();
     if (now.difference(_lastHapticAt).inMilliseconds < 60) return;
     _lastHapticAt = now;
 
+    Future<void> playPattern(List<int> pattern, List<int> intensities) async {
+      try {
+        await _audioControlChannel.invokeMethod('vibratePattern', {
+          'timings': pattern,
+          'amplitudes': intensities,
+        });
+        return;
+      } catch (_) {}
+      await Vibration.vibrate(
+        pattern: pattern,
+        intensities: _hasAmplitudeControl ? intensities : [],
+      );
+    }
+
     try {
       switch (category) {
         case SoundAlertCategory.vehicleHorn:
           // Klakson: 2 denyut pendek kuat
-          await Vibration.vibrate(
-            pattern: [0, 120, 80, 120],
-            intensities: _hasAmplitudeControl ? [0, 255, 0, 255] : [],
-          );
+          await playPattern([0, 120, 80, 120], [0, 255, 0, 255]);
         case SoundAlertCategory.sirenAlarm:
           // Sirine / Alarm Darurat: denyut panjang berulang
-          await Vibration.vibrate(
-            pattern: [0, 280, 100, 280, 100, 280],
-            intensities:
-                _hasAmplitudeControl ? [0, 255, 0, 255, 0, 255] : [],
-          );
+          await playPattern([0, 280, 100, 280, 100, 280], [0, 255, 0, 255, 0, 255]);
         case SoundAlertCategory.doorbellKnock:
           // Bel Pintu / Ketukan: 3 ketukan lembut cepat
-          await Vibration.vibrate(
-            pattern: [0, 60, 60, 60, 60, 60],
-            intensities:
-                _hasAmplitudeControl ? [0, 170, 0, 170, 0, 170] : [],
-          );
+          await playPattern([0, 60, 60, 60, 60, 60], [0, 170, 0, 170, 0, 170]);
         case SoundAlertCategory.voiceCall:
-          await Vibration.vibrate(duration: 140, amplitude: 200);
+          try {
+            await _audioControlChannel.invokeMethod('vibrateEffect', {
+              'durationMs': 140,
+              'amplitude': 200,
+            });
+          } catch (_) {
+            await Vibration.vibrate(duration: 140, amplitude: 200);
+          }
         case SoundAlertCategory.music:
           await _triggerMusicPulse(0.75);
         case SoundAlertCategory.ambientSafe:
@@ -416,7 +472,7 @@ class FeelSoundService {
     }
   }
 
-  /// Triggers a live test pulse in Music Mode (or from sub-bass beat onset).
+  /// Triggers a live test pulse in Demo / Tactile Mode.
   Future<void> triggerMusicTestPulse({double intensity = 0.85}) async {
     final bands = List<double>.generate(7, (i) {
       final base = _beatStyle == 'Pop'
@@ -433,7 +489,7 @@ class FeelSoundService {
         amplitude0to255: (intensity * 255).round().clamp(40, 255),
       ),
     );
-    await _triggerMusicPulse(intensity);
+    await _triggerAmbientHaptic(intensity, ignoreNoiseGate: true);
   }
 
   /// Emits a semantic alert for live demo / testing when user triggers "Uji Getaran"
@@ -489,11 +545,46 @@ class FeelSoundService {
     _handleNormalizedPcm(normalized);
   }
 
+  double _computeActiveTactileEnergy(
+    double subBassEnergy,
+    double rmsEnergy,
+    List<double> bandEnergies,
+  ) {
+    switch (_tactileFocusMode) {
+      case 'Bass & Ketukan':
+        return subBassEnergy.clamp(0.0, 1.0);
+      case 'Suara & Vokal':
+        if (bandEnergies.length >= 6) {
+          final midAvg =
+              (bandEnergies[3] + bandEnergies[4] + bandEnergies[5]) / 3.0;
+          return math.max(midAvg, bandEnergies[4] * 0.90).clamp(0.0, 1.0);
+        }
+        return rmsEnergy.clamp(0.0, 1.0);
+      default:
+        var peakBand = 0.0;
+        for (final b in bandEnergies) {
+          if (b > peakBand) peakBand = b;
+        }
+        return math.max(rmsEnergy, peakBand).clamp(0.0, 1.0);
+    }
+  }
+
   Future<void> _handleNormalizedPcm(List<double> pcm) async {
     final sendPort = _isolateSendPort;
     if (sendPort == null) {
       final fft = FeelSoundFftAnalyzer.analyze(pcm);
-      _publishMusicFrame(fft.subBassEnergy, fft.bandEnergies, fft.isBeatOnset);
+      final activeEnergy = _computeActiveTactileEnergy(
+        fft.subBassEnergy,
+        fft.rmsEnergy,
+        fft.bandEnergies,
+      );
+      _publishMusicFrame(activeEnergy, fft.bandEnergies, fft.isBeatOnset);
+      if (_ambientTactileMode) {
+        final noiseGate = (1.0 - _tactileSensitivity) * 0.20 + 0.035;
+        if (activeEnergy >= noiseGate) {
+          await _triggerAmbientHaptic(activeEnergy);
+        }
+      }
       return;
     }
 
@@ -502,7 +593,19 @@ class FeelSoundService {
     final out = await reply.first as _AudioIsolateOutput;
     reply.close();
 
-    _publishMusicFrame(out.subBassEnergy, out.bandEnergies, out.isBeatOnset);
+    final activeEnergy = _computeActiveTactileEnergy(
+      out.subBassEnergy,
+      out.rmsEnergy,
+      out.bandEnergies,
+    );
+    _publishMusicFrame(activeEnergy, out.bandEnergies, out.isBeatOnset);
+
+    if (_ambientTactileMode) {
+      final noiseGate = (1.0 - _tactileSensitivity) * 0.20 + 0.035;
+      if (activeEnergy >= noiseGate) {
+        await _triggerAmbientHaptic(activeEnergy);
+      }
+    }
 
     final rawLabel =
         (out.topClassIndex >= 0 && out.topClassIndex < _yamnetLabels.length)
@@ -510,7 +613,8 @@ class FeelSoundService {
             : 'Ambient';
     final category = mapYamnetLabelToCategory(rawLabel);
 
-    if (category != SoundAlertCategory.ambientSafe &&
+    if (_enabledCategories.contains(category) &&
+        category != SoundAlertCategory.ambientSafe &&
         category != SoundAlertCategory.music &&
         out.topScore >= 0.32) {
       final now = DateTime.now();
@@ -519,9 +623,45 @@ class FeelSoundService {
         _eventController.add(_buildEventForCategory(category, rawLabel, out.topScore));
         await triggerSemanticHaptic(category);
       }
-    } else if (category == SoundAlertCategory.music && out.isBeatOnset) {
+    } else if (!_ambientTactileMode &&
+        category == SoundAlertCategory.music &&
+        out.isBeatOnset) {
       await _triggerMusicPulse(out.subBassEnergy);
     }
+  }
+
+  Future<void> _triggerAmbientHaptic(
+    double energy, {
+    bool ignoreNoiseGate = false,
+  }) async {
+    if (!_hapticEnabled) return;
+    final now = DateTime.now();
+    if (now.difference(_lastHapticAt).inMilliseconds < 75) return;
+    if (!ignoreNoiseGate) {
+      final noiseGate = (1.0 - _tactileSensitivity) * 0.20 + 0.035;
+      if (energy < noiseGate) return;
+    }
+    _lastHapticAt = now;
+
+    final scaled = (energy * (0.65 + _tactileSensitivity * 0.55)).clamp(0.0, 1.0);
+    final amp = (45 + scaled * 210).round().clamp(45, 255);
+    final dur = (35 + scaled * 45).round().clamp(35, 80);
+
+    try {
+      await _audioControlChannel.invokeMethod('vibrateEffect', {
+        'durationMs': dur,
+        'amplitude': amp,
+      });
+      return;
+    } catch (_) {}
+
+    try {
+      if (_hasAmplitudeControl) {
+        await Vibration.vibrate(duration: dur, amplitude: amp);
+      } else {
+        await Vibration.vibrate(duration: dur);
+      }
+    } catch (_) {}
   }
 
   void _publishMusicFrame(

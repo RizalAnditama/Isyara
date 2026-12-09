@@ -5,8 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:isyara_app/data/bisindo_curriculum.dart';
 import 'package:isyara_app/main.dart';
+import 'package:isyara_app/router/app_router.dart';
 import 'package:isyara_app/screens/complete_profile_screen.dart';
+import 'package:isyara_app/screens/feelsound_demo_screen.dart';
 import 'package:isyara_app/screens/feelsound_musik_taktil_screen.dart';
+import 'package:isyara_app/screens/feelsound_radar_musik_taktil_screen.dart';
 import 'package:isyara_app/screens/leaderboard_screen.dart';
 import 'package:isyara_app/screens/lesson_peragaan_gerakan_screen.dart';
 import 'package:isyara_app/screens/main_shell_screen.dart';
@@ -47,6 +50,7 @@ Widget _wrapWithAppProviders({
     ],
     child: MaterialApp(
       theme: highContrast ? IsyaraTheme.highContrast() : IsyaraTheme.light(),
+      onGenerateRoute: AppRouter.onGenerateRoute,
       builder: (context, widgetChild) {
         final mq = MediaQuery.of(context);
         return MediaQuery(
@@ -209,7 +213,7 @@ void main() {
     expect(appState.settings.themeMode, 'dark');
   });
 
-  testWidgets('FeelSoundMusikTaktilScreen renders clean Stitch layout in High Contrast',
+  testWidgets('FeelSoundMusikTaktilScreen renders surrounding-sound tactile converter cleanly',
       (tester) async {
     final appState = AppState(storage: LocalStorageService());
     await appState.init();
@@ -223,9 +227,45 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('SUB-BASS 20–250 HZ'), findsOneWidget);
+    expect(find.text('SPEKTRUM SUARA SEKITAR'), findsOneWidget);
+    expect(find.text('Semua Suara'), findsOneWidget);
+    expect(find.text('Sensitivitas Getaran'), findsOneWidget);
     expect(find.text('Conductive EQ (1–3 kHz)'), findsOneWidget);
-    expect(find.text('RASAKAN GETARAN'), findsOneWidget);
+    expect(find.text('MULAI SUARA TAKTIL'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('FeelSoundRadarScreen toggles category switches without triggering Terdeteksi and opens Demo page',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        child: const FeelSoundRadarScreen(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(Switch), findsNWidgets(4));
+    expect(find.text('Terdeteksi'), findsNothing);
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump();
+    expect(find.text('Terdeteksi'), findsNothing);
+    expect(find.text('Mati'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('PERGI KE DEMO'));
+    await tester.tap(find.text('PERGI KE DEMO'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FeelSoundDemoScreen), findsOneWidget);
+    expect(find.text('Demo FeelSound'), findsOneWidget);
+    expect(find.text('UJI SIRINE & ALARM'), findsOneWidget);
+    await tester.tap(find.text('UJI SIRINE & ALARM'));
+    await tester.pump();
+    expect(find.text('Sirine & Alarm Terdeteksi'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

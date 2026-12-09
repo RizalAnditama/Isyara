@@ -11,6 +11,7 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -83,6 +84,22 @@ class IsyaraAudioBridge(private val context: Context) :
                 vibrateSingle(duration, amplitude)
                 result.success(true)
             }
+            "vibratePattern" -> {
+                val timingsRaw = call.argument<List<Number>>("timings")
+                val ampsRaw = call.argument<List<Number>>("amplitudes")
+                if (timingsRaw != null && timingsRaw.isNotEmpty()) {
+                    val timings = LongArray(timingsRaw.size) { i ->
+                        timingsRaw[i].toLong().coerceAtLeast(0L)
+                    }
+                    val amplitudes = if (ampsRaw != null && ampsRaw.size == timings.size) {
+                        IntArray(ampsRaw.size) { i -> ampsRaw[i].toInt().coerceIn(0, 255) }
+                    } else {
+                        null
+                    }
+                    vibratePattern(timings, amplitudes)
+                }
+                result.success(true)
+            }
             else -> result.notImplemented()
         }
     }
@@ -115,6 +132,16 @@ class IsyaraAudioBridge(private val context: Context) :
                     AudioFormat.ENCODING_PCM_16BIT,
                     minBuf
                 )
+                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    recorder.release()
+                    recorder = AudioRecord(
+                        MediaRecorder.AudioSource.DEFAULT,
+                        sampleRate,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                        minBuf
+                    )
+                }
                 if (recorder.state != AudioRecord.STATE_INITIALIZED) {
                     isStreaming.set(false)
                     return@Thread
@@ -251,10 +278,43 @@ class IsyaraAudioBridge(private val context: Context) :
         if (!vib.hasVibrator()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val amp = if (vib.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
-            vib.vibrate(VibrationEffect.createOneShot(durationMs, amp))
+            val effect = VibrationEffect.createOneShot(durationMs, amp)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
+                    .build()
+                vib.vibrate(effect, attrs)
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(effect)
+            }
         } else {
             @Suppress("DEPRECATION")
             vib.vibrate(durationMs)
+        }
+    }
+
+    private fun vibratePattern(timings: LongArray, amplitudes: IntArray?) {
+        val vib = getVibrator() ?: return
+        if (!vib.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val effect = if (vib.hasAmplitudeControl() && amplitudes != null) {
+                VibrationEffect.createWaveform(timings, amplitudes, -1)
+            } else {
+                VibrationEffect.createWaveform(timings, -1)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
+                    .build()
+                vib.vibrate(effect, attrs)
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(effect)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(timings, -1)
         }
     }
 
