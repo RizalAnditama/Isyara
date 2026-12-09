@@ -11,6 +11,7 @@ import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/ar_trajectory_painter.dart';
+import '../widgets/human_sign_video_player.dart';
 import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
@@ -40,16 +41,15 @@ class _LessonAiCameraPracticeScreenState
   bool _isStreaming = false;
   bool _showSkeleton = true;
   bool _isCompleting = false;
+  bool _showingInlineTutorial = false;
+  double _tutorialSpeed = 1.0;
+  bool _tutorialPlaying = true;
+  DateTime _promptStartedAt = DateTime.now();
 
-  List<List<HandLandmark3D>> _hands3D = const [];
-  List<String> _handedness = const [];
-  List<Offset> _pose2D = const [];
-  double? _frameAspectRatio;
   SignRecognitionResult? _latestResult;
   PracticeFeedback? _feedback;
   DateTime? _lastErrorHapticAt;
 
-  StreamSubscription<LandmarkFrame>? _landmarkSub;
   StreamSubscription<SignRecognitionResult>? _resultSub;
   StreamSubscription<PracticeFeedback>? _feedbackSub;
 
@@ -67,6 +67,8 @@ class _LessonAiCameraPracticeScreenState
     final appState = context.read<AppState>();
     _showSkeleton = appState.settings.skeletonOverlay;
     _queue = appState.buildPracticeSessionQueue(widget.word);
+    _showingInlineTutorial = !appState.hasSeenTutorial(_currentPrompt.word.id);
+    _promptStartedAt = DateTime.now();
 
     _service = context.read<SignRecognitionService>();
     _service.updateConfig(
@@ -77,16 +79,6 @@ class _LessonAiCameraPracticeScreenState
     );
     _service.clearBuffer();
     _service.init();
-
-    _landmarkSub = _service.landmarkStream.listen((frame) {
-      if (!mounted) return;
-      setState(() {
-        _hands3D = frame.hands3D;
-        _handedness = frame.handedness;
-        _pose2D = frame.pose2D;
-        _frameAspectRatio = frame.frameAspectRatio;
-      });
-    });
 
     _resultSub = _service.resultStream.listen((result) {
       if (!mounted) return;
@@ -114,13 +106,16 @@ class _LessonAiCameraPracticeScreenState
       });
     });
 
-    _initFrontCamera();
+    if (!_showingInlineTutorial) {
+      _initFrontCamera();
+    }
   }
 
   Future<void> _initFrontCamera() async {
+    if (_cameraController != null || _showingInlineTutorial) return;
     try {
       final cameras = await availableCameras();
-      if (!mounted) return;
+      if (!mounted || _showingInlineTutorial) return;
       if (cameras.isEmpty) {
         setState(() => _cameraReady = false);
         return;
@@ -133,58 +128,113 @@ class _LessonAiCameraPracticeScreenState
 
       final controller = CameraController(
         front,
-        ResolutionPreset.medium,
+        ResolutionPreset.low,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
 
       await controller.initialize();
-      if (!mounted) {
+      if (!mounted || _showingInlineTutorial) {
         await controller.dispose();
         return;
       }
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
-
-      try {
-        await controller.startImageStream((image) {
-          _service.processCameraImage(
-            image,
-            front.sensorOrientation,
-            isFrontCamera: front.lensDirection == CameraLensDirection.front,
-          );
-        });
-        _isStreaming = true;
-      } catch (e) {
-        debugPrint('Camera image stream skipped: $e');
-      }
+      await _startImageStream(controller, front.sensorOrientation,
+          front.lensDirection == CameraLensDirection.front);
     } catch (_) {
       if (!mounted) return;
       setState(() => _cameraReady = false);
     }
   }
 
+  Future<void> _startImageStream(
+    CameraController controller,
+    int sensorOrientation,
+    bool isFront,
+  ) async {
+    if (_isStreaming || _showingInlineTutorial) return;
+    try {
+      await controller.startImageStream((image) {
+        _service.processCameraImage(
+          image,
+          sensorOrientation,
+          isFrontCamera: isFront,
+        );
+      });
+      _isStreaming = true;
+    } catch (e) {
+      debugPrint('Camera image stream skipped: $e');
+    }
+  }
+
+  Future<void> _pauseStreamForTutorial() async {
+    final controller = _cameraController;
+    if (controller != null && _isStreaming) {
+      try {
+        await controller.stopImageStream();
+      } catch (_) {}
+      _isStreaming = false;
+    }
+  }
+
+  Future<void> _finishInlineTutorial() async {
+    final appState = context.read<AppState>();
+    await appState.markTutorialSeen(_currentPrompt.word.id);
+    if (!mounted) return;
+    setState(() {
+      _showingInlineTutorial = false;
+      _promptStartedAt = DateTime.now();
+      _latestResult = null;
+      _feedback = null;
+    });
+    _service.clearBuffer();
+    if (_cameraController == null) {
+      unawaited(_initFrontCamera());
+    } else {
+      final cam = _cameraController!.description;
+      unawaited(_startImageStream(
+        _cameraController!,
+        cam.sensorOrientation,
+        cam.lensDirection == CameraLensDirection.front,
+      ));
+    }
+  }
+
   Future<void> _completeAndContinue() async {
     if (_isCompleting) return;
     final appState = context.read<AppState>();
+    final elapsedMs =
+        DateTime.now().difference(_promptStartedAt).inMilliseconds;
+    unawaited(appState.recordAbPracticeResult(
+      variant: appState.settings.demoVariant,
+      durationMs: elapsedMs,
+    ));
+
     if (_queueIndex + 1 < _queue.length) {
       if (appState.settings.hapticEnabled) {
         HapticFeedback.selectionClick();
       }
+      final nextIndex = _queueIndex + 1;
+      final nextWord = _queue[nextIndex].word;
+      final needTutorial = !appState.hasSeenTutorial(nextWord.id);
+      if (needTutorial) {
+        await _pauseStreamForTutorial();
+      }
+      if (!mounted) return;
       setState(() {
-        _queueIndex += 1;
+        _queueIndex = nextIndex;
+        _showingInlineTutorial = needTutorial;
+        _promptStartedAt = DateTime.now();
         _latestResult = null;
         _feedback = null;
-        _hands3D = const [];
-        _handedness = const [];
-        _pose2D = const [];
       });
       _service.clearBuffer();
       _service.updateConfig(
         adaptivePace: appState.settings.adaptivePace,
         customDialects: appState.customDialects,
-        targetWord: _currentPrompt.word,
+        targetWord: nextWord,
         swapHandedness: appState.settings.swapHandedness,
       );
       return;
@@ -202,7 +252,6 @@ class _LessonAiCameraPracticeScreenState
   @override
   void dispose() {
     _guideController.dispose();
-    _landmarkSub?.cancel();
     _resultSub?.cancel();
     _feedbackSub?.cancel();
     _service.clearBuffer();
@@ -327,107 +376,215 @@ class _LessonAiCameraPracticeScreenState
               ),
             ),
 
-            // Target Prompt + Quick Tutorial Sheet Button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: RichText(
-                      text: TextSpan(
-                        style: Theme.of(context).textTheme.headlineSmall,
-                        children: [
-                          TextSpan(
-                            text: item.isReview
-                                ? 'Ulasan: '
-                                : 'Tunjukkan: ',
-                          ),
-                          TextSpan(
-                            text: currentWord.label,
-                            style: TextStyle(color: p.primary),
-                          ),
-                          if (!item.isReview)
-                            TextSpan(
-                              text:
-                                  ' (${item.attemptNumber}/${item.totalAttempts})',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: p.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
+            // Either Just-in-Time Single-Word Tutorial OR Live Camera Practice
+            if (_showingInlineTutorial) ...[
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'KOSAKATA BARU',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: p.secondary,
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IsyaraIconButton(
-                    icon: Icons.ondemand_video_rounded,
-                    semanticLabel: 'Lihat Tutorial Gerakan',
-                    backgroundColor: p.surface,
-                    iconColor: p.secondary,
-                    borderColor: p.secondary,
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      showSignTutorialSheet(context, currentWord);
-                    },
-                  ),
-                ],
-              ),
-            ),
-
-            // Unobstructed Camera Viewport + 3D Hands + Accessible Dual-Hand Path Guide
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: IsyaraCameraViewport(
-                  controller: _cameraController,
-                  isReady: _cameraReady,
-                  borderColor: viewportBorderColor,
-                  borderWidth: 4,
-                  hands3D: _hands3D,
-                  handedness: _handedness,
-                  pose2D: _pose2D,
-                  frameAspectRatio: _frameAspectRatio,
-                  showSkeleton: _showSkeleton,
-                  ghostGuideOverlay: (_showSkeleton && eval != SignEvaluation.correct)
-                      ? IgnorePointer(
-                          child: AnimatedBuilder(
-                            animation: _guideController,
-                            builder: (context, _) {
-                              return CustomPaint(
-                                painter: ArTrajectoryPainter(
-                                  trajectoryPoints:
-                                      currentWord.trajectoryPoints,
-                                  secondaryTrajectoryPoints:
-                                      currentWord.secondaryTrajectoryPoints,
-                                  progress: _guideController.value,
-                                  palette: p,
-                                  highlightWarning:
-                                      eval == SignEvaluation.retry,
-                                  curved: currentWord.curvedTrajectory,
+                      const SizedBox(height: 2),
+                      Text(
+                        currentWord.label,
+                        style: Theme.of(context).textTheme.displaySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      Builder(
+                        builder: (context) {
+                          final appState = context.watch<AppState>();
+                          final demoVariant = appState.settings.demoVariant;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              IsyaraAbDemoToggle(
+                                variant: demoVariant,
+                                onChanged: (next) => appState.updateSettings(
+                                  appState.settings.copyWith(demoVariant: next),
                                 ),
-                                child: const SizedBox.expand(),
-                              );
-                            },
-                          ),
-                        )
-                      : null,
+                              ),
+                              const SizedBox(height: 12),
+                              IsyaraCard(
+                                padding: const EdgeInsets.all(12),
+                                child: demoVariant == 'human_video'
+                                    ? HumanSignVideoPlayer(
+                                        word: currentWord,
+                                        height: 230,
+                                      )
+                                    : Column(
+                                        children: [
+                                          IsyaraSignIllustration(
+                                            key: ValueKey('inline_${currentWord.id}'),
+                                            word: currentWord,
+                                            speed: _tutorialSpeed,
+                                            isPlaying: _tutorialPlaying,
+                                            loop: true,
+                                            height: 230,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Wrap(
+                                                spacing: 8,
+                                                children: [
+                                                  for (final spd in [0.5, 1.0])
+                                                    ChoiceChip(
+                                                      label: Text('${spd.toStringAsFixed(1)}x'),
+                                                      selected: _tutorialSpeed == spd,
+                                                      onSelected: (_) => setState(
+                                                        () => _tutorialSpeed = spd,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                              IsyaraIconButton(
+                                                icon: _tutorialPlaying
+                                                    ? Icons.pause_rounded
+                                                    : Icons.play_arrow_rounded,
+                                                semanticLabel: _tutorialPlaying
+                                                    ? 'Jeda'
+                                                    : 'Putar',
+                                                onPressed: () => setState(
+                                                  () => _tutorialPlaying =
+                                                      !_tutorialPlaying,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      SignStepsCard(word: currentWord),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: IsyaraTactileButton(
+                  label: 'Praktikkan Sekarang',
+                  icon: Icons.videocam_rounded,
+                  fullWidth: true,
+                  onPressed: _finishInlineTutorial,
+                ),
+              ),
+            ] else ...[
+              // Target Prompt + Quick Tutorial Sheet Button
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: RichText(
+                        text: TextSpan(
+                          style: Theme.of(context).textTheme.headlineSmall,
+                          children: [
+                            TextSpan(
+                              text: item.isReview
+                                  ? 'Ulasan: '
+                                  : 'Tunjukkan: ',
+                            ),
+                            TextSpan(
+                              text: currentWord.label,
+                              style: TextStyle(color: p.primary),
+                            ),
+                            if (!item.isReview)
+                              TextSpan(
+                                text:
+                                    ' (${item.attemptNumber}/${item.totalAttempts})',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IsyaraIconButton(
+                      icon: Icons.ondemand_video_rounded,
+                      semanticLabel: 'Lihat Tutorial Gerakan',
+                      backgroundColor: p.surface,
+                      iconColor: p.secondary,
+                      borderColor: p.secondary,
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        showSignTutorialSheet(context, currentWord);
+                      },
+                    ),
+                  ],
+                ),
+              ),
 
-            // Clean Stitch Footer
-            _PracticeFooter(
-              result: _latestResult,
-              feedback: _feedback,
-              xpReward: widget.word.xpReward,
-              isCompleting: _isCompleting,
-              onContinue: canContinue && !_isCompleting
-                  ? _completeAndContinue
-                  : null,
-            ),
+              // Unobstructed Camera Viewport + 3D Hands + Accessible Dual-Hand Path Guide
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: IsyaraCameraViewport(
+                    controller: _cameraController,
+                    isReady: _cameraReady,
+                    borderColor: viewportBorderColor,
+                    borderWidth: 4,
+                    landmarkListenable: _service.latestFrameNotifier,
+                    showSkeleton: _showSkeleton,
+                    ghostGuideOverlay: (_showSkeleton && eval != SignEvaluation.correct)
+                        ? IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _guideController,
+                              builder: (context, _) {
+                                return CustomPaint(
+                                  painter: ArTrajectoryPainter(
+                                    trajectoryPoints:
+                                        currentWord.trajectoryPoints,
+                                    secondaryTrajectoryPoints:
+                                        currentWord.secondaryTrajectoryPoints,
+                                    progress: _guideController.value,
+                                    palette: p,
+                                    highlightWarning:
+                                        eval == SignEvaluation.retry,
+                                    curved: currentWord.curvedTrajectory,
+                                  ),
+                                  child: const SizedBox.expand(),
+                                );
+                              },
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Clean Stitch Footer
+              _PracticeFooter(
+                result: _latestResult,
+                feedback: _feedback,
+                xpReward: widget.word.xpReward,
+                isCompleting: _isCompleting,
+                onContinue: canContinue && !_isCompleting
+                    ? _completeAndContinue
+                    : null,
+              ),
+            ],
           ],
         ),
       ),

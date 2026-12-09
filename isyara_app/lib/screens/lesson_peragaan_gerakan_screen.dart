@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/bisindo_word.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
+import '../widgets/human_sign_video_player.dart';
 import '../widgets/isyara_components.dart';
 
 class LessonPeragaanGerakanScreen extends StatefulWidget {
@@ -22,38 +23,13 @@ class LessonPeragaanGerakanScreen extends StatefulWidget {
 
 class _LessonPeragaanGerakanScreenState
     extends State<LessonPeragaanGerakanScreen> {
-  late final List<BisindoWord> _tutorialWords;
-  int _currentIndex = 0;
   double _speed = 1.0;
   bool _isPlaying = true;
   bool _loop = true;
 
-  @override
-  void initState() {
-    super.initState();
-    List<BisindoWord> words;
-    try {
-      words = context.read<AppState>().buildModuleTutorialWords(widget.word);
-    } catch (_) {
-      words = [widget.word];
-    }
-    _tutorialWords = words.isEmpty ? [widget.word] : words;
-  }
-
-  BisindoWord get _activeWord =>
-      _tutorialWords[_currentIndex.clamp(0, _tutorialWords.length - 1)];
-
-  void _selectTutorial(int index) {
-    final target = index.clamp(0, _tutorialWords.length - 1);
-    if (target == _currentIndex) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      _currentIndex = target;
-      _isPlaying = true;
-    });
-  }
-
-  void _openCameraPractice() {
+  Future<void> _openCameraPractice() async {
+    await context.read<AppState>().markTutorialSeen(widget.word.id);
+    if (!mounted) return;
     Navigator.pushNamed(
       context,
       '/lesson-practice',
@@ -82,18 +58,17 @@ class _LessonPeragaanGerakanScreenState
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
-    final word = _activeWord;
-    final hasMultiTutorials = _tutorialWords.length > 1;
-    final hasNextTutorial = _currentIndex + 1 < _tutorialWords.length;
-    final double progressFactor =
-        ((_currentIndex + 1) / (_tutorialWords.length + 1)).clamp(0.25, 0.85);
+    final appState = context.watch<AppState>();
+    final demoVariant = appState.settings.demoVariant;
+    final word = widget.word;
+    const double progressFactor = 0.40;
 
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
         child: Column(
           children: [
-            // Task Flow Header: Close + Chunky Progress Bar + Counter / XP Counter
+            // Task Flow Header: Close + Chunky Progress Bar + XP Counter
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
@@ -106,8 +81,7 @@ class _LessonPeragaanGerakanScreenState
                   const SizedBox(width: 12),
                   Expanded(
                     child: Semantics(
-                      label:
-                          'Progres tutorial ${(progressFactor * 100).round()} persen',
+                      label: 'Progres pelajaran 40 persen',
                       child: Container(
                         height: 16,
                         decoration: BoxDecoration(
@@ -144,27 +118,14 @@ class _LessonPeragaanGerakanScreenState
                       ),
                     ),
                   ),
-                  if (hasMultiTutorials) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      '${_currentIndex + 1}/${_tutorialWords.length}',
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: p.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.bolt_rounded, color: p.bee, size: 22),
                       const SizedBox(width: 2),
                       Text(
-                        '+${widget.word.xpReward}',
+                        '+${word.xpReward}',
                         style: TextStyle(
                           fontFamily: 'Nunito',
                           fontSize: 15,
@@ -179,7 +140,7 @@ class _LessonPeragaanGerakanScreenState
               ),
             ),
 
-            // Main Demonstration Content
+            // Main Single-Word Demonstration Content
             Expanded(
               child: SingleChildScrollView(
                 padding:
@@ -188,9 +149,7 @@ class _LessonPeragaanGerakanScreenState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      _currentIndex == 0
-                          ? 'KOSAKATA BARU'
-                          : 'TUTORIAL GERAKAN LAINNYA',
+                      'KOSAKATA BARU',
                       style: TextStyle(
                         fontFamily: 'Nunito',
                         fontSize: 13,
@@ -204,133 +163,129 @@ class _LessonPeragaanGerakanScreenState
                       word.label,
                       style: Theme.of(context).textTheme.displaySmall,
                     ),
-                    if (hasMultiTutorials) ...[
-                      const SizedBox(height: 12),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (var i = 0; i < _tutorialWords.length; i++) ...[
-                              _TutorialWordChip(
-                                label: _tutorialWords[i].label,
-                                selected: i == _currentIndex,
-                                onTap: () => _selectTutorial(i),
-                              ),
-                              if (i < _tutorialWords.length - 1)
-                                const SizedBox(width: 8),
-                            ],
-                          ],
-                        ),
+                    const SizedBox(height: 12),
+                    IsyaraAbDemoToggle(
+                      variant: demoVariant,
+                      onChanged: (next) => appState.updateSettings(
+                        appState.settings.copyWith(demoVariant: next),
                       ),
-                    ],
-                    const SizedBox(height: 16),
+                    ),
+                    const SizedBox(height: 14),
 
-                    // Clean Stitch Demonstration Card
+                    // Clean Stitch Demonstration Card (A: 3D Humanoid | B: Real Video)
                     IsyaraCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Stack(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: IsyaraSignIllustration(
-                                  key: ValueKey('demo_${word.id}'),
-                                  word: word,
-                                  speed: _speed,
-                                  isPlaying: _isPlaying,
-                                  loop: _loop,
-                                  height: 240,
-                                ),
+                          if (demoVariant == 'human_video')
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: HumanSignVideoPlayer(
+                                word: word,
+                                height: 250,
                               ),
-                              Positioned(
-                                bottom: 14,
-                                right: 14,
-                                child: Semantics(
-                                  button: true,
-                                  label: _isPlaying
-                                      ? 'Jeda peragaan'
-                                      : 'Putar peragaan',
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: _togglePlay,
-                                      customBorder: const CircleBorder(),
-                                      child: Container(
-                                        width: 48,
-                                        height: 48,
-                                        decoration: BoxDecoration(
-                                          color: p.secondary,
-                                          shape: BoxShape.circle,
-                                          border: p.isHighContrast
-                                              ? Border.all(
-                                                  color: p.outline,
-                                                  width: 2,
-                                                )
-                                              : null,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: p.secondaryShadow,
-                                              offset: const Offset(0, 3),
-                                              blurRadius: 0,
-                                            ),
-                                          ],
-                                        ),
-                                        child: Icon(
-                                          _isPlaying
-                                              ? Icons.pause_rounded
-                                              : Icons.play_arrow_rounded,
-                                          color: p.onSecondary,
-                                          size: 26,
+                            )
+                          else ...[
+                            Stack(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: IsyaraSignIllustration(
+                                    key: ValueKey('demo_${word.id}'),
+                                    word: word,
+                                    speed: _speed,
+                                    isPlaying: _isPlaying,
+                                    loop: _loop,
+                                    height: 250,
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 14,
+                                  right: 14,
+                                  child: Semantics(
+                                    button: true,
+                                    label: _isPlaying
+                                        ? 'Jeda peragaan'
+                                        : 'Putar peragaan',
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        onTap: _togglePlay,
+                                        customBorder: const CircleBorder(),
+                                        child: Container(
+                                          width: 48,
+                                          height: 48,
+                                          decoration: BoxDecoration(
+                                            color: p.secondary,
+                                            shape: BoxShape.circle,
+                                            border: p.isHighContrast
+                                                ? Border.all(
+                                                    color: p.outline,
+                                                    width: 2,
+                                                  )
+                                                : null,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: p.secondaryShadow,
+                                                offset: const Offset(0, 3),
+                                                blurRadius: 0,
+                                              ),
+                                            ],
+                                          ),
+                                          child: Icon(
+                                            _isPlaying
+                                                ? Icons.pause_rounded
+                                                : Icons.play_arrow_rounded,
+                                            color: p.onSecondary,
+                                            size: 26,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-
-                          // Speed & Loop Controls Bar
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: p.surfaceContainer,
-                              border: Border(
-                                top: BorderSide(color: p.outline, width: 2),
-                              ),
-                              borderRadius: const BorderRadius.vertical(
-                                bottom: Radius.circular(18),
-                              ),
-                            ),
-                            child: Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    for (final spd in [0.5, 0.75, 1.0])
-                                      _SpeedChipButton(
-                                        label: spd == 0.75
-                                            ? '0.75x'
-                                            : '${spd.toStringAsFixed(1)}x',
-                                        selected: _speed == spd,
-                                        onTap: () => _setSpeed(spd),
-                                      ),
-                                  ],
-                                ),
-                                _LoopToggleButton(
-                                  active: _loop,
-                                  onTap: _toggleLoop,
-                                ),
                               ],
                             ),
-                          ),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: p.surfaceContainer,
+                                border: Border(
+                                  top: BorderSide(color: p.outline, width: 2),
+                                ),
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(18),
+                                ),
+                              ),
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final spd in [0.5, 0.75, 1.0])
+                                        _SpeedChipButton(
+                                          label: spd == 0.75
+                                              ? '0.75x'
+                                              : '${spd.toStringAsFixed(1)}x',
+                                          selected: _speed == spd,
+                                          onTap: () => _setSpeed(spd),
+                                        ),
+                                    ],
+                                  ),
+                                  _LoopToggleButton(
+                                    active: _loop,
+                                    onTap: _toggleLoop,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -343,45 +298,14 @@ class _LessonPeragaanGerakanScreenState
               ),
             ),
 
-            // Bottom Primary CTA (Next tutorial or start camera)
+            // Bottom Primary CTA -> Practice with Camera
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  IsyaraTactileButton(
-                    label: hasNextTutorial
-                        ? 'Tutorial Berikutnya (${_tutorialWords[_currentIndex + 1].label})'
-                        : 'Praktikkan dengan Kamera',
-                    icon: hasNextTutorial
-                        ? Icons.arrow_forward_rounded
-                        : Icons.videocam_rounded,
-                    fullWidth: true,
-                    onPressed: hasNextTutorial
-                        ? () => _selectTutorial(_currentIndex + 1)
-                        : _openCameraPractice,
-                  ),
-                  if (hasNextTutorial) ...[
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: _openCameraPractice,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        foregroundColor: p.secondary,
-                      ),
-                      icon: const Icon(Icons.videocam_rounded, size: 18),
-                      label: const Text(
-                        'Langsung ke Kamera',
-                        style: TextStyle(
-                          fontFamily: 'Nunito',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+              child: IsyaraTactileButton(
+                label: 'Praktikkan dengan Kamera',
+                icon: Icons.videocam_rounded,
+                fullWidth: true,
+                onPressed: _openCameraPractice,
               ),
             ),
           ],
@@ -505,64 +429,6 @@ class _LoopToggleButton extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TutorialWordChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _TutorialWordChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = IsyaraPalette.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Tutorial kata $label',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: selected ? p.primaryContainer : p.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? p.primaryBright : p.outline,
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: selected ? p.primaryShadow : p.outline,
-                  offset: const Offset(0, 3),
-                  blurRadius: 0,
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: selected ? p.onPrimaryContainer : p.onSurface,
-              ),
             ),
           ),
         ),

@@ -8,6 +8,7 @@ class AccessibilitySettings {
   final bool conductiveEqEnabled;
   final bool cameraCalibrated;
   final bool swapHandedness;
+  final String demoVariant; // 'avatar_3d' | 'human_video'
 
   const AccessibilitySettings({
     this.highContrast = false,
@@ -19,6 +20,7 @@ class AccessibilitySettings {
     this.conductiveEqEnabled = false,
     this.cameraCalibrated = false,
     this.swapHandedness = false,
+    this.demoVariant = 'avatar_3d',
   });
 
   AccessibilitySettings copyWith({
@@ -31,6 +33,7 @@ class AccessibilitySettings {
     bool? conductiveEqEnabled,
     bool? cameraCalibrated,
     bool? swapHandedness,
+    String? demoVariant,
   }) {
     return AccessibilitySettings(
       highContrast: highContrast ?? this.highContrast,
@@ -42,6 +45,7 @@ class AccessibilitySettings {
       conductiveEqEnabled: conductiveEqEnabled ?? this.conductiveEqEnabled,
       cameraCalibrated: cameraCalibrated ?? this.cameraCalibrated,
       swapHandedness: swapHandedness ?? this.swapHandedness,
+      demoVariant: demoVariant ?? this.demoVariant,
     );
   }
 
@@ -56,11 +60,13 @@ class AccessibilitySettings {
       'conductiveEqEnabled': conductiveEqEnabled,
       'cameraCalibrated': cameraCalibrated,
       'swapHandedness': swapHandedness,
+      'demoVariant': demoVariant,
     };
   }
 
   factory AccessibilitySettings.fromMap(Map<String, dynamic> map) {
     final rawTheme = (map['themeMode'] as String? ?? 'system').trim();
+    final rawDemo = (map['demoVariant'] as String? ?? 'avatar_3d').trim();
     return AccessibilitySettings(
       highContrast: map['highContrast'] as bool? ?? false,
       themeMode: const {'system', 'light', 'dark'}.contains(rawTheme)
@@ -73,6 +79,9 @@ class AccessibilitySettings {
       conductiveEqEnabled: map['conductiveEqEnabled'] as bool? ?? false,
       cameraCalibrated: map['cameraCalibrated'] as bool? ?? false,
       swapHandedness: map['swapHandedness'] as bool? ?? false,
+      demoVariant: const {'avatar_3d', 'human_video'}.contains(rawDemo)
+          ? rawDemo
+          : 'avatar_3d',
     );
   }
 }

@@ -47,17 +47,12 @@ class _ModeJembatanKomunikasiScreenState
 
   CameraController? _cameraController;
   bool _cameraReady = false;
-  List<List<HandLandmark3D>> _latestHands3D = const [];
-  List<String> _latestHandedness = const [];
-  List<Offset> _latestPose2D = const [];
-  double? _frameAspectRatio;
   final List<String> _glossTokens = [];
   NmmMarker _lastNmm = NmmMarker.neutral;
   String _translatedText = '';
   String? _lastStreamGloss;
   DateTime? _lastStreamAt;
 
-  StreamSubscription<LandmarkFrame>? _landmarkSub;
   StreamSubscription<SignRecognitionResult>? _resultSub;
 
   late final TextEditingController _textController;
@@ -119,16 +114,6 @@ class _ModeJembatanKomunikasiScreenState
     final service = _recognitionService;
     if (service == null) return;
 
-    _landmarkSub = service.landmarkStream.listen((frame) {
-      if (!mounted) return;
-      setState(() {
-        _latestHands3D = frame.hands3D;
-        _latestHandedness = frame.handedness;
-        _latestPose2D = frame.pose2D;
-        _frameAspectRatio = frame.frameAspectRatio;
-      });
-    });
-
     _resultSub = service.resultStream.listen((result) {
       if (!mounted) return;
       final now = DateTime.now();
@@ -176,7 +161,7 @@ class _ModeJembatanKomunikasiScreenState
 
       final controller = CameraController(
         front,
-        ResolutionPreset.medium,
+        ResolutionPreset.low,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
@@ -224,7 +209,6 @@ class _ModeJembatanKomunikasiScreenState
 
   @override
   void dispose() {
-    _landmarkSub?.cancel();
     _resultSub?.cancel();
     final cam = _cameraController;
     _cameraController = null;
@@ -464,10 +448,7 @@ class _ModeJembatanKomunikasiScreenState
           height: 224,
           borderColor: p.outline,
           borderWidth: 2,
-          hands3D: _latestHands3D,
-          handedness: _latestHandedness,
-          pose2D: _latestPose2D,
-          frameAspectRatio: _frameAspectRatio,
+          landmarkListenable: _recognitionService?.latestFrameNotifier,
           showSkeleton: showSkeleton,
         ),
         const SizedBox(height: 16),

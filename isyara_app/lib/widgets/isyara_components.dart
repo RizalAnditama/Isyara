@@ -10,6 +10,7 @@ import '../models/recognition_models.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import 'hand_3d_painter.dart';
+import 'human_sign_video_player.dart';
 import 'rigged_hand_3d_viewer.dart';
 
 /// Maps string icon keys from BisindoCurriculum to Material Icons.
@@ -939,7 +940,99 @@ class _SignHandLegendPill extends StatelessWidget {
   }
 }
 
-/// Opens a quick 3D tutorial sheet for [word] directly during camera practice.
+/// Compact A/B demo variant switcher (`Avatar 3D` vs `Video Manusia`).
+class IsyaraAbDemoToggle extends StatelessWidget {
+  final String variant;
+  final ValueChanged<String> onChanged;
+
+  const IsyaraAbDemoToggle({
+    super.key,
+    required this.variant,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: p.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.outline, width: 2),
+      ),
+      child: Row(
+        children: [
+          for (final opt in const [
+            (id: 'avatar_3d', icon: Icons.view_in_ar_rounded, label: 'Avatar 3D'),
+            (id: 'human_video', icon: Icons.ondemand_video_rounded, label: 'Video Manusia'),
+          ])
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: variant == opt.id,
+                label: opt.label,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onChanged(opt.id);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: variant == opt.id ? p.surface : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        border: variant == opt.id
+                            ? Border.all(color: p.secondary, width: 2)
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            opt.icon,
+                            size: 16,
+                            color: variant == opt.id
+                                ? p.secondary
+                                : p.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              opt.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Nunito',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: variant == opt.id
+                                    ? p.onSurface
+                                    : p.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens a quick A/B tutorial sheet (3D Avatar or Real Human Video) directly during camera practice.
 Future<void> showSignTutorialSheet(
   BuildContext context,
   BisindoWord word,
@@ -953,6 +1046,9 @@ Future<void> showSignTutorialSheet(
     ),
     builder: (sheetCtx) {
       final p = IsyaraPalette.of(sheetCtx);
+      final appState = sheetCtx.watch<AppState>();
+      final variant = appState.settings.demoVariant;
+
       return SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
@@ -990,15 +1086,25 @@ Future<void> showSignTutorialSheet(
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              IsyaraSignIllustration(
-                key: ValueKey('sheet_demo_${word.id}'),
-                word: word,
-                speed: 0.9,
-                isPlaying: true,
-                loop: true,
-                height: 220,
+              const SizedBox(height: 10),
+              IsyaraAbDemoToggle(
+                variant: variant,
+                onChanged: (next) => appState.updateSettings(
+                  appState.settings.copyWith(demoVariant: next),
+                ),
               ),
+              const SizedBox(height: 12),
+              if (variant == 'human_video')
+                HumanSignVideoPlayer(word: word, height: 220)
+              else
+                IsyaraSignIllustration(
+                  key: ValueKey('sheet_demo_${word.id}'),
+                  word: word,
+                  speed: 0.9,
+                  isPlaying: true,
+                  loop: true,
+                  height: 220,
+                ),
               const SizedBox(height: 14),
               SignStepsCard(word: word),
               const SizedBox(height: 16),

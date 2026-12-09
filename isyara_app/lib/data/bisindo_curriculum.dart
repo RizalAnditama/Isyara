@@ -18,6 +18,7 @@ class BisindoCurriculum {
       iconKey: 'waving_hand',
       trajectoryPoints: [Offset(0.58, 0.44), Offset(0.68, 0.36), Offset(0.78, 0.44)],
       curvedTrajectory: true,
+      youtubeVideoId: 'GCFfwXFi6hA',
       steps: [
         'Buka kelima jari tangan kanan selebar bahu/samping kepala.',
         'Ayunkan telapak tangan melengkung ke kanan dan kiri dua kali.',
@@ -35,6 +36,7 @@ class BisindoCurriculum {
       iconKey: 'volunteer_activism',
       trajectoryPoints: [Offset(0.50, 0.32), Offset(0.50, 0.45), Offset(0.55, 0.62)],
       curvedTrajectory: false,
+      youtubeVideoId: 'S-2Lj8OzPqQ',
       steps: [
         'Rapatkan telapak tangan kanan menghadap wajah, ujung jari menyentuh dagu.',
         'Dorong telapak lurus ke depan menjauhi dagu sambil tersenyum.',
@@ -52,6 +54,7 @@ class BisindoCurriculum {
       iconKey: 'front_hand',
       trajectoryPoints: [Offset(0.45, 0.58), Offset(0.58, 0.50), Offset(0.45, 0.46), Offset(0.45, 0.58)],
       curvedTrajectory: true,
+      youtubeVideoId: 'yiNQZ4qP-gQ',
       steps: [
         'Kepalkan tangan kanan dengan lembut lalu letakkan tepat di depan dada.',
         'Putar kepalan membuat lingkaran kecil searah jarum jam.',
@@ -69,6 +72,7 @@ class BisindoCurriculum {
       iconKey: 'pan_tool',
       trajectoryPoints: [Offset(0.32, 0.62), Offset(0.50, 0.52), Offset(0.70, 0.48)],
       curvedTrajectory: true,
+      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Rapatkan kelima jari dengan posisi telapak miring di samping tubuh.',
         'Ayunkan perlahan melengkung ke arah depan dengan sikap sopan.',
@@ -87,6 +91,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.56, 0.66), Offset(0.56, 0.50), Offset(0.56, 0.36)],
       secondaryTrajectoryPoints: [Offset(0.42, 0.70), Offset(0.42, 0.54), Offset(0.42, 0.40)],
       curvedTrajectory: false,
+      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Buka telapak tangan kiri menghadap atas sebagai alas di depan dada.',
         'Kepalkan tangan kanan dan tumpangkan di atas telapak tangan kiri.',
@@ -106,6 +111,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.54, 0.68), Offset(0.62, 0.52), Offset(0.60, 0.34)],
       secondaryTrajectoryPoints: [Offset(0.34, 0.66), Offset(0.44, 0.66)],
       curvedTrajectory: true,
+      youtubeVideoId: 'WP6pSzGk1fM',
       steps: [
         'Bentangkan lengan kiri mendatar di depan dada.',
         'Mulai tangan kanan dari bawah siku kiri.',
@@ -126,6 +132,7 @@ class BisindoCurriculum {
       iconKey: 'person',
       trajectoryPoints: [Offset(0.62, 0.55), Offset(0.54, 0.56), Offset(0.48, 0.58)],
       curvedTrajectory: false,
+      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Acungkan jari telunjuk tangan kanan, tekuk jari lainnya.',
         'Tarik lurus mengarah tepat ke tengah dada sendiri.',
@@ -144,6 +151,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.64, 0.54), Offset(0.54, 0.50), Offset(0.58, 0.58)],
       secondaryTrajectoryPoints: [Offset(0.36, 0.54), Offset(0.46, 0.58), Offset(0.42, 0.50)],
       curvedTrajectory: true,
+      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Tekuk kedua jari telunjuk kanan dan kiri membentuk kait.',
         'Tautkan kedua telunjuk di depan dada lalu putar posisi atas-bawah bergantian.',
@@ -162,6 +170,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.54, 0.52), Offset(0.72, 0.56), Offset(0.56, 0.66)],
       secondaryTrajectoryPoints: [Offset(0.46, 0.52), Offset(0.28, 0.56), Offset(0.44, 0.66)],
       curvedTrajectory: true,
+      youtubeVideoId: 'eY7-QC3ik9o',
       steps: [
         'Bentuk huruf C dengan kedua tangan sejajar di depan dada.',
         'Gerakkan kedua tangan melebar keluar melingkar hingga saling bertemu di depan.',
@@ -179,6 +188,7 @@ class BisindoCurriculum {
       iconKey: 'face_3',
       trajectoryPoints: [Offset(0.58, 0.52), Offset(0.52, 0.42), Offset(0.48, 0.34)],
       curvedTrajectory: true,
+      youtubeVideoId: '8eA9zrDWZNs',
       steps: [
         'Buka kelima jari tangan kanan selebar-lebarnya.',
         'Tempelkan ujung ibu jari di dagu atau pipi bawah lalu ayunkan ringan.',
@@ -196,6 +206,7 @@ class BisindoCurriculum {
       iconKey: 'face_6',
       trajectoryPoints: [Offset(0.58, 0.45), Offset(0.52, 0.34), Offset(0.48, 0.26)],
       curvedTrajectory: true,
+      youtubeVideoId: 'eY7-QC3ik9o',
       steps: [
         'Buka kelima jari tangan kanan selebar-lebarnya.',
         'Sentuhkan ibu jari di area dahi dengan jari lain mengarah ke atas.',
@@ -214,6 +225,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.64, 0.48), Offset(0.54, 0.56), Offset(0.60, 0.48)],
       secondaryTrajectoryPoints: [Offset(0.38, 0.58), Offset(0.46, 0.58)],
       curvedTrajectory: true,
+      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Luruskan jari telunjuk dan jari tengah pada kedua tangan.',
         'Ketukkan jari kanan menyilang di atas jari kiri dua kali.',
@@ -232,6 +244,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.54, 0.64), Offset(0.56, 0.46), Offset(0.54, 0.28)],
       secondaryTrajectoryPoints: [Offset(0.36, 0.66), Offset(0.44, 0.66)],
       curvedTrajectory: false,
+      youtubeVideoId: 'B14w8GYVxjg',
       steps: [
         'Buka telapak tangan kiri menghadap atas sebagai buku di depan dada.',
         'Ambil gerakan dari telapak kiri dengan tangan kanan lalu kuncupkan jari.',
@@ -254,6 +267,7 @@ class BisindoCurriculum {
       secondaryTrajectoryPoints: [Offset(0.42, 0.58), Offset(0.32, 0.52), Offset(0.38, 0.60)],
       expectedNmm: NmmMarker.question,
       curvedTrajectory: true,
+      youtubeVideoId: '1zexupTxhjY',
       steps: [
         'Buka kedua telapak tangan menghadap atas di depan dada.',
         'Putar kedua tangan ringan ke samping sambil menaikkan alis.',
@@ -272,6 +286,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.38, 0.46), Offset(0.52, 0.46), Offset(0.64, 0.46)],
       expectedNmm: NmmMarker.question,
       curvedTrajectory: true,
+      youtubeVideoId: 'yF5D1P61ruc',
       steps: [
         'Acungkan jari telunjuk kanan ke atas setinggi bahu.',
         'Goyangkan telunjuk ke kiri dan kanan sambil mengangkat alis bertanya.',
@@ -291,6 +306,7 @@ class BisindoCurriculum {
       secondaryTrajectoryPoints: [Offset(0.42, 0.58), Offset(0.44, 0.54)],
       expectedNmm: NmmMarker.question,
       curvedTrajectory: true,
+      youtubeVideoId: '0kym9mtmJHY',
       steps: [
         'Tahan jari telunjuk kiri diam tegak di depan dada.',
         'Putar telunjuk kanan mengelilingi ujung telunjuk kiri lalu berhenti menunjuk.',
@@ -310,6 +326,7 @@ class BisindoCurriculum {
       trajectoryPoints: [Offset(0.46, 0.42), Offset(0.54, 0.36), Offset(0.50, 0.44)],
       expectedNmm: NmmMarker.question,
       curvedTrajectory: true,
+      youtubeVideoId: 'w2w1RwtyGnI',
       steps: [
         'Tekuk ringan jari telunjuk di dekat dagu.',
         'Ayunkan ujung jari ke atas-bawah di area dagu dengan alis naik.',
@@ -327,6 +344,7 @@ class BisindoCurriculum {
       iconKey: 'search',
       trajectoryPoints: [Offset(0.42, 0.42), Offset(0.58, 0.36), Offset(0.58, 0.52), Offset(0.42, 0.42)],
       curvedTrajectory: true,
+      youtubeVideoId: 'p_gC6DPAuhs',
       steps: [
         'Lengkungkan jari tangan kanan membentuk huruf C di depan wajah.',
         'Putar perlahan membentuk lingkaran seolah melihat melalui kaca pembesar.',
@@ -344,6 +362,7 @@ class BisindoCurriculum {
       iconKey: 'directions_transit',
       trajectoryPoints: [Offset(0.40, 0.60), Offset(0.55, 0.52), Offset(0.72, 0.44)],
       curvedTrajectory: false,
+      youtubeVideoId: 'NaafQwd0XEY',
       steps: [
         'Rapatkan telapak tangan kanan tegak di depan dada/pinggang.',
         'Dorong telapak lurus dan tegas maju ke arah depan.',
@@ -361,6 +380,7 @@ class BisindoCurriculum {
       iconKey: 'login',
       trajectoryPoints: [Offset(0.72, 0.44), Offset(0.56, 0.52), Offset(0.40, 0.58)],
       curvedTrajectory: false,
+      youtubeVideoId: 'oFnNk1hXvJQ',
       steps: [
         'Acungkan telunjuk kanan menjauh di depan atas tubuh.',
         'Tarik lurus mengarah mendekat ke depan dada sambil menekuk telunjuk.',

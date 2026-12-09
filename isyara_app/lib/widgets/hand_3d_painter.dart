@@ -224,33 +224,23 @@ class Hand3DMeshPainter extends CustomPainter {
 
     final (hiCol, baseCol, shdCol, rimCol) = _handColors(handIndex);
 
-    // 1. Soft 3D Palm Cushion + Thumb Thenar Muscle Pad
+    // 1. Fast 3D Palm Cushion (solid passes without expensive MaskFilter/shader churn)
     final palmPath = _buildSmoothPalmPath(pts, padding: unitRadius * 0.72);
-    final shadowShift = Offset(unitRadius * 0.2, unitRadius * 0.3);
+    final shadowShift = Offset(unitRadius * 0.18, unitRadius * 0.25);
 
     canvas.save();
     canvas.translate(shadowShift.dx, shadowShift.dy);
     canvas.drawPath(
       palmPath,
       Paint()
-        ..color = Colors.black.withValues(alpha: (0.20 * opacity).clamp(0.0, 0.35))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+        ..color = Colors.black.withValues(alpha: (0.14 * opacity).clamp(0.0, 0.25)),
     );
     canvas.restore();
 
-    final palmBounds = palmPath.getBounds();
-    final palmGrad = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          hiCol.withValues(alpha: opacity),
-          baseCol.withValues(alpha: opacity),
-          shdCol.withValues(alpha: opacity),
-        ],
-        stops: const [0.0, 0.55, 1.0],
-      ).createShader(palmBounds);
-    canvas.drawPath(palmPath, palmGrad);
+    canvas.drawPath(
+      palmPath,
+      Paint()..color = baseCol.withValues(alpha: opacity),
+    );
 
     // Subtle metacarpal knuckle highlight ridge across 5-9-13-17
     final ridgePath = Path()
@@ -444,27 +434,11 @@ class Hand3DMeshPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // Cylindrical perpendicular shading across segment
-    final litMid = Color.lerp(shdCol, hiCol, lightFactor)!;
+    // Fast solid-color 3D shading across segment (avoids GPU shader churn on mobile)
     final baseMid = Color.lerp(shdCol, baseCol, lightFactor)!;
-
-    final mid = Offset.lerp(pA, pB, 0.5)!;
-    final maxR = math.max(rA, rB) * 1.15;
-    final gradRect = Rect.fromCenter(center: mid, width: maxR * 2, height: maxR * 2);
-
     canvas.drawPath(
       capsule,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment(-perp.dx, -perp.dy),
-          end: Alignment(perp.dx, perp.dy),
-          colors: [
-            litMid.withValues(alpha: opacity),
-            baseMid.withValues(alpha: opacity),
-            shdCol.withValues(alpha: opacity),
-          ],
-          stops: const [0.0, 0.52, 1.0],
-        ).createShader(gradRect),
+      Paint()..color = baseMid.withValues(alpha: opacity),
     );
 
     // Specular highlight strip on lit side

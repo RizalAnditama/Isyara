@@ -389,13 +389,23 @@ void main() {
       expect(fb.accuracyPercent, greaterThanOrEqualTo(65));
     });
 
-    test('Rigged 3D GLB asset exists with valid binary glTF magic header', () {
-      final glbFile = File('assets/3d/isyara_hand_rigged.glb');
+    test('Real humanoid rigged Xbot GLB asset and human YouTube IDs exist cleanly',
+        () {
+      final glbFile = File('assets/3d/xbot_avatar.glb');
       expect(glbFile.existsSync(), isTrue);
       final bytes = glbFile.readAsBytesSync();
-      expect(bytes.length, greaterThan(50000));
+      expect(bytes.length, greaterThan(500000));
       // ASCII 'glTF' header = [0x67, 0x6C, 0x54, 0x46]
       expect(bytes.sublist(0, 4), [0x67, 0x6C, 0x54, 0x46]);
+
+      expect(File('assets/3d/isyara_hand_rigged.glb').existsSync(), isFalse);
+      for (final word in BisindoCurriculum.allWords) {
+        expect(
+          word.youtubeVideoId != null && word.youtubeVideoId!.isNotEmpty,
+          isTrue,
+          reason: 'Missing youtubeVideoId for ${word.id}',
+        );
+      }
     });
 
     test('System theme palette, register-to-login fallback, swapHandedness & Duolingo queue work',
@@ -432,17 +442,34 @@ void main() {
       expect(fallbackLoginErr, isNull);
       expect(appState.isAuthenticated, isTrue);
 
-      // 3. Camera calibration swapHandedness & themeMode updates
+      // 3. Camera calibration swapHandedness, themeMode & A/B demoVariant + seen tutorials
       await appState.updateSettings(
         appState.settings.copyWith(
           themeMode: 'dark',
+          demoVariant: 'human_video',
           swapHandedness: true,
           cameraCalibrated: true,
         ),
       );
       expect(appState.settings.themeMode, 'dark');
+      expect(appState.settings.demoVariant, 'human_video');
       expect(appState.settings.swapHandedness, isTrue);
       expect(appState.settings.cameraCalibrated, isTrue);
+
+      expect(appState.hasSeenTutorial('halo'), isFalse);
+      await appState.markTutorialSeen('halo');
+      expect(appState.hasSeenTutorial('halo'), isTrue);
+
+      await appState.recordAbPracticeResult(
+        variant: 'avatar_3d',
+        durationMs: 4200,
+      );
+      await appState.recordAbPracticeResult(
+        variant: 'human_video',
+        durationMs: 3600,
+      );
+      expect(appState.abStats['avatar_3d']?.trials, 1);
+      expect(appState.abStats['human_video']?.trials, 1);
 
       // 4. Duolingo spaced-review practice queue (2x target attempts + prior mastered signs up to 10)
       final haloQueue =

@@ -20,6 +20,7 @@ class BisindoWord {
   final NmmMarker expectedNmm;
   final List<String> steps;
   final bool curvedTrajectory;
+  final String? youtubeVideoId;
 
   const BisindoWord({
     required this.id,
@@ -37,6 +38,7 @@ class BisindoWord {
     this.expectedNmm = NmmMarker.neutral,
     this.steps = const [],
     this.curvedTrajectory = true,
+    this.youtubeVideoId,
   });
 
   String get handsLabel => handsRequired == 1 ? '1 Tangan' : '2 Tangan';

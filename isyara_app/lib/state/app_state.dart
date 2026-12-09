@@ -36,7 +36,9 @@ class AppState extends ChangeNotifier {
   int _xp = 0;
   int _streak = 0;
   Set<String> _completedWordIds = {};
+  Set<String> _seenTutorialWordIds = {};
   Set<String> _activePracticeDates = {};
+  Map<String, ({int trials, int totalDurationMs})> _abStats = const {};
   int _selectedUnitIndex = 0;
 
   bool _needsProfileCompletion = false;
@@ -67,6 +69,8 @@ class AppState extends ChangeNotifier {
   int get xp => _xp;
   int get streak => _streak;
   Set<String> get completedWordIds => Set.unmodifiable(_completedWordIds);
+  Set<String> get seenTutorialWordIds => Set.unmodifiable(_seenTutorialWordIds);
+  Map<String, ({int trials, int totalDurationMs})> get abStats => _abStats;
   Set<String> get activePracticeDates => Set.unmodifiable(_activePracticeDates);
   int get selectedUnitIndex => _selectedUnitIndex;
 
@@ -92,6 +96,7 @@ class AppState extends ChangeNotifier {
     await storage.init();
     await firebaseSync?.init();
     _settings = storage.getSettings();
+    _abStats = storage.getAbStats();
     _customDialects = await storage.getCustomDialects();
     _needsProfileCompletion = false;
     _pendingGoogleName = '';
@@ -162,6 +167,7 @@ class AppState extends ChangeNotifier {
     _xp = storage.getXp(u);
     _streak = storage.getStreak(u);
     _completedWordIds = storage.getCompletedWords(u);
+    _seenTutorialWordIds = storage.getSeenTutorialWords(u);
     _activePracticeDates = storage.getActivePracticeDates(u);
 
     var highestUnlocked = 0;
@@ -641,6 +647,7 @@ class AppState extends ChangeNotifier {
     _xp = 0;
     _streak = 0;
     _completedWordIds = {};
+    _seenTutorialWordIds = {};
     _activePracticeDates = {};
     _selectedUnitIndex = 0;
     notifyListeners();
@@ -662,6 +669,29 @@ class AppState extends ChangeNotifier {
   }
 
   bool isWordCompleted(String wordId) => _completedWordIds.contains(wordId);
+
+  bool hasSeenTutorial(String wordId) =>
+      _seenTutorialWordIds.contains(wordId) ||
+      _completedWordIds.contains(wordId);
+
+  Future<void> markTutorialSeen(String wordId) async {
+    if (_seenTutorialWordIds.contains(wordId)) return;
+    _seenTutorialWordIds = {..._seenTutorialWordIds, wordId};
+    final u = _currentUser?.username ?? '';
+    if (u.isNotEmpty) {
+      await storage.setSeenTutorialWords(u, _seenTutorialWordIds);
+    }
+    notifyListeners();
+  }
+
+  Future<void> recordAbPracticeResult({
+    required String variant,
+    required int durationMs,
+  }) async {
+    await storage.recordAbTrial(variant: variant, durationMs: durationMs);
+    _abStats = storage.getAbStats();
+    notifyListeners();
+  }
 
   bool isWordUnlocked(String wordId) {
     final units = BisindoCurriculum.units;

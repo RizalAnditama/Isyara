@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/recognition_models.dart';
@@ -22,6 +23,7 @@ class IsyaraCameraViewport extends StatelessWidget {
   final List<String> handedness;
   final List<Offset> pose2D;
   final double? frameAspectRatio;
+  final ValueListenable<LandmarkFrame?>? landmarkListenable;
   final bool showSkeleton;
   final Widget? ghostGuideOverlay;
 
@@ -38,11 +40,15 @@ class IsyaraCameraViewport extends StatelessWidget {
     this.handedness = const [],
     this.pose2D = const [],
     this.frameAspectRatio,
+    this.landmarkListenable,
     this.showSkeleton = true,
     this.ghostGuideOverlay,
   });
 
-  List<List<HandLandmark3D>> _resolveHands() {
+  List<List<HandLandmark3D>> _resolveHands([LandmarkFrame? liveFrame]) {
+    if (liveFrame != null && liveFrame.hands3D.isNotEmpty) {
+      return liveFrame.hands3D;
+    }
     if (hands3D.isNotEmpty) return hands3D;
     if (hands2D.isEmpty) return const [];
     return hands2D
@@ -52,6 +58,49 @@ class IsyaraCameraViewport extends StatelessWidget {
               .toList(growable: false),
         )
         .toList(growable: false);
+  }
+
+  Widget _buildHandPaintLayer(IsyaraPalette p) {
+    final listenable = landmarkListenable;
+    if (listenable != null) {
+      return RepaintBoundary(
+        child: ValueListenableBuilder<LandmarkFrame?>(
+          valueListenable: listenable,
+          builder: (context, frame, _) {
+            return SizedBox.expand(
+              child: CustomPaint(
+                painter: Hand3DMeshPainter(
+                  hands: frame?.hands3D ?? const [],
+                  handedness: frame?.handedness ?? const [],
+                  pose2D: frame?.pose2D ?? const [],
+                  frameAspectRatio: frame?.frameAspectRatio,
+                  opacity: 0.72,
+                  isGhostGuide: false,
+                  palette: p,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    final resolvedHands = _resolveHands();
+    return RepaintBoundary(
+      child: SizedBox.expand(
+        child: CustomPaint(
+          painter: Hand3DMeshPainter(
+            hands: resolvedHands,
+            handedness: handedness,
+            pose2D: pose2D,
+            frameAspectRatio: frameAspectRatio,
+            opacity: 0.72,
+            isGhostGuide: false,
+            palette: p,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -79,21 +128,7 @@ class IsyaraCameraViewport extends StatelessWidget {
               height: previewH,
               child: CameraPreview(
                 ctrl,
-                child: showSkeleton
-                    ? SizedBox.expand(
-                        child: CustomPaint(
-                          painter: Hand3DMeshPainter(
-                            hands: resolvedHands,
-                            handedness: handedness,
-                            pose2D: pose2D,
-                            frameAspectRatio: frameAspectRatio,
-                            opacity: 0.72,
-                            isGhostGuide: false,
-                            palette: p,
-                          ),
-                        ),
-                      )
-                    : null,
+                child: showSkeleton ? _buildHandPaintLayer(p) : null,
               ),
             ),
           ),
@@ -111,22 +146,8 @@ class IsyaraCameraViewport extends StatelessWidget {
               color: p.disabled,
             ),
           ),
-          if (showSkeleton && resolvedHands.isNotEmpty)
-            IgnorePointer(
-              child: SizedBox.expand(
-                child: CustomPaint(
-                  painter: Hand3DMeshPainter(
-                    hands: resolvedHands,
-                    handedness: handedness,
-                    pose2D: pose2D,
-                    frameAspectRatio: frameAspectRatio,
-                    opacity: 0.72,
-                    isGhostGuide: false,
-                    palette: p,
-                  ),
-                ),
-              ),
-            ),
+          if (showSkeleton && (landmarkListenable != null || resolvedHands.isNotEmpty))
+            IgnorePointer(child: _buildHandPaintLayer(p)),
           if (ghostGuideOverlay != null) IgnorePointer(child: ghostGuideOverlay!),
         ],
       );

@@ -232,6 +232,14 @@ class PengaturanAksesibilitasScreen extends StatelessWidget {
                             },
                           ),
                           Divider(height: 2, thickness: 2, color: p.outline),
+                          _AbTestingSettingSection(
+                            demoVariant: settings.demoVariant,
+                            abStats: appState.abStats,
+                            onSelectVariant: (variant) => appState.updateSettings(
+                              settings.copyWith(demoVariant: variant),
+                            ),
+                          ),
+                          Divider(height: 2, thickness: 2, color: p.outline),
                           InkWell(
                             onTap: () => Navigator.pushNamed(
                               context,
@@ -400,6 +408,67 @@ class _TextScaleButton extends StatelessWidget {
                 ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AbTestingSettingSection extends StatelessWidget {
+  final String demoVariant;
+  final Map<String, ({int trials, int totalDurationMs})> abStats;
+  final ValueChanged<String> onSelectVariant;
+
+  const _AbTestingSettingSection({
+    required this.demoVariant,
+    required this.abStats,
+    required this.onSelectVariant,
+  });
+
+  String _formatStat(String key, String label) {
+    final s = abStats[key];
+    if (s == null || s.trials == 0) return '$label: Belum ada data';
+    final avgSec = (s.totalDurationMs / s.trials / 1000).toStringAsFixed(1);
+    return '$label: ${s.trials}x lulus • rata ${avgSec}d';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.science_rounded, color: p.secondary, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'A/B Testing Peragaan',
+                  style: textTheme.titleMedium?.copyWith(color: p.onSurface),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          IsyaraAbDemoToggle(
+            variant: demoVariant,
+            onChanged: onSelectVariant,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${_formatStat('avatar_3d', 'Avatar 3D')}  |  ${_formatStat('human_video', 'Video')}',
+            style: TextStyle(
+              fontFamily: 'Nunito',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: p.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

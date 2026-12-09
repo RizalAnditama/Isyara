@@ -87,7 +87,7 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
 
       final controller = CameraController(
         front,
-        ResolutionPreset.medium,
+        ResolutionPreset.low,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );

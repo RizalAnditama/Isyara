@@ -16,6 +16,7 @@ class LocalStorageService {
   static const _kAccountsKey = 'isyara_accounts_v1';
   static const _kCurrentUserKey = 'isyara_current_user_v1';
   static const _kSettingsKey = 'isyara_accessibility_settings';
+  static const _kAbStatsKey = 'isyara_ab_demo_stats_v1';
 
   SharedPreferences? _prefs;
   Database? _db;
@@ -28,6 +29,8 @@ class LocalStorageService {
   final Map<String, String> _memoryLastDate = {};
   final Map<String, Set<String>> _memoryPracticeDates = {};
   final Map<String, Set<String>> _memoryCompletedWords = {};
+  final Map<String, Set<String>> _memorySeenTutorials = {};
+  Map<String, dynamic> _memoryAbStats = {};
   AccessibilitySettings _memorySettings = const AccessibilitySettings();
 
   final List<CustomDialectEntry> _memoryDialects = [];
@@ -194,6 +197,62 @@ class LocalStorageService {
     final u = _userScope(username);
     _memoryCompletedWords[u] = Set<String>.from(words);
     await _prefs?.setStringList('isyara_words_$u', words.toList());
+  }
+
+  Set<String> getSeenTutorialWords(String username) {
+    final u = _userScope(username);
+    final list = _prefs?.getStringList('isyara_seen_tutorials_$u');
+    if (list != null) return list.toSet();
+    return Set<String>.from(_memorySeenTutorials[u] ?? const {});
+  }
+
+  Future<void> setSeenTutorialWords(String username, Set<String> words) async {
+    final u = _userScope(username);
+    _memorySeenTutorials[u] = Set<String>.from(words);
+    await _prefs?.setStringList('isyara_seen_tutorials_$u', words.toList());
+  }
+
+  Map<String, ({int trials, int totalDurationMs})> getAbStats() {
+    Map<String, dynamic> rawMap = _memoryAbStats;
+    final raw = _prefs?.getString(_kAbStatsKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        rawMap = jsonDecode(raw) as Map<String, dynamic>;
+      } catch (_) {}
+    }
+    final out = <String, ({int trials, int totalDurationMs})>{};
+    for (final v in const ['avatar_3d', 'human_video']) {
+      final entry = rawMap[v];
+      if (entry is Map) {
+        out[v] = (
+          trials: (entry['trials'] as num?)?.toInt() ?? 0,
+          totalDurationMs: (entry['totalDurationMs'] as num?)?.toInt() ?? 0,
+        );
+      } else {
+        out[v] = (trials: 0, totalDurationMs: 0);
+      }
+    }
+    return out;
+  }
+
+  Future<void> recordAbTrial({
+    required String variant,
+    required int durationMs,
+  }) async {
+    final current = getAbStats();
+    final safeVariant = variant == 'human_video' ? 'human_video' : 'avatar_3d';
+    final prev = current[safeVariant] ?? (trials: 0, totalDurationMs: 0);
+    final updated = {
+      for (final e in current.entries)
+        e.key: {
+          'trials': e.key == safeVariant ? prev.trials + 1 : e.value.trials,
+          'totalDurationMs': e.key == safeVariant
+              ? prev.totalDurationMs + durationMs.clamp(500, 120000)
+              : e.value.totalDurationMs,
+        },
+    };
+    _memoryAbStats = updated;
+    await _prefs?.setString(_kAbStatsKey, jsonEncode(updated));
   }
 
   AccessibilitySettings getSettings() {

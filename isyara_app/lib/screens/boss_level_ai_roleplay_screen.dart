@@ -42,14 +42,9 @@ class _BossLevelAiRoleplayScreenState
   bool _completing = false;
   final Set<int> _passedSteps = {};
 
-  List<List<HandLandmark3D>> _hands3D = const [];
-  List<String> _handedness = const [];
-  List<Offset> _pose2D = const [];
-  double? _frameAspectRatio;
   SignRecognitionResult? _latestResult;
   PracticeFeedback? _feedback;
 
-  StreamSubscription<LandmarkFrame>? _landmarkSub;
   StreamSubscription<SignRecognitionResult>? _resultSub;
   StreamSubscription<PracticeFeedback>? _feedbackSub;
 
@@ -78,16 +73,6 @@ class _BossLevelAiRoleplayScreenState
     _syncServiceTarget();
     _service.clearBuffer();
     _service.init();
-
-    _landmarkSub = _service.landmarkStream.listen((frame) {
-      if (!mounted) return;
-      setState(() {
-        _hands3D = frame.hands3D;
-        _handedness = frame.handedness;
-        _pose2D = frame.pose2D;
-        _frameAspectRatio = frame.frameAspectRatio;
-      });
-    });
 
     _resultSub = _service.resultStream.listen((result) {
       if (!mounted) return;
@@ -139,7 +124,7 @@ class _BossLevelAiRoleplayScreenState
 
       final controller = CameraController(
         front,
-        ResolutionPreset.medium,
+        ResolutionPreset.low,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
@@ -178,9 +163,6 @@ class _BossLevelAiRoleplayScreenState
       _stepIndex += 1;
       _latestResult = null;
       _feedback = null;
-      _hands3D = const [];
-      _handedness = const [];
-      _pose2D = const [];
     });
     _service.clearBuffer();
     _syncServiceTarget();
@@ -204,7 +186,6 @@ class _BossLevelAiRoleplayScreenState
   @override
   void dispose() {
     _guideController.dispose();
-    _landmarkSub?.cancel();
     _resultSub?.cancel();
     _feedbackSub?.cancel();
     _service.clearBuffer();
@@ -387,10 +368,7 @@ class _BossLevelAiRoleplayScreenState
                   isReady: _cameraReady,
                   borderColor: stepPassed ? p.primaryBright : p.beetle,
                   borderWidth: 4,
-                  hands3D: _hands3D,
-                  handedness: _handedness,
-                  pose2D: _pose2D,
-                  frameAspectRatio: _frameAspectRatio,
+                  landmarkListenable: _service.latestFrameNotifier,
                   showSkeleton: settings.skeletonOverlay,
                   ghostGuideOverlay: (settings.skeletonOverlay && !stepPassed)
                       ? IgnorePointer(

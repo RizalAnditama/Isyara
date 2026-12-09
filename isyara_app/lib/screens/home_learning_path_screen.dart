@@ -8,18 +8,129 @@ import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
-class HomeLearningPathScreen extends StatelessWidget {
+class HomeLearningPathScreen extends StatefulWidget {
   final bool embedded;
 
   const HomeLearningPathScreen({super.key, this.embedded = false});
 
+  @override
+  State<HomeLearningPathScreen> createState() => _HomeLearningPathScreenState();
+}
+
+sealed class _PathEntry {
+  final int unitIndex;
+  final double estimatedHeight;
+
+  const _PathEntry(this.unitIndex, this.estimatedHeight);
+}
+
+class _UnitDividerEntry extends _PathEntry {
+  final LearningUnit unit;
+  final bool unlocked;
+
+  const _UnitDividerEntry(int unitIndex, this.unit, this.unlocked)
+      : super(unitIndex, 96.0);
+}
+
+class _WordNodeEntry extends _PathEntry {
+  final BisindoWord word;
+  final int wordIndex;
+  final bool isUnlocked;
+  final bool isCompleted;
+  final bool isActive;
+
+  const _WordNodeEntry({
+    required int unitIndex,
+    required this.word,
+    required this.wordIndex,
+    required this.isUnlocked,
+    required this.isCompleted,
+    required this.isActive,
+  }) : super(unitIndex, isActive ? 156.0 : 128.0);
+}
+
+class _BossNodeEntry extends _PathEntry {
+  final RoleplayScenario scenario;
+  final bool unlocked;
+  final bool completed;
+
+  const _BossNodeEntry({
+    required int unitIndex,
+    required this.scenario,
+    required this.unlocked,
+    required this.completed,
+  }) : super(unitIndex, 134.0);
+}
+
+class _HomeLearningPathScreenState extends State<HomeLearningPathScreen> {
+  static const List<double> _windingOffsets = [
+    -36,
+    36,
+    -24,
+    38,
+    -32,
+    32,
+    0,
+  ];
+
+  final ScrollController _scrollController = ScrollController();
+  int _visibleUnitIndex = 0;
+  List<double> _unitStartOffsets = const [0.0];
+
+  @override
+  void initState() {
+    super.initState();
+    _visibleUnitIndex = context.read<AppState>().selectedUnitIndex;
+    _scrollController.addListener(_handleScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset + 80;
+    var nextUnit = 0;
+    for (var i = 0; i < _unitStartOffsets.length; i++) {
+      if (offset >= _unitStartOffsets[i]) {
+        nextUnit = i;
+      }
+    }
+    if (nextUnit != _visibleUnitIndex) {
+      setState(() => _visibleUnitIndex = nextUnit);
+    }
+  }
+
   String? _findActiveWordIdInUnit(LearningUnit unit, AppState appState) {
     for (final word in unit.words) {
-      if (appState.isWordUnlocked(word.id) && !appState.isWordCompleted(word.id)) {
+      if (appState.isWordUnlocked(word.id) &&
+          !appState.isWordCompleted(word.id)) {
         return word.id;
       }
     }
     return null;
+  }
+
+  void _jumpToUnit(int unitIndex, AppState appState) {
+    if (unitIndex >= 0 && unitIndex < BisindoCurriculum.units.length) {
+      if (appState.isUnitUnlocked(unitIndex)) {
+        appState.selectUnit(unitIndex);
+      }
+      setState(() => _visibleUnitIndex = unitIndex);
+      if (_scrollController.hasClients && unitIndex < _unitStartOffsets.length) {
+        final maxScroll = _scrollController.position.maxScrollExtent;
+        final target = _unitStartOffsets[unitIndex].clamp(0.0, maxScroll);
+        _scrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    }
   }
 
   void _showUnitListSheet(BuildContext context, AppState appState) {
@@ -53,14 +164,12 @@ class HomeLearningPathScreen extends StatelessWidget {
                     unit: units[i],
                     unlocked: appState.isUnitUnlocked(i),
                     completed: appState.isUnitCompleted(i),
-                    selected: appState.selectedUnitIndex == i,
+                    selected: _visibleUnitIndex == i,
                     completedWords: appState.completedCountInUnit(units[i]),
-                    onTap: appState.isUnitUnlocked(i)
-                        ? () {
-                            appState.selectUnit(i);
-                            Navigator.pop(sheetCtx);
-                          }
-                        : null,
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _jumpToUnit(i, appState);
+                    },
                   ),
                   if (i < units.length - 1) const SizedBox(height: 10),
                 ],
@@ -77,56 +186,172 @@ class HomeLearningPathScreen extends StatelessWidget {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
     final units = BisindoCurriculum.units;
-    final activeUnitIndex =
-        appState.selectedUnitIndex.clamp(0, units.length - 1);
-    final unit = units[activeUnitIndex];
-    final activeWordId = _findActiveWordIdInUnit(unit, appState);
-    final nextUnitIndex = activeUnitIndex + 1;
-    final hasNextUnit = nextUnitIndex < units.length;
+    final stickyUnit =
+        units[_visibleUnitIndex.clamp(0, units.length - 1)];
+
+    // Flatten ALL units into a lazy-renderable infinite vertical path
+    final entries = <_PathEntry>[];
+    final startOffsets = <double>[];
+    var runningY = 0.0;
+
+    for (var uIdx = 0; uIdx < units.length; uIdx++) {
+      startOffsets.add(runningY);
+      final unit = units[uIdx];
+      final unitUnlocked = appState.isUnitUnlocked(uIdx);
+      final activeWordId = _findActiveWordIdInUnit(unit, appState);
+
+      if (uIdx > 0) {
+        final divider = _UnitDividerEntry(uIdx, unit, unitUnlocked);
+        entries.add(divider);
+        runningY += divider.estimatedHeight;
+      }
+
+      for (var wIdx = 0; wIdx < unit.words.length; wIdx++) {
+        final word = unit.words[wIdx];
+        final node = _WordNodeEntry(
+          unitIndex: uIdx,
+          word: word,
+          wordIndex: wIdx,
+          isUnlocked: appState.isWordUnlocked(word.id),
+          isCompleted: appState.isWordCompleted(word.id),
+          isActive: word.id == activeWordId,
+        );
+        entries.add(node);
+        runningY += node.estimatedHeight;
+      }
+
+      final boss = _BossNodeEntry(
+        unitIndex: uIdx,
+        scenario: unit.bossScenario,
+        unlocked: appState.isBossUnlocked(unit),
+        completed: appState.isBossCompleted(unit),
+      );
+      entries.add(boss);
+      runningY += boss.estimatedHeight;
+    }
+    _unitStartOffsets = startOffsets;
 
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
-        top: !embedded,
+        top: !widget.embedded,
         bottom: false,
         child: Column(
           children: [
-            if (!embedded) const IsyaraGamifiedHeader(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _UnitBannerCard(
-                      unit: unit,
-                      onOpenUnitList: () =>
-                          _showUnitListSheet(context, appState),
-                      onOpenDictionary: () =>
-                          Navigator.pushNamed(context, '/kamus'),
-                    ),
-                    const SizedBox(height: 24),
-                    _UnitNodePath(
-                      unit: unit,
-                      activeWordId: activeWordId,
-                      appState: appState,
-                    ),
-                    if (hasNextUnit) ...[
-                      const SizedBox(height: 28),
-                      _NextUnitTeaser(
-                        nextUnit: units[nextUnitIndex],
-                        unlocked: appState.isUnitUnlocked(nextUnitIndex),
-                        onTap: () => appState.selectUnit(nextUnitIndex),
-                      ),
-                    ],
-                  ],
-                ),
+            if (!widget.embedded) const IsyaraGamifiedHeader(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: _UnitBannerCard(
+                unit: stickyUnit,
+                onOpenUnitList: () => _showUnitListSheet(context, appState),
+                onOpenDictionary: () =>
+                    Navigator.pushNamed(context, '/kamus'),
               ),
             ),
-            if (!embedded) const IsyaraBottomNav(activeIndex: 0),
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                addAutomaticKeepAlives: false,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+                itemCount: entries.length,
+                itemBuilder: (context, index) {
+                  final entry = entries[index];
+                  return RepaintBoundary(
+                    child: switch (entry) {
+                      _UnitDividerEntry d => Padding(
+                          padding: const EdgeInsets.only(top: 12, bottom: 20),
+                          child: _UnitDividerRow(
+                            unit: d.unit,
+                            unlocked: d.unlocked,
+                          ),
+                        ),
+                      _WordNodeEntry w => Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: Center(
+                            child: Transform.translate(
+                              offset: Offset(
+                                _windingOffsets[w.wordIndex % _windingOffsets.length],
+                                0,
+                              ),
+                              child: _LessonCircleNode(
+                                word: w.word,
+                                index: w.wordIndex,
+                                isCompleted: w.isCompleted,
+                                isUnlocked: w.isUnlocked,
+                                isActive: w.isActive,
+                                onTap: w.isUnlocked
+                                    ? () => Navigator.pushNamed(
+                                          context,
+                                          '/lesson-demo',
+                                          arguments: w.word,
+                                        )
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ),
+                      _BossNodeEntry b => Padding(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: _BossLevelNode(
+                            scenario: b.scenario,
+                            unlocked: b.unlocked,
+                            completed: b.completed,
+                          ),
+                        ),
+                    },
+                  );
+                },
+              ),
+            ),
+            if (!widget.embedded) const IsyaraBottomNav(activeIndex: 0),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _UnitDividerRow extends StatelessWidget {
+  final LearningUnit unit;
+  final bool unlocked;
+
+  const _UnitDividerRow({
+    required this.unit,
+    required this.unlocked,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    return Row(
+      children: [
+        Expanded(child: Container(height: 2, color: p.outline)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!unlocked) ...[
+                Icon(Icons.lock_rounded, size: 15, color: p.disabled),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                'Unit ${unit.number} • ${unit.title}',
+                style: TextStyle(
+                  fontFamily: 'Fredoka',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: unlocked ? p.onSurface : p.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: Container(height: 2, color: p.outline)),
+      ],
     );
   }
 }
@@ -343,87 +568,6 @@ class _UnitPickerTile extends StatelessWidget {
               Icon(Icons.lock_rounded, color: p.disabled, size: 20),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _UnitNodePath extends StatelessWidget {
-  final LearningUnit unit;
-  final String? activeWordId;
-  final AppState appState;
-
-  const _UnitNodePath({
-    required this.unit,
-    required this.activeWordId,
-    required this.appState,
-  });
-
-  static const List<double> _windingOffsets = [
-    -36,
-    36,
-    -24,
-    38,
-    -32,
-    32,
-    0,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final bossUnlocked = appState.isBossUnlocked(unit);
-    final bossCompleted = appState.isBossCompleted(unit);
-
-    return Column(
-      children: [
-        for (var i = 0; i < unit.words.length; i++) ...[
-          _buildWordRow(
-            context: context,
-            word: unit.words[i],
-            index: i,
-            isCompleted: appState.isWordCompleted(unit.words[i].id),
-            isUnlocked: appState.isWordUnlocked(unit.words[i].id),
-            isActive: unit.words[i].id == activeWordId,
-          ),
-          const SizedBox(height: 20),
-        ],
-        _BossLevelNode(
-          scenario: unit.bossScenario,
-          unlocked: bossUnlocked,
-          completed: bossCompleted,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildWordRow({
-    required BuildContext context,
-    required BisindoWord word,
-    required int index,
-    required bool isCompleted,
-    required bool isUnlocked,
-    required bool isActive,
-  }) {
-    final offset = _windingOffsets[index % _windingOffsets.length];
-    final node = _LessonCircleNode(
-      word: word,
-      index: index,
-      isCompleted: isCompleted,
-      isUnlocked: isUnlocked,
-      isActive: isActive,
-      onTap: isUnlocked
-          ? () => Navigator.pushNamed(
-                context,
-                '/lesson-demo',
-                arguments: word,
-              )
-          : null,
-    );
-
-    return Center(
-      child: Transform.translate(
-        offset: Offset(offset, 0),
-        child: node,
       ),
     );
   }
@@ -655,96 +799,6 @@ class _BossLevelNode extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _NextUnitTeaser extends StatelessWidget {
-  final LearningUnit nextUnit;
-  final bool unlocked;
-  final VoidCallback onTap;
-
-  const _NextUnitTeaser({
-    required this.nextUnit,
-    required this.unlocked,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = IsyaraPalette.of(context);
-    final firstWord = nextUnit.words.first;
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(child: Container(height: 2, color: p.outline)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                'Unit ${nextUnit.number} • ${nextUnit.title}',
-                style: TextStyle(
-                  fontFamily: 'Fredoka',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: p.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Expanded(child: Container(height: 2, color: p.outline)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Semantics(
-          button: unlocked,
-          enabled: unlocked,
-          label: 'Unit ${nextUnit.number}: ${nextUnit.title}',
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: unlocked ? onTap : null,
-              customBorder: const CircleBorder(),
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: unlocked ? p.secondary : p.surfaceContainer,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: unlocked ? p.secondaryShadow : p.outline,
-                    width: 2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: unlocked ? p.secondaryShadow : p.outline,
-                      offset: const Offset(0, 4),
-                      blurRadius: 0,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  unlocked
-                      ? isyaraIconFromKey(firstWord.iconKey)
-                      : Icons.lock_rounded,
-                  color: unlocked ? p.onSecondary : p.disabled,
-                  size: 30,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          firstWord.label,
-          style: TextStyle(
-            fontFamily: 'Nunito',
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: unlocked ? p.onSurface : p.onSurfaceVariant,
-          ),
-        ),
-      ],
     );
   }
 }

@@ -126,6 +126,8 @@ class SignRecognitionService {
 
   final StreamController<LandmarkFrame> _landmarkController =
       StreamController<LandmarkFrame>.broadcast();
+  final ValueNotifier<LandmarkFrame?> latestFrameNotifier =
+      ValueNotifier<LandmarkFrame?>(null);
   final StreamController<SignRecognitionResult> _resultController =
       StreamController<SignRecognitionResult>.broadcast();
   final StreamController<PracticeFeedback> _feedbackController =
@@ -135,6 +137,7 @@ class SignRecognitionService {
   bool _adaptivePace = true;
   bool _swapHandedness = false;
   BisindoWord? _targetWord;
+  int _lastLatencyMs = 0;
 
   Stream<LandmarkFrame> get landmarkStream => _landmarkController.stream;
   Stream<SignRecognitionResult> get resultStream => _resultController.stream;
@@ -144,6 +147,7 @@ class SignRecognitionService {
   bool get isModelLoaded => _isModelLoaded;
   bool get isNativeVisionReady => _nativeBridgeReady;
   int get bufferedFrameCount => _frameBuffer.length;
+  int get lastLatencyMs => _lastLatencyMs;
   int get targetWindowSize => _adaptivePace ? 22 : 16;
 
   void updateConfig({
@@ -171,6 +175,7 @@ class SignRecognitionService {
     _windowBestZoneScore = 0.0;
     _goodFrameStreak = 0;
     _recentFrameMetrics.clear();
+    latestFrameNotifier.value = null;
   }
 
   Future<void> init() async {
@@ -248,6 +253,8 @@ class SignRecognitionService {
           'height': image.height,
           'rotation': sensorOrientation,
           'isFrontCamera': isFrontCamera,
+          'needFaceNmm': _targetWord?.expectedNmm != NmmMarker.neutral,
+          'needPose': _targetWord != null,
           'yBytes': yPlane,
           'uBytes': uPlane,
           'vBytes': vPlane,
@@ -260,6 +267,7 @@ class SignRecognitionService {
       );
 
       if (raw != null) {
+        _lastLatencyMs = (raw['latencyMs'] as num?)?.toInt() ?? _lastLatencyMs;
         final rawFeatures = (raw['features144'] as List<dynamic>)
             .map((e) => (e as num).toDouble())
             .toList();
@@ -474,6 +482,7 @@ class SignRecognitionService {
 
   /// Accepts a normalized 144-dim landmark frame (from native MediaPipe or unit test).
   Future<void> ingestLandmarkFrame(LandmarkFrame frame) async {
+    latestFrameNotifier.value = frame;
     _landmarkController.add(frame);
 
     final headMotion = _updateHeadMotionTracker(frame.nmmSignal, frame.timestampMs);
@@ -489,35 +498,28 @@ class SignRecognitionService {
 
     final smoothedNmm = _smoothedNmm();
     final target = _targetWord;
-    PracticeFeedback? latestPracticeFb;
-    if (target != null) {
-      latestPracticeFb = _evaluatePracticeFrameDetailed(
-        target: target,
-        frame: frame,
-        headMotion: headMotion,
-        smoothedNmm: smoothedNmm,
-      ).feedback;
-      _feedbackController.add(latestPracticeFb);
-    }
-
-    if (!frame.hasHand) return;
-
-    _frameBuffer.add(frame);
     if (target != null) {
       final detailed = _evaluatePracticeFrameDetailed(
         target: target,
         frame: frame,
         headMotion: headMotion,
         smoothedNmm: smoothedNmm,
-        recordMetrics: false,
       );
-      _recentFrameMetrics.add((
-        handshape: detailed.handshapeRatio,
-        acc: detailed.rawPct,
-        traj: detailed.trajScore,
-        zone: detailed.zoneScore,
-      ));
+      _feedbackController.add(detailed.feedback);
+      if (frame.hasHand) {
+        _frameBuffer.add(frame);
+        _recentFrameMetrics.add((
+          handshape: detailed.handshapeRatio,
+          acc: detailed.rawPct,
+          traj: detailed.trajScore,
+          zone: detailed.zoneScore,
+        ));
+      }
+    } else if (frame.hasHand) {
+      _frameBuffer.add(frame);
     }
+
+    if (!frame.hasHand) return;
 
     final window = targetWindowSize;
     if (_frameBuffer.length >= window) {
@@ -1553,5 +1555,6 @@ class SignRecognitionService {
     await _landmarkController.close();
     await _resultController.close();
     await _feedbackController.close();
+    latestFrameNotifier.dispose();
   }
 }

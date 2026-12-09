@@ -82,11 +82,11 @@ class _RiggedHand3DViewerState extends State<RiggedHand3DViewer> {
     if (!_glbInjected) {
       _glbInjected = true;
       _cachedGlbBase64 ??= base64Encode(
-        (await rootBundle.load('assets/3d/isyara_hand_rigged.glb'))
+        (await rootBundle.load('assets/3d/xbot_avatar.glb'))
             .buffer
             .asUint8List(),
       );
-      await ctrl.runJavaScript("window.loadHandGlbBase64('$_cachedGlbBase64');");
+      await ctrl.runJavaScript("window.loadAvatarGlbBase64('$_cachedGlbBase64');");
     }
     await _pushConfig();
   }

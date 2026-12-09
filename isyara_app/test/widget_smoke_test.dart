@@ -340,7 +340,7 @@ void main() {
   });
 
   testWidgets(
-      'LessonPeragaanGerakanScreen includes tutorials for all signs in the module session',
+      'LessonPeragaanGerakanScreen shows single-word tutorial (no upfront dump) and switches A/B variants',
       (tester) async {
     final appState = AppState(storage: LocalStorageService());
     await appState.init();
@@ -358,19 +358,44 @@ void main() {
     await tester.pump();
 
     expect(find.text('KOSAKATA BARU'), findsOneWidget);
-    expect(find.text('1/3'), findsOneWidget);
-    expect(find.text('TUTORIAL BERIKUTNYA (TERIMA KASIH)'), findsOneWidget);
-
-    await tester.tap(find.text('TUTORIAL BERIKUTNYA (TERIMA KASIH)'));
-    await tester.pump();
-    expect(find.text('TUTORIAL GERAKAN LAINNYA'), findsOneWidget);
-    expect(find.text('2/3'), findsOneWidget);
-    expect(find.text('TUTORIAL BERIKUTNYA (HALO)'), findsOneWidget);
-
-    await tester.tap(find.text('TUTORIAL BERIKUTNYA (HALO)'));
-    await tester.pump();
-    expect(find.text('3/3'), findsOneWidget);
+    expect(find.text('Maaf'), findsOneWidget);
+    expect(find.text('1/3'), findsNothing);
+    expect(find.textContaining('TUTORIAL BERIKUTNYA'), findsNothing);
     expect(find.text('PRAKTIKKAN DENGAN KAMERA'), findsOneWidget);
+
+    expect(appState.settings.demoVariant, 'avatar_3d');
+    await tester.tap(find.text('Video Manusia'));
+    await tester.pump();
+    expect(appState.settings.demoVariant, 'human_video');
+    expect(find.text('Video Manusia BISINDO: Maaf'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('HomeLearningPathScreen supports lazy infinite scroll across all units',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+    await appState.continueAsGuest();
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        child: const MainShellScreen(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(ListView), findsOneWidget);
+    expect(find.text('Sapaan Dasar'), findsOneWidget);
+
+    // Scrolling vertically through the lazy ListView reveals Unit 2 and Unit 3
+    await tester.drag(find.byType(ListView), const Offset(0, -1400));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Keluarga & Identitas'), findsWidgets);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -1400));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Layanan Publik'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

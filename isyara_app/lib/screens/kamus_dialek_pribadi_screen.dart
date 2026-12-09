@@ -81,7 +81,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
       final controller = CameraController(
         front,
-        ResolutionPreset.medium,
+        ResolutionPreset.low,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
