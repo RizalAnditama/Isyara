@@ -719,6 +719,58 @@ void main() {
       expect(sayaResults.last.evaluation, SignEvaluation.correct);
       await sayaSub.cancel();
       await sayaService.dispose();
+
+      // Case E: Foreshortened Z-angled "Saya" pointing with 2 dropped blank frames still succeeds
+      final foreshortService = SignRecognitionService();
+      foreshortService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('saya'),
+      );
+      final foreshortResults = <SignRecognitionResult>[];
+      final foreshortSub =
+          foreshortService.resultStream.listen(foreshortResults.add);
+
+      for (var i = 0; i < 18; i++) {
+        if (i == 5 || i == 6) {
+          // Simulate brief 2-frame MediaPipe blink-out mid-gesture
+          await foreshortService.ingestLandmarkFrame(
+            LandmarkFrame(
+              features144: List<double>.filled(144, 0.0),
+              hands3D: const [],
+              nmmSignal: const NmmSignal(confidence: 0.9),
+              timestampMs: 5000 + i * 33,
+            ),
+          );
+          continue;
+        }
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.pointIndex,
+          wristAnchor: Offset(0.53 - 0.0010 * i, 0.63),
+          isRightHand: true,
+          pitch: -1.15,
+          yaw: 0.65,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await foreshortService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 5000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(foreshortResults, isNotEmpty);
+      expect(foreshortResults.last.evaluation, SignEvaluation.correct);
+      await foreshortSub.cancel();
+      await foreshortService.dispose();
     });
   });
 }

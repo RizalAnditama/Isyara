@@ -60,7 +60,10 @@ class IsyaraCameraViewport extends StatelessWidget {
         .toList(growable: false);
   }
 
-  Widget _buildHandPaintLayer(IsyaraPalette p) {
+  Widget _buildHandPaintLayer(
+    IsyaraPalette p, {
+    double? fallbackAspect,
+  }) {
     final listenable = landmarkListenable;
     if (listenable != null) {
       return RepaintBoundary(
@@ -73,8 +76,8 @@ class IsyaraCameraViewport extends StatelessWidget {
                   hands: frame?.hands3D ?? const [],
                   handedness: frame?.handedness ?? const [],
                   pose2D: frame?.pose2D ?? const [],
-                  frameAspectRatio: frame?.frameAspectRatio,
-                  opacity: 0.52,
+                  frameAspectRatio: frame?.frameAspectRatio ?? fallbackAspect,
+                  opacity: 0.78,
                   isGhostGuide: false,
                   palette: p,
                 ),
@@ -93,8 +96,8 @@ class IsyaraCameraViewport extends StatelessWidget {
             hands: resolvedHands,
             handedness: handedness,
             pose2D: pose2D,
-            frameAspectRatio: frameAspectRatio,
-            opacity: 0.52,
+            frameAspectRatio: frameAspectRatio ?? fallbackAspect,
+            opacity: 0.78,
             isGhostGuide: false,
             palette: p,
           ),
@@ -126,12 +129,18 @@ class IsyaraCameraViewport extends StatelessWidget {
             child: SizedBox(
               width: previewW,
               height: previewH,
-              child: CameraPreview(
-                ctrl,
-                child: showSkeleton ? _buildHandPaintLayer(p) : null,
-              ),
+              child: CameraPreview(ctrl),
             ),
           ),
+          if (showSkeleton)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: _buildHandPaintLayer(
+                  p,
+                  fallbackAspect: previewH > 0 ? previewW / previewH : null,
+                ),
+              ),
+            ),
           if (ghostGuideOverlay != null) IgnorePointer(child: ghostGuideOverlay!),
         ],
       );

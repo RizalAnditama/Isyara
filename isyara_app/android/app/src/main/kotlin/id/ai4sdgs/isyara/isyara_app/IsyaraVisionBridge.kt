@@ -34,10 +34,12 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
     private val isProcessing = AtomicBoolean(false)
 
     private var handLandmarker: HandLandmarker? = null
+    private var handLandmarkerImage: HandLandmarker? = null
     private var poseLandmarker: PoseLandmarker? = null
     private var faceLandmarker: FaceLandmarker? = null
     private var isInitialized = false
     private var frameCounter = 0
+    private var emptyHandStreak = 0
     private var lastTimestampMs = 0L
 
     private var cachedPixels = IntArray(0)
@@ -78,21 +80,26 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         }
     }
 
-    private fun createHandLandmarker(useGpu: Boolean): HandLandmarker {
+    private fun createHandLandmarker(
+        useGpu: Boolean,
+        runningMode: RunningMode = RunningMode.VIDEO
+    ): HandLandmarker {
         val baseBuilder = BaseOptions.builder()
             .setModelAssetPath("hand_landmarker.task")
         if (useGpu) {
             baseBuilder.setDelegate(Delegate.GPU)
         }
-        val opts = HandLandmarker.HandLandmarkerOptions.builder()
+        val minConf = if (runningMode == RunningMode.IMAGE) 0.12f else 0.15f
+        val optsBuilder = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(baseBuilder.build())
             .setNumHands(2)
-            .setMinHandDetectionConfidence(0.25f)
-            .setMinHandPresenceConfidence(0.25f)
-            .setMinTrackingConfidence(0.25f)
-            .setRunningMode(RunningMode.VIDEO)
-            .build()
-        return HandLandmarker.createFromOptions(context, opts)
+            .setMinHandDetectionConfidence(minConf)
+            .setMinHandPresenceConfidence(minConf)
+            .setRunningMode(runningMode)
+        if (runningMode != RunningMode.IMAGE) {
+            optsBuilder.setMinTrackingConfidence(0.15f)
+        }
+        return HandLandmarker.createFromOptions(context, optsBuilder.build())
     }
 
     private fun createPoseLandmarker(useGpu: Boolean): PoseLandmarker {
@@ -133,7 +140,8 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         }
         executor.execute {
             try {
-                handLandmarker = createHandLandmarker(useGpu = false)
+                handLandmarker = createHandLandmarker(useGpu = false, runningMode = RunningMode.VIDEO)
+                handLandmarkerImage = createHandLandmarker(useGpu = false, runningMode = RunningMode.IMAGE)
                 poseLandmarker = createPoseLandmarker(useGpu = false)
                 faceLandmarker = createFaceLandmarker(useGpu = false)
 
@@ -199,8 +207,21 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                 val hands3D = ArrayList<List<Double>>(2)
                 val handednessLabels = ArrayList<String>(2)
 
-                // 1. Hands (up to 2 hands * 21 landmarks * 3 = 126) on every frame via VIDEO tracking
-                val handResult = handLandmarker?.detectForVideo(mpImage, timestampMs)
+                // 1. Hands (up to 2 hands * 21 landmarks * 3 = 126) via VIDEO tracking
+                //    with stateless IMAGE-mode fallback to catch sideways/pointing fingers
+                var handResult = handLandmarker?.detectForVideo(mpImage, timestampMs)
+                if (handResult == null || handResult.landmarks().isEmpty()) {
+                    emptyHandStreak++
+                    if (emptyHandStreak % 2 == 1) {
+                        val fallback = handLandmarkerImage?.detect(mpImage)
+                        if (fallback != null && fallback.landmarks().isNotEmpty()) {
+                            handResult = fallback
+                            emptyHandStreak = 0
+                        }
+                    }
+                } else {
+                    emptyHandStreak = 0
+                }
                 if (handResult != null) {
                     val hands = handResult.landmarks()
                     val handCats = handResult.handedness()
@@ -431,7 +452,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
     }
 
     /**
-     * Precomputed LUT integer YUV_420_888 -> upright downscaled ARGB Bitmap (max 320px).
+     * Precomputed LUT integer YUV_420_888 -> upright downscaled ARGB Bitmap (max 480px).
      * Eliminates per-pixel floating-point math, NV21 copy, JPEG compression, and Bitmap copy.
      */
     private fun yuv420ToRotatedRgbBitmap(
@@ -453,7 +474,7 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
             val uprightW = if (normRot == 90 || normRot == 270) srcH else srcW
             val uprightH = if (normRot == 90 || normRot == 270) srcW else srcH
             val maxSide = maxOf(uprightW, uprightH).coerceAtLeast(1)
-            val scale = if (maxSide > 320) 320.0 / maxSide else 1.0
+            val scale = if (maxSide > 480) 480.0 / maxSide else 1.0
             cachedDstW = maxOf(2, (uprightW * scale).toInt() and 0x7FFFFFFE)
             cachedDstH = maxOf(2, (uprightH * scale).toInt() and 0x7FFFFFFE)
             val total = cachedDstW * cachedDstH
@@ -540,13 +561,16 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
 
     fun dispose() {
         isInitialized = false
+        emptyHandStreak = 0
         try {
             handLandmarker?.close()
+            handLandmarkerImage?.close()
             poseLandmarker?.close()
             faceLandmarker?.close()
         } catch (_: Exception) {
         }
         handLandmarker = null
+        handLandmarkerImage = null
         poseLandmarker = null
         faceLandmarker = null
         reusableBitmap?.recycle()

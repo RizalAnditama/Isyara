@@ -73,6 +73,7 @@ class _LessonAiCameraPracticeScreenState
     _promptStartedAt = DateTime.now();
 
     _service = context.read<SignRecognitionService>();
+    _acquireWakelock();
     _service.updateConfig(
       adaptivePace: appState.settings.adaptivePace,
       customDialects: appState.customDialects,
@@ -185,7 +186,6 @@ class _LessonAiCameraPracticeScreenState
   }
 
   Future<void> _pauseStreamForTutorial() async {
-    _releaseWakelock();
     final controller = _cameraController;
     if (controller != null && _isStreaming) {
       try {

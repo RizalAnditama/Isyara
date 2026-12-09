@@ -65,6 +65,8 @@ class _BossLevelAiRoleplayScreenState
   @override
   void initState() {
     super.initState();
+    _wakelockHeld = true;
+    unawaited(ScreenWakelockService.acquireCameraWakelock());
 
     _guideController = AnimationController(
       vsync: this,
@@ -139,10 +141,6 @@ class _BossLevelAiRoleplayScreenState
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
-      if (!_wakelockHeld) {
-        _wakelockHeld = true;
-        unawaited(ScreenWakelockService.acquireCameraWakelock());
-      }
 
       try {
         await controller.startImageStream((image) {

@@ -132,6 +132,10 @@ class _ModeJembatanKomunikasiScreenState
 
   Future<void> _initServicesAndCamera() async {
     if (!widget.isTabActive || _activeTab != 0) return;
+    if (!_wakelockHeld) {
+      _wakelockHeld = true;
+      unawaited(ScreenWakelockService.acquireCameraWakelock());
+    }
     if (_cameraController != null && _cameraReady) return;
     final service = _recognitionService;
     if (service != null) {

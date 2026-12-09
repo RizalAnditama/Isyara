@@ -5,36 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../models/recognition_models.dart';
 import '../theme/isyara_theme.dart';
 
-class _BoneSegment3D {
+class _BoneEdge {
   final int a;
   final int b;
-  final double baseRadius;
-  final double tipRadius;
+  final bool isDistal;
 
-  const _BoneSegment3D(this.a, this.b, this.baseRadius, this.tipRadius);
+  const _BoneEdge(this.a, this.b, {this.isDistal = false});
 }
 
-class _ProjectedBone {
-  final Offset pA;
-  final Offset pB;
-  final double avgZ;
-  final double rA;
-  final double rB;
-  final bool isTip;
-
-  const _ProjectedBone({
-    required this.pA,
-    required this.pB,
-    required this.avgZ,
-    required this.rA,
-    required this.rB,
-    required this.isTip,
-  });
-}
-
-/// Renders volumetric 3D shaded hands (palm volume, depth-sorted tapered cylindrical
-/// fingers with Lambertian directional lighting, specular ridge, and soft joints)
-/// over 21 MediaPipe 3D hand landmarks, with optional subtle upper-body pose framing.
+/// Renders a slim, screen-space AR 3D skeleton over 21 MediaPipe landmarks
+/// (translucent palm outline, sleek tapered rounded finger segments, small joint
+/// markers, and a compact R/L wrist indicator) without obstructing the user's hand.
 class Hand3DMeshPainter extends CustomPainter {
   final List<List<HandLandmark3D>> hands;
   final List<String> handedness;
@@ -49,32 +30,41 @@ class Hand3DMeshPainter extends CustomPainter {
     this.handedness = const [],
     this.pose2D = const [],
     this.frameAspectRatio,
-    this.opacity = 0.52,
+    this.opacity = 0.78,
     this.isGhostGuide = false,
     required this.palette,
   });
 
-  static const List<_BoneSegment3D> _handSegments = [
+  static const List<_BoneEdge> _edges = [
     // Thumb
-    _BoneSegment3D(1, 2, 0.76, 0.66),
-    _BoneSegment3D(2, 3, 0.66, 0.56),
-    _BoneSegment3D(3, 4, 0.56, 0.46),
+    _BoneEdge(0, 1),
+    _BoneEdge(1, 2),
+    _BoneEdge(2, 3, isDistal: true),
+    _BoneEdge(3, 4, isDistal: true),
     // Index
-    _BoneSegment3D(5, 6, 0.66, 0.56),
-    _BoneSegment3D(6, 7, 0.56, 0.48),
-    _BoneSegment3D(7, 8, 0.46, 0.38),
+    _BoneEdge(0, 5),
+    _BoneEdge(5, 6),
+    _BoneEdge(6, 7, isDistal: true),
+    _BoneEdge(7, 8, isDistal: true),
     // Middle
-    _BoneSegment3D(9, 10, 0.68, 0.58),
-    _BoneSegment3D(10, 11, 0.58, 0.48),
-    _BoneSegment3D(11, 12, 0.48, 0.40),
+    _BoneEdge(0, 9),
+    _BoneEdge(9, 10),
+    _BoneEdge(10, 11, isDistal: true),
+    _BoneEdge(11, 12, isDistal: true),
     // Ring
-    _BoneSegment3D(13, 14, 0.62, 0.52),
-    _BoneSegment3D(14, 15, 0.52, 0.44),
-    _BoneSegment3D(15, 16, 0.44, 0.36),
+    _BoneEdge(0, 13),
+    _BoneEdge(13, 14),
+    _BoneEdge(14, 15, isDistal: true),
+    _BoneEdge(15, 16, isDistal: true),
     // Pinky
-    _BoneSegment3D(17, 18, 0.54, 0.46),
-    _BoneSegment3D(18, 19, 0.46, 0.38),
-    _BoneSegment3D(19, 20, 0.38, 0.32),
+    _BoneEdge(0, 17),
+    _BoneEdge(17, 18),
+    _BoneEdge(18, 19, isDistal: true),
+    _BoneEdge(19, 20, isDistal: true),
+    // Knuckle arch
+    _BoneEdge(5, 9),
+    _BoneEdge(9, 13),
+    _BoneEdge(13, 17),
   ];
 
   static const Set<int> _tipNodes = {4, 8, 12, 16, 20};
@@ -101,46 +91,19 @@ class Hand3DMeshPainter extends CustomPainter {
     return Offset(nx * size.width, ny * size.height);
   }
 
-  (Color highlight, Color base, Color shadow, Color rim) _handColors(
-    int handIndex,
-  ) {
+  (Color base, Color shadow) _handColors(int handIndex) {
     if (isGhostGuide) {
-      return (
-        const Color(0xFFFFFFFF),
-        const Color(0xFF7BE0FF),
-        const Color(0xFF0088CC),
-        const Color(0xFFFFFFFF),
-      );
+      return (const Color(0xFF7BE0FF), const Color(0xFF0088CC));
     }
     if (palette.isHighContrast) {
       return handIndex == 0
-          ? (
-              const Color(0xFFA6FFC8),
-              palette.primary,
-              const Color(0xFF007A3D),
-              Colors.white,
-            )
-          : (
-              const Color(0xFFB3E8FF),
-              palette.secondary,
-              const Color(0xFF02689E),
-              Colors.white,
-            );
+          ? (palette.primary, const Color(0xFF007A3D))
+          : (palette.secondary, const Color(0xFF02689E));
     }
     if (handIndex == 0) {
-      return (
-        const Color(0xFFB5FF5E),
-        const Color(0xFF58CC02),
-        const Color(0xFF2E7D00),
-        const Color(0xFFFFFFFF),
-      );
+      return (const Color(0xFF58CC02), const Color(0xFF2E7D00));
     }
-    return (
-      const Color(0xFF8BE2FF),
-      const Color(0xFF1CB0F6),
-      const Color(0xFF006499),
-      const Color(0xFFFFFFFF),
-    );
+    return (const Color(0xFF1CB0F6), const Color(0xFF006499));
   }
 
   @override
@@ -158,22 +121,22 @@ class Hand3DMeshPainter extends CustomPainter {
           ? handedness[h]
           : (h == 0 ? 'Right' : 'Left');
       final colorSlot = label == 'Left' ? 1 : 0;
-      _paintVolumetricHand(canvas, size, raw, colorSlot, isGhostGuide ? '' : label);
+      _paintSlimSkeleton(canvas, size, raw, colorSlot, isGhostGuide ? '' : label);
     }
   }
 
   void _paintSubtlePoseArms(Canvas canvas, Size size) {
-    // pose2D indices: 0=nose, 1=L-shoulder, 2=R-shoulder, 3=L-elbow, 4=R-elbow, 5=L-wrist, 6=R-wrist
-    bool valid(Offset o) => o.dx > 0.001 && o.dy > 0.001 && o.dx < 1.0 && o.dy < 1.0;
+    bool valid(Offset o) =>
+        o.dx > 0.001 && o.dy > 0.001 && o.dx < 1.0 && o.dy < 1.0;
 
     final armPaint = Paint()
-      ..color = palette.secondary.withValues(alpha: (opacity * 0.28).clamp(0.05, 0.35))
+      ..color = palette.secondary.withValues(alpha: (opacity * 0.24).clamp(0.05, 0.28))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    final chains = [
+    const chains = [
       [1, 2],
       [1, 3, 5],
       [2, 4, 6],
@@ -201,7 +164,7 @@ class Hand3DMeshPainter extends CustomPainter {
     }
   }
 
-  void _paintVolumetricHand(
+  void _paintSlimSkeleton(
     Canvas canvas,
     Size size,
     List<HandLandmark3D> raw,
@@ -212,273 +175,110 @@ class Hand3DMeshPainter extends CustomPainter {
         .map((lm) => _mapPoint(lm.x, lm.y, size))
         .toList(growable: false);
 
-    final wrist = pts[0];
-    final middleMcp = pts[9];
     final indexMcp = pts[5];
     final pinkyMcp = pts[17];
+    final palmWidth = math.max(12.0, (pinkyMcp - indexMcp).distance);
+    final boneWidth = (palmWidth * 0.030).clamp(2.0, 3.6);
+    final dotRadius = (boneWidth * 0.72).clamp(1.8, 3.0);
 
-    final palmLen = math.max(18.0, (middleMcp - wrist).distance);
-    final palmWidth = math.max(14.0, (pinkyMcp - indexMcp).distance);
-    final unitRadius =
-        ((palmLen * 0.060) + (palmWidth * 0.078)).clamp(2.4, 8.5);
+    final (baseCol, shdCol) = _handColors(handIndex);
 
-    final (hiCol, baseCol, shdCol, rimCol) = _handColors(handIndex);
-
-    // 1. Fast 3D Palm Cushion (solid passes without expensive MaskFilter/shader churn)
-    final palmPath = _buildSmoothPalmPath(pts, padding: unitRadius * 0.28);
-    final shadowShift = Offset(unitRadius * 0.18, unitRadius * 0.25);
-
-    canvas.save();
-    canvas.translate(shadowShift.dx, shadowShift.dy);
-    canvas.drawPath(
-      palmPath,
-      Paint()
-        ..color = Colors.black.withValues(alpha: (0.14 * opacity).clamp(0.0, 0.25)),
-    );
-    canvas.restore();
+    // Subtle translucent palm boundary (zero expansion padding)
+    final palmPath = Path()..moveTo(pts[_palmIndices.first].dx, pts[_palmIndices.first].dy);
+    for (var i = 1; i < _palmIndices.length; i++) {
+      final p = pts[_palmIndices[i]];
+      palmPath.lineTo(p.dx, p.dy);
+    }
+    palmPath.close();
 
     canvas.drawPath(
       palmPath,
-      Paint()..color = baseCol.withValues(alpha: opacity),
-    );
-
-    // Subtle metacarpal knuckle highlight ridge across 5-9-13-17
-    final ridgePath = Path()
-      ..moveTo(pts[5].dx, pts[5].dy)
-      ..quadraticBezierTo(pts[9].dx, pts[9].dy, pts[13].dx, pts[13].dy)
-      ..lineTo(pts[17].dx, pts[17].dy);
-    canvas.drawPath(
-      ridgePath,
       Paint()
-        ..color = hiCol.withValues(alpha: (0.45 * opacity).clamp(0.0, 1.0))
+        ..color = baseCol.withValues(alpha: (0.10 * opacity).clamp(0.02, 0.14)),
+    );
+    canvas.drawPath(
+      palmPath,
+      Paint()
+        ..color = baseCol.withValues(alpha: (0.48 * opacity).clamp(0.15, 0.65))
         ..style = PaintingStyle.stroke
-        ..strokeWidth = unitRadius * 0.35
-        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.4
         ..strokeJoin = StrokeJoin.round,
     );
 
-    canvas.drawPath(
-      palmPath,
-      Paint()
-        ..color = rimCol.withValues(alpha: (0.45 * opacity).clamp(0.0, 1.0))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
+    // Depth-sorted sleek skeleton edges
+    final sortedEdges = List<_BoneEdge>.from(_edges)
+      ..sort((x, y) {
+        final zx = (raw[x.a].z + raw[x.b].z) * 0.5;
+        final zy = (raw[y.a].z + raw[y.b].z) * 0.5;
+        return zy.compareTo(zx);
+      });
 
-    // Thumb base web cushion (0 -> 1 -> 2)
-    _drawTaperedCylinder(
-      canvas: canvas,
-      pA: pts[0],
-      pB: pts[1],
-      rA: unitRadius * 0.78,
-      rB: unitRadius * 0.72,
-      lightFactor: 0.72,
-      hiCol: hiCol,
-      baseCol: baseCol,
-      shdCol: shdCol,
-      rimCol: rimCol,
-      drawTipCap: false,
-    );
-
-    // 2. Depth-sorted 3D Tapered Finger Capsules
-    final projected = <_ProjectedBone>[];
-    for (final seg in _handSegments) {
-      final zA = raw[seg.a].z;
-      final zB = raw[seg.b].z;
-      final avgZ = (zA + zB) * 0.5;
-      // Depth perspective boost: closer (negative z) appears slightly larger
-      final perspA = (1.0 - zA * 1.35).clamp(0.82, 1.24);
-      final perspB = (1.0 - zB * 1.35).clamp(0.82, 1.24);
-
-      projected.add(
-        _ProjectedBone(
-          pA: pts[seg.a],
-          pB: pts[seg.b],
-          avgZ: avgZ,
-          rA: unitRadius * seg.baseRadius * perspA,
-          rB: unitRadius * seg.tipRadius * perspB,
-          isTip: _tipNodes.contains(seg.b),
-        ),
+    for (final edge in sortedEdges) {
+      final avgZ = (raw[edge.a].z + raw[edge.b].z) * 0.5;
+      final depthShade = (0.95 - avgZ * 1.4).clamp(0.55, 1.0);
+      final col = Color.lerp(shdCol, baseCol, depthShade)!;
+      final strokeW = edge.isDistal ? boneWidth * 0.72 : boneWidth;
+      canvas.drawLine(
+        pts[edge.a],
+        pts[edge.b],
+        Paint()
+          ..color = col.withValues(alpha: (0.88 * opacity).clamp(0.25, 0.92))
+          ..strokeWidth = strokeW
+          ..strokeCap = StrokeCap.round,
       );
     }
 
-    // Painter's algorithm: higher Z (farther away) rendered first, lower Z (closer) on top
-    projected.sort((x, y) => y.avgZ.compareTo(x.avgZ));
+    // Crisp joint dots + subtle white fingertip tips
+    final jointFill = Paint()
+      ..color = baseCol.withValues(alpha: (0.92 * opacity).clamp(0.35, 0.96));
+    final jointOutline = Paint()
+      ..color = Colors.white.withValues(alpha: (0.85 * opacity).clamp(0.25, 0.92))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    final tipDotPaint = Paint()
+      ..color = Colors.white.withValues(alpha: (0.92 * opacity).clamp(0.35, 0.98));
 
-    for (final bone in projected) {
-      final depthShade = (0.85 - bone.avgZ * 1.8).clamp(0.45, 1.0);
-      _drawTaperedCylinder(
-        canvas: canvas,
-        pA: bone.pA,
-        pB: bone.pB,
-        rA: bone.rA,
-        rB: bone.rB,
-        lightFactor: depthShade,
-        hiCol: hiCol,
-        baseCol: baseCol,
-        shdCol: shdCol,
-        rimCol: rimCol,
-        drawTipCap: bone.isTip,
-      );
+    for (var i = 0; i < pts.length; i++) {
+      final pt = pts[i];
+      canvas.drawCircle(pt, dotRadius, jointFill);
+      canvas.drawCircle(pt, dotRadius, jointOutline);
+      if (_tipNodes.contains(i)) {
+        canvas.drawCircle(pt, 1.4, tipDotPaint);
+      }
     }
 
+    // Compact wrist R/L indicator
     if (handednessLabel.isNotEmpty) {
+      final wrist = pts[0];
       final letter = handednessLabel == 'Left' ? 'L' : 'R';
-      final badgeR = (unitRadius * 1.15).clamp(8.0, 12.0);
+      const badgeR = 8.5;
       canvas.drawCircle(
         wrist,
         badgeR,
-        Paint()..color = shdCol.withValues(alpha: (0.9 * opacity).clamp(0.0, 1.0)),
+        Paint()..color = shdCol.withValues(alpha: (0.90 * opacity).clamp(0.3, 0.95)),
       );
       canvas.drawCircle(
         wrist,
         badgeR,
         Paint()
-          ..color = rimCol.withValues(alpha: (0.85 * opacity).clamp(0.0, 1.0))
+          ..color = Colors.white.withValues(alpha: (0.90 * opacity).clamp(0.3, 0.95))
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
+          ..strokeWidth = 1.2,
       );
       final tp = TextPainter(
         text: TextSpan(
           text: letter,
           style: TextStyle(
             fontFamily: 'Nunito',
-            fontSize: badgeR * 1.18,
+            fontSize: 10.0,
             fontWeight: FontWeight.w900,
-            color: Colors.white.withValues(alpha: opacity.clamp(0.0, 1.0)),
+            color: Colors.white.withValues(alpha: opacity.clamp(0.3, 1.0)),
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, wrist - Offset(tp.width * 0.5, tp.height * 0.5));
     }
-  }
-
-  Path _buildSmoothPalmPath(List<Offset> pts, {required double padding}) {
-    final cx = _palmIndices.map((i) => pts[i].dx).reduce((a, b) => a + b) /
-        _palmIndices.length;
-    final cy = _palmIndices.map((i) => pts[i].dy).reduce((a, b) => a + b) /
-        _palmIndices.length;
-    final center = Offset(cx, cy);
-
-    Offset expand(Offset pt, double pad) {
-      final diff = pt - center;
-      final dist = diff.distance;
-      if (dist < 1e-3) return pt;
-      return pt + diff / dist * pad;
-    }
-
-    final poly = [
-      expand(pts[0], padding * 0.75),
-      expand(pts[1], padding * 0.65),
-      expand(pts[2], padding * 0.55),
-      expand(pts[5], padding * 0.90),
-      expand(pts[9], padding * 0.80),
-      expand(pts[13], padding * 0.80),
-      expand(pts[17], padding * 0.92),
-    ];
-
-    final path = Path();
-    final firstMid = Offset.lerp(poly.last, poly.first, 0.5)!;
-    path.moveTo(firstMid.dx, firstMid.dy);
-    for (var i = 0; i < poly.length; i++) {
-      final curr = poly[i];
-      final next = poly[(i + 1) % poly.length];
-      final mid = Offset.lerp(curr, next, 0.5)!;
-      path.quadraticBezierTo(curr.dx, curr.dy, mid.dx, mid.dy);
-    }
-    path.close();
-    return path;
-  }
-
-  void _drawTaperedCylinder({
-    required Canvas canvas,
-    required Offset pA,
-    required Offset pB,
-    required double rA,
-    required double rB,
-    required double lightFactor,
-    required Color hiCol,
-    required Color baseCol,
-    required Color shdCol,
-    required Color rimCol,
-    required bool drawTipCap,
-  }) {
-    final delta = pB - pA;
-    final len = delta.distance;
-    if (len < 1.0) return;
-
-    final dir = delta / len;
-    final perp = Offset(-dir.dy, dir.dx);
-
-    final a1 = pA + perp * rA;
-    final a2 = pA - perp * rA;
-    final b1 = pB + perp * rB;
-    final b2 = pB - perp * rB;
-
-    final capsule = Path()
-      ..moveTo(a1.dx, a1.dy)
-      ..lineTo(b1.dx, b1.dy)
-      ..arcToPoint(b2, radius: Radius.circular(rB), clockwise: false)
-      ..lineTo(a2.dx, a2.dy)
-      ..arcToPoint(a1, radius: Radius.circular(rA), clockwise: false)
-      ..close();
-
-    // Soft ambient shadow behind capsule
-    canvas.save();
-    canvas.translate(1.5, 2.5);
-    canvas.drawPath(
-      capsule,
-      Paint()
-        ..color = Colors.black.withValues(alpha: (0.16 * opacity).clamp(0.0, 0.3)),
-    );
-    canvas.restore();
-
-    // Fast solid-color 3D shading across segment (avoids GPU shader churn on mobile)
-    final baseMid = Color.lerp(shdCol, baseCol, lightFactor)!;
-    canvas.drawPath(
-      capsule,
-      Paint()..color = baseMid.withValues(alpha: opacity),
-    );
-
-    // Specular highlight strip on lit side
-    final specStart = Offset.lerp(pA, pB, 0.14)! - perp * rA * 0.36;
-    final specEnd = Offset.lerp(pA, pB, 0.84)! - perp * rB * 0.36;
-    canvas.drawLine(
-      specStart,
-      specEnd,
-      Paint()
-        ..color = Colors.white.withValues(alpha: (0.42 * opacity * lightFactor).clamp(0.0, 0.6))
-        ..strokeWidth = math.max(1.2, rB * 0.32)
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Subtle knuckle joint crease at pA
-    canvas.drawCircle(
-      pA,
-      rA * 0.96,
-      Paint()
-        ..color = baseMid.withValues(alpha: (0.55 * opacity).clamp(0.0, 1.0)),
-    );
-
-    // Fingertip dome highlight
-    if (drawTipCap) {
-      canvas.drawCircle(
-        pB - perp * rB * 0.18,
-        rB * 0.62,
-        Paint()
-          ..color = Colors.white.withValues(alpha: (0.35 * opacity).clamp(0.0, 0.5)),
-      );
-    }
-
-    // Crisp rim outline
-    canvas.drawPath(
-      capsule,
-      Paint()
-        ..color = rimCol.withValues(alpha: (0.36 * opacity).clamp(0.0, 0.7))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
   }
 
   @override

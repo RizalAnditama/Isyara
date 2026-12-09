@@ -122,6 +122,7 @@ class SignRecognitionService {
   double _smoothedAccuracy = 0.0;
   double _windowBestZoneScore = 0.0;
   int _goodFrameStreak = 0;
+  int _missedHandFrames = 0;
   final List<({double handshape, double acc, double traj, double zone})>
       _recentFrameMetrics = [];
 
@@ -175,6 +176,7 @@ class SignRecognitionService {
     _smoothedAccuracy = 0.0;
     _windowBestZoneScore = 0.0;
     _goodFrameStreak = 0;
+    _missedHandFrames = 0;
     _recentFrameMetrics.clear();
     latestFrameNotifier.value = null;
   }
@@ -623,9 +625,14 @@ class SignRecognitionService {
 
     if (!frame.hasHand) {
       if (recordMetrics) {
-        _smoothedAccuracy = _smoothedAccuracy * 0.7;
-        _windowBestZoneScore *= 0.85;
-        _goodFrameStreak = 0;
+        _missedHandFrames++;
+        if (_missedHandFrames >= 4) {
+          _smoothedAccuracy = _smoothedAccuracy * 0.75;
+          _goodFrameStreak = math.max(0, _goodFrameStreak - 1);
+        }
+        if (_missedHandFrames >= 8) {
+          _windowBestZoneScore *= 0.85;
+        }
       }
       return (
         feedback: PracticeFeedback(
@@ -647,6 +654,10 @@ class SignRecognitionService {
       );
     }
 
+    if (recordMetrics) {
+      _missedHandFrames = 0;
+    }
+
     // 1. Strict Hand Count Gate
     final handCountOk = frame.detectedHandCount >= choreo.handsRequired;
     final handCountScore = handCountOk ? 0.10 : 0.02;
@@ -658,14 +669,42 @@ class SignRecognitionService {
       final expected = Hand3DKinematics.expectedFingersForPose(pose);
 
       if (pose == HandPoseType.pointIndex) {
+        double dist3(HandLandmark3D a, HandLandmark3D b) {
+          final dx = a.x - b.x;
+          final dy = a.y - b.y;
+          final dz = a.z - b.z;
+          return math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+        final palmScale = hand.length >= 21
+            ? math.max(0.04, dist3(hand[0], hand[9]))
+            : 0.1;
+        final indexMiddleSep = hand.length >= 21
+            ? dist3(hand[8], hand[12]) / palmScale
+            : 0.0;
+        final indexPalmSep = hand.length >= 21
+            ? dist3(hand[8], hand[10]) / palmScale
+            : 0.0;
+
         final maxOther = math.max(scores[2], math.max(scores[3], scores[4]));
         final indexExt = ((scores[1] - 0.25) / 0.42).clamp(0.0, 1.0);
         final indexDom = ((scores[1] - maxOther + 0.05) / 0.30).clamp(0.0, 1.0);
-        final indexMatch = math.max(indexExt, indexDom);
-        final thumbMatch = ((0.88 - scores[0]) / 0.45).clamp(0.4, 1.0);
-        final mMatch = ((0.72 - scores[2]) / 0.40).clamp(0.0, 1.0);
-        final rMatch = ((0.72 - scores[3]) / 0.40).clamp(0.0, 1.0);
-        final pMatch = ((0.72 - scores[4]) / 0.40).clamp(0.0, 1.0);
+        final sepScore = ((math.max(indexMiddleSep, indexPalmSep) - 0.22) / 0.30)
+            .clamp(0.0, 1.0);
+        var indexMatch = math.max(indexExt, indexDom);
+        final mMatch = ((0.74 - scores[2]) / 0.40).clamp(0.0, 1.0);
+        final rMatch = ((0.74 - scores[3]) / 0.40).clamp(0.0, 1.0);
+        final pMatch = ((0.74 - scores[4]) / 0.40).clamp(0.0, 1.0);
+        if (mMatch >= 0.65 &&
+            rMatch >= 0.65 &&
+            pMatch >= 0.65 &&
+            (scores[1] >= 0.28 ||
+                scores[1] >= maxOther + 0.06 ||
+                indexMiddleSep >= 0.32)) {
+          indexMatch = math.max(indexMatch, math.max(0.82, sepScore));
+        } else {
+          indexMatch = math.max(indexMatch, sepScore * 0.85);
+        }
+        final thumbMatch = ((0.90 - scores[0]) / 0.45).clamp(0.45, 1.0);
         var ratio = thumbMatch * 0.05 +
             indexMatch * 0.38 +
             mMatch * 0.19 +
@@ -826,20 +865,20 @@ class SignRecognitionService {
           ? rawPct
           : (_smoothedAccuracy * 0.60 + rawPct * 0.40);
       final allFrameGatesOk = handCountOk &&
-          handshapeRatio >= 0.72 &&
-          effectiveZoneScore >= 0.65 &&
+          handshapeRatio >= 0.66 &&
+          effectiveZoneScore >= 0.60 &&
           trajEval.ok &&
           nmmOk &&
-          rawPct >= 72.0;
+          rawPct >= 68.0;
       if (allFrameGatesOk) {
         _goodFrameStreak++;
       } else {
-        _goodFrameStreak = math.max(0, _goodFrameStreak - 2);
+        _goodFrameStreak = math.max(0, _goodFrameStreak - 1);
       }
     }
 
-    final handshapeOk = handshapeRatio >= 0.72;
-    final zoneOk = bestZoneCheck.ok || effectiveZoneScore >= 0.65;
+    final handshapeOk = handshapeRatio >= 0.66;
+    final zoneOk = bestZoneCheck.ok || effectiveZoneScore >= 0.60;
     final trajectoryOk = _frameBuffer.length < 6 ? true : trajEval.ok;
 
     // Specific highest-priority diagnostic emphasizing exact user mistake
@@ -1350,7 +1389,7 @@ class SignRecognitionService {
           .where((f) => f.detectedHandCount >= target.handsRequired)
           .length;
       final handCountGate =
-          (sufficientHandFrames / _frameBuffer.length) >= 0.80;
+          (sufficientHandFrames / _frameBuffer.length) >= 0.65;
 
       double avgHandshape = 0.0;
       double meanWindowAcc = 0.0;
@@ -1393,8 +1432,8 @@ class SignRecognitionService {
         nmmOk = nmm == NmmMarker.negation;
       }
 
-      final handshapeGate = avgHandshape >= 0.72;
-      final zoneGate = windowBestZone >= 0.65;
+      final handshapeGate = avgHandshape >= 0.66;
+      final zoneGate = windowBestZone >= 0.60;
       final trajectoryGate =
           windowBestTraj >= (isHoldFriendly ? 0.55 : 0.60) && hasMotion;
       final allGatesOk =
@@ -1403,7 +1442,7 @@ class SignRecognitionService {
       final completedViaModel =
           allGatesOk && matchesTarget && inf.confidence >= 0.55;
       final completedViaChoreo =
-          allGatesOk && meanWindowAcc >= 75.0 && _goodFrameStreak >= 8;
+          allGatesOk && meanWindowAcc >= 70.0 && _goodFrameStreak >= 5;
       final completed = completedViaModel || completedViaChoreo;
 
       final latestDetailed = _evaluatePracticeFrameDetailed(

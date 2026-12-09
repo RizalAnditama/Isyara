@@ -47,6 +47,8 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
   @override
   void initState() {
     super.initState();
+    _wakelockHeld = true;
+    unawaited(ScreenWakelockService.acquireCameraWakelock());
     final appState = context.read<AppState>();
     _swapHandedness = appState.settings.swapHandedness;
 
@@ -102,10 +104,6 @@ class _CameraCalibrationScreenState extends State<CameraCalibrationScreen> {
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
-      if (!_wakelockHeld) {
-        _wakelockHeld = true;
-        unawaited(ScreenWakelockService.acquireCameraWakelock());
-      }
 
       try {
         await controller.startImageStream((image) {

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/bisindo_word.dart';
+import '../services/screen_wakelock_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/human_sign_video_player.dart';
@@ -26,6 +29,23 @@ class _LessonPeragaanGerakanScreenState
   double _speed = 1.0;
   bool _isPlaying = true;
   bool _loop = true;
+  bool _wakelockHeld = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wakelockHeld = true;
+    unawaited(ScreenWakelockService.acquireCameraWakelock());
+  }
+
+  @override
+  void dispose() {
+    if (_wakelockHeld) {
+      _wakelockHeld = false;
+      unawaited(ScreenWakelockService.releaseCameraWakelock());
+    }
+    super.dispose();
+  }
 
   Future<void> _openCameraPractice() async {
     await context.read<AppState>().markTutorialSeen(widget.word.id);

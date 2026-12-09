@@ -40,6 +40,8 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
   @override
   void initState() {
     super.initState();
+    _wakelockHeld = true;
+    unawaited(ScreenWakelockService.acquireCameraWakelock());
     _initVisionAndCamera();
   }
 
@@ -95,10 +97,6 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
       _cameraController = controller;
       setState(() => _cameraReady = true);
-      if (!_wakelockHeld) {
-        _wakelockHeld = true;
-        unawaited(ScreenWakelockService.acquireCameraWakelock());
-      }
 
       await controller.startImageStream((image) {
         signService.processCameraImage(

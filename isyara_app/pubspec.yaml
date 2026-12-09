@@ -1,7 +1,7 @@
 name: isyara_app
 description: "Isyara — Ekosistem Pembelajaran BISINDO, Jembatan Komunikasi Dua Arah, & FeelSound On-Device (AI4SDGs Lab Indonesia 2026, Kelompok 24)."
 publish_to: 'none'
-version: 0.9.0+9
+version: 0.10.0+10
 
 environment:
   sdk: ^3.14.0
