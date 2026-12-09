@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
 
     private var visionBridge: IsyaraVisionBridge? = null
     private var audioBridge: IsyaraAudioBridge? = null
+    private var speechBridge: IsyaraSpeechBridge? = null
     private val screenHandler = Handler(Looper.getMainLooper())
     private var keepScreenActive = false
     private var keepScreenUntilElapsedMs = 0L
@@ -47,6 +48,17 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "isyara/audio_control"
         ).setMethodCallHandler(audio)
+
+        val speech = IsyaraSpeechBridge(applicationContext)
+        speechBridge = speech
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "isyara/speech"
+        ).setMethodCallHandler(speech)
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "isyara/speech_events"
+        ).setStreamHandler(speech)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -122,6 +134,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        IsyaraFeelSoundService.isAppInForeground = true
         if (keepScreenActive) {
             val remaining = keepScreenUntilElapsedMs - SystemClock.elapsedRealtime()
             if (remaining > 0L) {
@@ -145,6 +158,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onPause() {
+        IsyaraFeelSoundService.isAppInForeground = false
         releaseWakeLockOnly()
         super.onPause()
     }
@@ -152,7 +166,8 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         clearKeepScreenOn()
         visionBridge?.dispose()
-        audioBridge?.dispose()
+        audioBridge?.detachFlutter()
+        speechBridge?.dispose()
         super.onDestroy()
     }
 }

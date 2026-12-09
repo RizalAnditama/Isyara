@@ -909,6 +909,85 @@ void main() {
       expect(revTolongResults.last.evaluation, SignEvaluation.retry);
       await revTolongSub.cancel();
       await revTolongService.dispose();
+
+      // Case I: "Terima Kasih" pushing forward toward camera from chin passes cleanly
+      final tkService = SignRecognitionService();
+      tkService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('terima_kasih'),
+      );
+      final tkResults = <SignRecognitionResult>[];
+      final tkSub = tkService.resultStream.listen(tkResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.flatPalm,
+          wristAnchor: Offset(0.50 + 0.02 * t, 0.56 + 0.08 * t),
+          isRightHand: true,
+          pitch: 0.35 + 0.50 * t,
+          yaw: -0.15,
+          scale: 0.90 + 0.38 * t,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await tkService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 9000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(tkResults, isNotEmpty);
+      expect(tkResults.last.evaluation, SignEvaluation.correct);
+      await tkSub.cancel();
+      await tkService.dispose();
+
+      // Case J: Wrong fist handshape on "Terima Kasih" returns retry
+      final tkWrongService = SignRecognitionService();
+      tkWrongService.updateConfig(
+        adaptivePace: false,
+        targetWord: BisindoCurriculum.findById('terima_kasih'),
+      );
+      final tkWrongResults = <SignRecognitionResult>[];
+      final tkWrongSub = tkWrongService.resultStream.listen(tkWrongResults.add);
+
+      for (var i = 0; i < 16; i++) {
+        final t = i / 15.0;
+        final hand = Hand3DKinematics.buildHand(
+          pose: HandPoseType.fist,
+          wristAnchor: Offset(0.50 + 0.02 * t, 0.56 + 0.08 * t),
+          isRightHand: true,
+        );
+        final vec = List<double>.filled(144, 0.0);
+        for (var j = 0; j < 21; j++) {
+          vec[j * 3] = hand[j].x;
+          vec[j * 3 + 1] = hand[j].y;
+          vec[j * 3 + 2] = hand[j].z;
+        }
+        await tkWrongService.ingestLandmarkFrame(
+          LandmarkFrame(
+            features144: vec,
+            hands3D: [hand],
+            handedness: const ['Right'],
+            nmmSignal: const NmmSignal(confidence: 0.9),
+            timestampMs: 10000 + i * 33,
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(tkWrongResults, isNotEmpty);
+      expect(tkWrongResults.last.evaluation, SignEvaluation.retry);
+      await tkWrongSub.cancel();
+      await tkWrongService.dispose();
     });
   });
 }

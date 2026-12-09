@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../services/speech_to_text_service.dart';
 import '../services/tts_service.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
@@ -34,10 +38,19 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   ];
 
   late TtsService _tts;
+  final SpeechToTextService _stt = SpeechToTextService();
+  final TextEditingController _deafInputController = TextEditingController();
+  final TextEditingController _listenerInputController = TextEditingController();
+
+  StreamSubscription<SpeechTranscriptEvent>? _sttSub;
+
   String _deafMessage = 'Saya mau ambil antrian poli.';
   String _listenerCaption = 'Silakan tunggu nomor 14, ya.';
+  String _partialSpeech = '';
   bool _sessionWiped = false;
   bool _speakDeafMessages = true;
+  bool _sttListening = false;
+  String? _sttError;
 
   @override
   void initState() {
@@ -47,131 +60,118 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
     } catch (_) {
       _tts = TtsService();
     }
+
+    _sttSub = _stt.transcriptStream.listen((ev) {
+      if (!mounted) return;
+      setState(() {
+        if (ev.isListeningStatus != null) {
+          _sttListening = ev.isListeningStatus!;
+          if (!_sttListening) _partialSpeech = '';
+        }
+        if (ev.errorMessage != null) {
+          _sttError = ev.errorMessage;
+        } else if (ev.text.isNotEmpty) {
+          _sttError = null;
+          _sessionWiped = false;
+          if (ev.isFinal) {
+            _listenerCaption = ev.text;
+            _partialSpeech = '';
+          } else {
+            _partialSpeech = ev.text;
+          }
+        }
+      });
+    });
   }
 
-  void _sendDeafQuick(String text) {
+  @override
+  void dispose() {
+    _sttSub?.cancel();
+    _stt.dispose();
+    _deafInputController.dispose();
+    _listenerInputController.dispose();
+    super.dispose();
+  }
+
+  void _sendDeafMessage(String text, {bool clearInput = false}) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
     HapticFeedback.lightImpact();
     setState(() {
-      _deafMessage = text;
+      _deafMessage = trimmed;
       _sessionWiped = false;
+      if (clearInput) _deafInputController.clear();
     });
     if (_speakDeafMessages) {
-      _tts.speak(text);
+      _tts.speak(trimmed);
     }
   }
 
-  void _sendListenerQuick(String text) {
+  void _sendListenerMessage(String text, {bool clearInput = false}) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
     HapticFeedback.lightImpact();
     setState(() {
-      _listenerCaption = text;
+      _listenerCaption = trimmed;
+      _partialSpeech = '';
+      _sttError = null;
       _sessionWiped = false;
+      if (clearInput) _listenerInputController.clear();
     });
   }
 
-  Future<void> _openReplySheet() async {
-    final p = IsyaraPalette.of(context);
-    final controller = TextEditingController();
-    const presets = [
-      'Nomor antrian Anda sudah dipanggil.',
-      'Bisa tunjukkan kartu identitasnya?',
-      'Loket berada di sebelah kanan.',
-    ];
-
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: p.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        final bottomInset = MediaQuery.viewInsetsOf(sheetCtx).bottom;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Balas',
-                  style: TextStyle(
-                    fontFamily: 'Fredoka',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: p.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  maxLines: 2,
-                  style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: p.onSurface,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Ketik balasan petugas...',
-                    filled: true,
-                    fillColor: p.surfaceContainer,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: p.outline, width: 2),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: p.secondary, width: 2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: presets.map((preset) {
-                    return _TactilePillChip(
-                      label: preset,
-                      onTap: () => Navigator.pop(sheetCtx, preset),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                IsyaraTactileButton(
-                  label: 'Tampilkan di Caption',
-                  icon: Icons.send_rounded,
-                  fullWidth: true,
-                  backgroundColor: p.secondary,
-                  shadowColor: p.secondaryShadow,
-                  textColor: p.onSecondary,
-                  onPressed: () {
-                    final text = controller.text.trim();
-                    if (text.isNotEmpty) {
-                      Navigator.pop(sheetCtx, text);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    controller.dispose();
-    if (result != null && result.trim().isNotEmpty && mounted) {
-      _sendListenerQuick(result.trim());
+  Future<void> _toggleSpeechToText() async {
+    if (_sttListening) {
+      await _stt.stopListening();
+      if (!mounted) return;
+      setState(() {
+        _sttListening = false;
+        _partialSpeech = '';
+      });
+      return;
     }
+
+    var granted = true;
+    try {
+      final status = await Permission.microphone.request();
+      granted = status.isGranted;
+    } catch (_) {
+      granted = true;
+    }
+    if (!granted) {
+      if (!mounted) return;
+      setState(() {
+        _sttError = 'Izin mikrofon diperlukan untuk Speech-to-Text';
+      });
+      return;
+    }
+
+    setState(() {
+      _sttError = null;
+      _sessionWiped = false;
+    });
+    final ok = await _stt.startListening(locale: 'id-ID', continuous: true);
+    if (!mounted) return;
+    setState(() {
+      _sttListening = ok;
+      if (!ok && _sttError == null) {
+        _sttError = _stt.lastError ?? 'Speech-to-Text belum tersedia';
+      }
+    });
   }
 
   void _wipeSession() {
     HapticFeedback.heavyImpact();
     _tts.stop();
+    _stt.stopListening();
+    _deafInputController.clear();
+    _listenerInputController.clear();
     setState(() {
       _deafMessage = '';
       _listenerCaption = '';
+      _partialSpeech = '';
+      _sttListening = false;
+      _sttError = null;
       _sessionWiped = true;
     });
     ScaffoldMessenger.of(context)
@@ -184,6 +184,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   }
 
   void _closeScreen() {
+    _stt.stopListening();
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
     } else {
@@ -194,15 +195,18 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
+    final displayedCaption = _partialSpeech.isNotEmpty
+        ? _partialSpeech
+        : _listenerCaption;
 
     return Scaffold(
       backgroundColor: p.surface,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Column(
             children: [
-              // Top Half: Rotated 180deg for Opposite Listener
+              // Top Half: Rotated 180deg for Opposite Hearing Speaker
               Expanded(
                 child: RotatedBox(
                   quarterTurns: 2,
@@ -211,7 +215,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                     label: 'Sisi Lawan Bicara',
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: p.surfaceContainer,
                         borderRadius: BorderRadius.circular(20),
@@ -244,10 +248,13 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                     color: p.secondary,
                                   ),
                                 ),
-                                _HeaderReplyButton(onPressed: _openReplySheet),
+                                _HeaderMicSttButton(
+                                  listening: _sttListening,
+                                  onPressed: _toggleSpeechToText,
+                                ),
                               ],
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             Text(
                               _deafMessage.isEmpty
                                   ? (_sessionWiped
@@ -256,7 +263,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                   : '"$_deafMessage"',
                               style: TextStyle(
                                 fontFamily: 'Fredoka',
-                                fontSize: 28,
+                                fontSize: 24,
                                 height: 1.2,
                                 fontWeight: FontWeight.w700,
                                 color: _deafMessage.isEmpty
@@ -264,14 +271,24 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                     : p.onSurface,
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
+                            _InlineComposeRow(
+                              controller: _listenerInputController,
+                              hintText: 'Ketik balasan petugas...',
+                              sendLabel: 'Kirim balasan lawan bicara',
+                              accentColor: p.secondary,
+                              onSubmit: (v) =>
+                                  _sendListenerMessage(v, clearInput: true),
+                            ),
+                            const SizedBox(height: 10),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
                               children: _listenerQuickChips.map((chip) {
                                 return _TactilePillChip(
                                   label: chip.label,
-                                  onTap: () => _sendListenerQuick(chip.message),
+                                  onTap: () =>
+                                      _sendListenerMessage(chip.message),
                                 );
                               }).toList(),
                             ),
@@ -285,7 +302,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
 
               // Center Privacy Control Bar
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
                     IsyaraIconButton(
@@ -308,7 +325,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                   label: 'Sisi Anda',
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: p.surface,
                       borderRadius: BorderRadius.circular(20),
@@ -341,10 +358,21 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                   color: p.primary,
                                 ),
                               ),
-                                Wrap(
-                                spacing: 10,
+                              Wrap(
+                                spacing: 8,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
+                                  _MiniActionIconButton(
+                                    icon: _sttListening
+                                        ? Icons.mic_rounded
+                                        : Icons.mic_none_rounded,
+                                    active: _sttListening,
+                                    activeColor: p.error,
+                                    semanticLabel: _sttListening
+                                        ? 'Hentikan transkrip suara'
+                                        : 'Aktifkan transkrip suara',
+                                    onTap: _toggleSpeechToText,
+                                  ),
                                   _VoiceToggleIconButton(
                                     enabled: _speakDeafMessages,
                                     onTap: () => setState(
@@ -352,48 +380,50 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                           !_speakDeafMessages,
                                     ),
                                   ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.hearing_rounded,
-                                        size: 18,
-                                        color: p.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Aktif',
-                                        style: TextStyle(
-                                          fontFamily: 'Nunito',
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w800,
-                                          color: p.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ],
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
+                          if (_sttListening || _sttError != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              _sttError ?? 'Mendengarkan suara lawan bicara...',
+                              style: TextStyle(
+                                fontFamily: 'Nunito',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color:
+                                    _sttError != null ? p.error : p.primaryBright,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
                           Text(
-                            _listenerCaption.isEmpty
+                            displayedCaption.isEmpty
                                 ? (_sessionWiped
                                     ? 'Riwayat percakapan bersih.'
                                     : 'Menunggu balasan lawan bicara...')
-                                : '"$_listenerCaption"',
+                                : '"$displayedCaption"',
                             style: TextStyle(
                               fontFamily: 'Fredoka',
-                              fontSize: 28,
+                              fontSize: 24,
                               height: 1.2,
                               fontWeight: FontWeight.w700,
-                              color: _listenerCaption.isEmpty
+                              color: displayedCaption.isEmpty
                                   ? p.onSurfaceVariant
                                   : p.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
+                          _InlineComposeRow(
+                            controller: _deafInputController,
+                            hintText: 'Ketik pesan Anda...',
+                            sendLabel: 'Kirim pesan Anda',
+                            accentColor: p.primary,
+                            onSubmit: (v) =>
+                                _sendDeafMessage(v, clearInput: true),
+                          ),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -401,7 +431,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                               return _TactilePillChip(
                                 label: chip.label,
                                 isPrimary: chip.primary,
-                                onTap: () => _sendDeafQuick(chip.message),
+                                onTap: () => _sendDeafMessage(chip.message),
                               );
                             }).toList(),
                           ),
@@ -419,17 +449,100 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   }
 }
 
-class _HeaderReplyButton extends StatelessWidget {
-  final VoidCallback onPressed;
+class _InlineComposeRow extends StatelessWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final String sendLabel;
+  final Color accentColor;
+  final ValueChanged<String> onSubmit;
 
-  const _HeaderReplyButton({required this.onPressed});
+  const _InlineComposeRow({
+    required this.controller,
+    required this.hintText,
+    required this.sendLabel,
+    required this.accentColor,
+    required this.onSubmit,
+  });
 
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.send,
+            onSubmitted: onSubmit,
+            style: TextStyle(
+              fontFamily: 'Nunito',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: p.onSurface,
+            ),
+            decoration: InputDecoration(
+              hintText: hintText,
+              hintStyle: TextStyle(color: p.onSurfaceVariant),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              filled: true,
+              fillColor: p.surfaceContainer,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: p.outline, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: accentColor, width: 2),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Semantics(
+          button: true,
+          label: sendLabel,
+          child: InkWell(
+            onTap: () => onSubmit(controller.text),
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              decoration: BoxDecoration(
+                color: accentColor,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.center,
+              child: Icon(Icons.send_rounded, size: 20, color: p.onPrimary),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeaderMicSttButton extends StatelessWidget {
+  final bool listening;
+  final VoidCallback onPressed;
+
+  const _HeaderMicSttButton({
+    required this.listening,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    final bg = listening ? p.error : p.secondary;
+    final shadow = listening ? p.errorShadow : p.secondaryShadow;
+    final fg = listening ? p.onError : p.onSecondary;
+
     return Semantics(
       button: true,
-      label: 'Bicara atau ketik balasan untuk membalas',
+      label: listening ? 'Hentikan bicara' : 'Bicara untuk Live Caption',
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(14),
@@ -437,14 +550,14 @@ class _HeaderReplyButton extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: p.secondary,
+            color: bg,
             borderRadius: BorderRadius.circular(14),
             border: p.isHighContrast
                 ? Border.all(color: p.outline, width: 2)
                 : null,
             boxShadow: [
               BoxShadow(
-                color: p.secondaryShadow,
+                color: shadow,
                 offset: const Offset(0, 4),
                 blurRadius: 0,
               ),
@@ -453,15 +566,19 @@ class _HeaderReplyButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.mic_rounded, size: 18, color: p.onSecondary),
+              Icon(
+                listening ? Icons.stop_rounded : Icons.mic_rounded,
+                size: 18,
+                color: fg,
+              ),
               const SizedBox(width: 6),
               Text(
-                'Ketik Balasan',
+                listening ? 'Stop Mic' : 'Bicara',
                 style: TextStyle(
                   fontFamily: 'Nunito',
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: p.onSecondary,
+                  color: fg,
                 ),
               ),
             ],
@@ -584,6 +701,53 @@ class _TactilePillChip extends StatelessWidget {
   }
 }
 
+class _MiniActionIconButton extends StatelessWidget {
+  final IconData icon;
+  final bool active;
+  final Color activeColor;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  const _MiniActionIconButton({
+    required this.icon,
+    required this.active,
+    required this.activeColor,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = IsyaraPalette.of(context);
+    return Semantics(
+      button: true,
+      toggled: active,
+      label: semanticLabel,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: active ? activeColor.withValues(alpha: 0.14) : p.surfaceContainer,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active ? activeColor : p.outline,
+              width: 1.5,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 20,
+            color: active ? activeColor : p.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _VoiceToggleIconButton extends StatelessWidget {
   final bool enabled;
   final VoidCallback onTap;
@@ -596,31 +760,13 @@ class _VoiceToggleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
-    return Semantics(
-      button: true,
-      toggled: enabled,
-      label: enabled ? 'Suara otomatis aktif' : 'Suara otomatis nonaktif',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: enabled ? p.secondary.withValues(alpha: 0.14) : p.surfaceContainer,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: enabled ? p.secondary : p.outline,
-              width: 1.5,
-            ),
-          ),
-          child: Icon(
-            enabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-            size: 20,
-            color: enabled ? p.secondary : p.onSurfaceVariant,
-          ),
-        ),
-      ),
+    return _MiniActionIconButton(
+      icon: enabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+      active: enabled,
+      activeColor: p.secondary,
+      semanticLabel:
+          enabled ? 'Suara otomatis aktif' : 'Suara otomatis nonaktif',
+      onTap: onTap,
     );
   }
 }

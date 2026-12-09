@@ -2,19 +2,18 @@ package id.ai4sdgs.isyara.isyara_app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.VibrationAttributes
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -27,32 +26,45 @@ import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
- * FeelSound native audio & haptic bridge:
- * - EventChannel("isyara/audio_stream"): streams 16 kHz mono PCM16 chunks in RAM (never written to disk)
+ * FeelSound native audio, background service & haptic bridge:
+ * - EventChannel("isyara/audio_stream"): forwards 16 kHz mono PCM16 chunks from IsyaraFeelSoundService
  * - MethodChannel("isyara/audio_control"):
  *   - setConductiveEq(enabled): non-medical 1,000-3,000 Hz vocal peaking biquad EQ (+9 dB @ 2000 Hz)
- *     routed to bone-conduction headset / earpiece with feedback-safe soft limiter.
- *   - getHapticCapabilities / vibrateEffect: Android LRA amplitude vs ERM fallback.
+ *   - getHapticCapabilities / vibrateEffect / vibratePattern / cancelVibration
+ *   - startBackgroundService / updateServiceConfig / stopBackgroundService / getServiceState
+ *   - canDrawOverlays / requestOverlayPermission / flashScreenOverlay
  */
 class IsyaraAudioBridge(private val context: Context) :
     EventChannel.StreamHandler, MethodChannel.MethodCallHandler {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val sampleRate = 16000
-    private val isStreaming = AtomicBoolean(false)
     private val isEqActive = AtomicBoolean(false)
 
-    private var streamThread: Thread? = null
     private var eqThread: Thread? = null
     private var eventSink: EventChannel.EventSink? = null
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         eventSink = events
-        startPcmStream()
+        IsyaraFeelSoundService.isFlutterAttached = true
+        IsyaraFeelSoundService.pcmListener = { bytes ->
+            eventSink?.success(bytes)
+        }
+        IsyaraFeelSoundService.errorListener = { code, msg ->
+            mainHandler.post {
+                eventSink?.error(code, msg, null)
+            }
+        }
+        if (!IsyaraFeelSoundService.isServiceRunning) {
+            ensureForegroundServiceStarted()
+        }
     }
 
     override fun onCancel(arguments: Any?) {
-        stopPcmStream()
+        // Detach Flutter stream listener WITHOUT stopping the persistent service
+        // if Radar Suara or Suara Taktil is still active.
+        IsyaraFeelSoundService.pcmListener = null
+        IsyaraFeelSoundService.isFlutterAttached = false
         eventSink = null
     }
 
@@ -64,7 +76,7 @@ class IsyaraAudioBridge(private val context: Context) :
                 result.success(enabled)
             }
             "getHapticCapabilities" -> {
-                val vib = getVibrator()
+                val vib = IsyaraFeelSoundService.getVibrator(context)
                 val hasVib = vib?.hasVibrator() ?: false
                 val hasAmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     vib?.hasAmplitudeControl() ?: false
@@ -81,7 +93,7 @@ class IsyaraAudioBridge(private val context: Context) :
             "vibrateEffect" -> {
                 val duration = (call.argument<Int>("durationMs") ?: 50).toLong()
                 val amplitude = (call.argument<Int>("amplitude") ?: 180).coerceIn(1, 255)
-                vibrateSingle(duration, amplitude)
+                IsyaraFeelSoundService.vibrateSingle(context, duration, amplitude)
                 result.success(true)
             }
             "vibratePattern" -> {
@@ -96,11 +108,145 @@ class IsyaraAudioBridge(private val context: Context) :
                     } else {
                         null
                     }
-                    vibratePattern(timings, amplitudes)
+                    IsyaraFeelSoundService.vibratePattern(context, timings, amplitudes)
+                }
+                result.success(true)
+            }
+            "cancelVibration" -> {
+                try {
+                    IsyaraFeelSoundService.getVibrator(context)?.cancel()
+                } catch (_: Throwable) {
+                }
+                result.success(true)
+            }
+            "startBackgroundService" -> {
+                applyServiceConfig(call)
+                val started = ensureForegroundServiceStarted()
+                result.success(started)
+            }
+            "updateServiceConfig" -> {
+                applyServiceConfig(call)
+                if (IsyaraFeelSoundService.isServiceRunning) {
+                    val i = Intent(context, IsyaraFeelSoundService::class.java).apply {
+                        action = IsyaraFeelSoundService.ACTION_START_OR_UPDATE
+                    }
+                    try {
+                        context.startService(i)
+                    } catch (_: Throwable) {
+                    }
+                }
+                result.success(true)
+            }
+            "stopBackgroundService" -> {
+                stopForegroundService()
+                result.success(true)
+            }
+            "getServiceState" -> {
+                val canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    Settings.canDrawOverlays(context)
+                result.success(
+                    hashMapOf(
+                        "running" to IsyaraFeelSoundService.isServiceRunning,
+                        "radarEnabled" to IsyaraFeelSoundService.radarEnabled,
+                        "ambientTactileEnabled" to IsyaraFeelSoundService.ambientTactileEnabled,
+                        "isAppInForeground" to IsyaraFeelSoundService.isAppInForeground,
+                        "canDrawOverlays" to canOverlay
+                    )
+                )
+            }
+            "canDrawOverlays" -> {
+                val canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    Settings.canDrawOverlays(context)
+                result.success(canOverlay)
+            }
+            "requestOverlayPermission" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}")
+                        ).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                        result.success(true)
+                    } catch (_: Throwable) {
+                        result.success(false)
+                    }
+                } else {
+                    result.success(true)
+                }
+            }
+            "flashScreenOverlay" -> {
+                val title = call.argument<String>("title") ?: "Peringatan Suara FeelSound"
+                val isDanger = call.argument<Boolean>("isDanger") ?: true
+                val force = call.argument<Boolean>("forceEvenIfForeground") ?: false
+                if ((force || !IsyaraFeelSoundService.isAppInForeground) &&
+                    IsyaraFeelSoundService.isServiceRunning
+                ) {
+                    val i = Intent(context, IsyaraFeelSoundService::class.java).apply {
+                        action = IsyaraFeelSoundService.ACTION_FLASH_OVERLAY
+                        putExtra(IsyaraFeelSoundService.EXTRA_TITLE, title)
+                        putExtra(IsyaraFeelSoundService.EXTRA_IS_DANGER, isDanger)
+                    }
+                    try {
+                        context.startService(i)
+                    } catch (_: Throwable) {
+                    }
                 }
                 result.success(true)
             }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun applyServiceConfig(call: MethodCall) {
+        call.argument<Boolean>("radarEnabled")?.let {
+            IsyaraFeelSoundService.radarEnabled = it
+        }
+        call.argument<Boolean>("ambientTactileEnabled")?.let {
+            IsyaraFeelSoundService.ambientTactileEnabled = it
+        }
+        call.argument<Boolean>("hapticEnabled")?.let {
+            IsyaraFeelSoundService.hapticEnabled = it
+        }
+        call.argument<String>("tactileFocusMode")?.let {
+            IsyaraFeelSoundService.tactileFocusMode = it
+        }
+        call.argument<Number>("tactileSensitivity")?.let {
+            IsyaraFeelSoundService.tactileSensitivity = it.toDouble()
+        }
+        call.argument<List<Number>>("enabledCategories")?.let { cats ->
+            IsyaraFeelSoundService.enabledCategories = cats.map { it.toInt() }.toSet()
+        }
+    }
+
+    private fun ensureForegroundServiceStarted(): Boolean {
+        if (!hasMicPermission()) return false
+        val intent = Intent(context, IsyaraFeelSoundService::class.java).apply {
+            action = IsyaraFeelSoundService.ACTION_START_OR_UPDATE
+        }
+        return try {
+            ContextCompat.startForegroundService(context, intent)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun stopForegroundService() {
+        IsyaraFeelSoundService.radarEnabled = false
+        IsyaraFeelSoundService.ambientTactileEnabled = false
+        val intent = Intent(context, IsyaraFeelSoundService::class.java).apply {
+            action = IsyaraFeelSoundService.ACTION_STOP
+        }
+        try {
+            context.startService(intent)
+        } catch (_: Throwable) {
+            try {
+                context.stopService(Intent(context, IsyaraFeelSoundService::class.java))
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -109,70 +255,6 @@ class IsyaraAudioBridge(private val context: Context) :
             context,
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun startPcmStream() {
-        if (isStreaming.get() || !hasMicPermission()) return
-        isStreaming.set(true)
-
-        streamThread = Thread {
-            val minBuf = AudioRecord.getMinBufferSize(
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(2048)
-            val chunkBytes = 2048 // 1024 PCM16 samples (~64ms) matching Dart FFT size
-
-            var recorder: AudioRecord? = null
-            try {
-                recorder = AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
-                    sampleRate,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    minBuf
-                )
-                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                    recorder.release()
-                    recorder = AudioRecord(
-                        MediaRecorder.AudioSource.DEFAULT,
-                        sampleRate,
-                        AudioFormat.CHANNEL_IN_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT,
-                        minBuf
-                    )
-                }
-                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                    isStreaming.set(false)
-                    return@Thread
-                }
-                recorder.startRecording()
-                val buffer = ByteArray(chunkBytes)
-                while (isStreaming.get()) {
-                    val read = recorder.read(buffer, 0, buffer.size)
-                    if (read > 0) {
-                        val copy = buffer.copyOf(read)
-                        mainHandler.post { eventSink?.success(copy) }
-                    }
-                }
-            } catch (_: Exception) {
-            } finally {
-                try {
-                    recorder?.stop()
-                    recorder?.release()
-                } catch (_: Exception) {
-                }
-                isStreaming.set(false)
-            }
-        }.apply {
-            name = "IsyaraAudioStream"
-            start()
-        }
-    }
-
-    private fun stopPcmStream() {
-        isStreaming.set(false)
-        streamThread = null
     }
 
     private fun startConductiveEq() {
@@ -263,63 +345,11 @@ class IsyaraAudioBridge(private val context: Context) :
         eqThread = null
     }
 
-    private fun getVibrator(): Vibrator? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-            vm?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-    }
-
-    private fun vibrateSingle(durationMs: Long, amplitude: Int) {
-        val vib = getVibrator() ?: return
-        if (!vib.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val amp = if (vib.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
-            val effect = VibrationEffect.createOneShot(durationMs, amp)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val attrs = VibrationAttributes.Builder()
-                    .setUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
-                    .build()
-                vib.vibrate(effect, attrs)
-            } else {
-                @Suppress("DEPRECATION")
-                vib.vibrate(effect)
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            vib.vibrate(durationMs)
-        }
-    }
-
-    private fun vibratePattern(timings: LongArray, amplitudes: IntArray?) {
-        val vib = getVibrator() ?: return
-        if (!vib.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val effect = if (vib.hasAmplitudeControl() && amplitudes != null) {
-                VibrationEffect.createWaveform(timings, amplitudes, -1)
-            } else {
-                VibrationEffect.createWaveform(timings, -1)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val attrs = VibrationAttributes.Builder()
-                    .setUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
-                    .build()
-                vib.vibrate(effect, attrs)
-            } else {
-                @Suppress("DEPRECATION")
-                vib.vibrate(effect)
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            vib.vibrate(timings, -1)
-        }
-    }
-
-    fun dispose() {
-        stopPcmStream()
+    fun detachFlutter() {
+        IsyaraFeelSoundService.pcmListener = null
+        IsyaraFeelSoundService.errorListener = null
+        IsyaraFeelSoundService.isFlutterAttached = false
+        eventSink = null
         stopConductiveEq()
     }
 

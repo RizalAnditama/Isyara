@@ -101,6 +101,7 @@ class SignRecognitionService {
   static const int _modelWindowFrames = 30;
   static const int _featureDim = 144;
   static const Set<String> _holdFriendlyWords = {'saya', 'ibu', 'ayah'};
+  static const Set<String> _forwardPushWords = {'terima_kasih', 'berangkat'};
 
   final FastDtwEngine _fastDtw = const FastDtwEngine();
 
@@ -721,6 +722,24 @@ class SignRecognitionService {
         return ratio.clamp(0.0, 1.0);
       }
 
+      if (pose == HandPoseType.flatPalm) {
+        final ext = scores.sublist(1).where((s) => s >= 0.34).length;
+        final thumbMatch = ((scores[0] - 0.15) / 0.40).clamp(0.55, 1.0);
+        var ratio = thumbMatch * 0.06;
+        var contradictionCount = 0;
+        for (var i = 1; i <= 4; i++) {
+          final m = ((scores[i] - 0.25) / 0.40).clamp(0.0, 1.0);
+          if (m < 0.35) contradictionCount++;
+          ratio += m * 0.235;
+        }
+        if (ext >= 3) {
+          ratio = math.max(ratio, 0.78);
+        } else if (contradictionCount >= 2) {
+          ratio *= 0.55;
+        }
+        return ratio.clamp(0.0, 1.0);
+      }
+
       const weights = [0.12, 0.22, 0.22, 0.22, 0.22];
       var ratio = 0.0;
       var contradictionCount = 0;
@@ -1135,14 +1154,48 @@ class SignRecognitionService {
     }
 
     final isHoldFriendly = _holdFriendlyWords.contains(target.id);
+    final isForwardPush = _forwardPushWords.contains(target.id);
+
+    // Measure Z-axis push toward camera via apparent 2D palm-scale growth
+    var scaleTravel = 0.0;
+    var netScaleGrowth = 0.0;
+    if (isForwardPush) {
+      double? firstScale;
+      double? prevScale;
+      var maxScale = 0.0;
+      for (final f in slice) {
+        if (f.hands3D.isEmpty || f.hands3D.first.length <= 9) continue;
+        final h = f.hands3D.first;
+        final s = (h[0].offset - h[9].offset).distance;
+        firstScale ??= s;
+        if (s > maxScale) maxScale = s;
+        if (prevScale != null) {
+          scaleTravel += (s - prevScale).abs();
+        }
+        prevScale = s;
+      }
+      if (firstScale != null) {
+        netScaleGrowth = maxScale - firstScale;
+      }
+    }
+    final pushedForward =
+        isForwardPush && (netScaleGrowth >= 0.012 || scaleTravel >= 0.022);
+    if (pushedForward) {
+      corridorScore = math.max(corridorScore, 0.85);
+    }
+
+    final effectiveTravel = travelDist + (isForwardPush ? scaleTravel * 2.2 : 0.0);
     final motionOk = isHoldFriendly
-        ? (travelDist >= 0.020 || motionEnergy >= 0.006 || corridorScore >= 0.75)
-        : (travelDist >= 0.065 || motionEnergy >= 0.014);
+        ? (effectiveTravel >= 0.020 ||
+            motionEnergy >= 0.006 ||
+            corridorScore >= 0.75)
+        : (effectiveTravel >= 0.065 || motionEnergy >= 0.014 || pushedForward);
     final double motionScore;
-    if (travelDist >= (isHoldFriendly ? 0.020 : 0.065) ||
+    if (effectiveTravel >= (isHoldFriendly ? 0.020 : 0.065) ||
+        pushedForward ||
         (isHoldFriendly && corridorScore >= 0.75)) {
       motionScore = 1.0;
-    } else if (travelDist >= (isHoldFriendly ? 0.010 : 0.035) ||
+    } else if (effectiveTravel >= (isHoldFriendly ? 0.010 : 0.035) ||
         motionEnergy >= (isHoldFriendly ? 0.005 : 0.010)) {
       motionScore = 0.60;
     } else {
@@ -1160,7 +1213,13 @@ class SignRecognitionService {
       if (expLen >= 0.09) {
         final actualDelta = primaryTrack.last - primaryTrack.first;
         final actLen = actualDelta.distance;
-        if (actLen >= 0.04) {
+        if (pushedForward && actualDelta.dy >= -0.06) {
+          dirScore = 1.0;
+        } else if (isForwardPush &&
+            target.id == 'terima_kasih' &&
+            actualDelta.dy >= -0.05) {
+          dirScore = math.max(dirScore, 0.80);
+        } else if (actLen >= 0.04) {
           var cosSim = ((actualDelta.dx * expectedDelta.dx +
                       actualDelta.dy * expectedDelta.dy) /
                   (actLen * expLen))
@@ -1347,14 +1406,16 @@ class SignRecognitionService {
               : 'Turunkan sedikit ke area dahi',
         );
       case SignAnchorZone.chin:
-        if ((cy - chinY).abs() <= 0.26) {
+        final topY = hand.length > 12 ? math.min(cy, hand[12].y) : cy;
+        if ((topY >= foreheadY - 0.12 && topY <= chinY + 0.30) ||
+            (cy >= foreheadY && cy <= 0.84)) {
           return (ok: true, score: 1.0, hint: null);
         }
         return (
           ok: false,
           score: 0.40,
-          hint: cy > chinY + 0.26
-              ? 'Angkat tangan ke area dagu'
+          hint: topY > chinY + 0.30
+              ? 'Angkat ujung jari ke area dagu lalu dorong ke depan'
               : 'Turunkan sedikit ke area dagu',
         );
       case SignAnchorZone.besideHead:
@@ -1526,9 +1587,11 @@ class SignRecognitionService {
       }
 
       final isHoldFriendly = _holdFriendlyWords.contains(target.id);
+      final isForwardPush = _forwardPushWords.contains(target.id);
       final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
       var wristTravelPrimary = 0.0;
       var wristTravelSecondary = 0.0;
+      var scaleTravel = 0.0;
       for (var i = 1; i < _frameBuffer.length; i++) {
         final prev = _frameBuffer[i - 1].hands3D;
         final curr = _frameBuffer[i].hands3D;
@@ -1538,6 +1601,13 @@ class SignRecognitionService {
             curr.first.isNotEmpty) {
           wristTravelPrimary +=
               (curr.first[0].offset - prev.first[0].offset).distance;
+          if (isForwardPush &&
+              prev.first.length > 9 &&
+              curr.first.length > 9) {
+            final sPrev = (prev.first[0].offset - prev.first[9].offset).distance;
+            final sCurr = (curr.first[0].offset - curr.first[9].offset).distance;
+            scaleTravel += (sCurr - sPrev).abs();
+          }
         }
         if (prev.length >= 2 &&
             prev[1].isNotEmpty &&
@@ -1547,7 +1617,8 @@ class SignRecognitionService {
               (curr[1][0].offset - prev[1][0].offset).distance;
         }
       }
-      final wristTravel = math.max(wristTravelPrimary, wristTravelSecondary);
+      final wristTravel = math.max(wristTravelPrimary, wristTravelSecondary) +
+          (isForwardPush ? scaleTravel * 2.2 : 0.0);
       final hasMotion = wristTravel >= (isHoldFriendly ? 0.020 : 0.065) ||
           motionEnergy > (isHoldFriendly ? 0.006 : 0.012) ||
           (isHoldFriendly && avgHandshape >= 0.68 && windowBestZone >= 0.70);

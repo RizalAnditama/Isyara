@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -164,7 +165,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ModeMejaBicaraScreen performs Instant Privacy Wipe',
+  testWidgets('ModeMejaBicaraScreen supports direct typing on both sides and Instant Privacy Wipe',
       (tester) async {
     final appState = AppState(storage: LocalStorageService());
     await appState.init();
@@ -176,6 +177,24 @@ void main() {
       ),
     );
     await tester.pump();
+
+    // Direct typing from Bottom side (Deaf user) updates 180deg Top display
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ketik pesan Anda...'),
+      'Halo permisi',
+    );
+    await tester.tap(find.bySemanticsLabel('Kirim pesan Anda'));
+    await tester.pump();
+    expect(find.text('"Halo permisi"'), findsOneWidget);
+
+    // Direct typing from Top 180deg side (Hearing speaker) updates Bottom caption
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ketik balasan petugas...'),
+      'Sebentar ya',
+    );
+    await tester.tap(find.bySemanticsLabel('Kirim balasan lawan bicara'));
+    await tester.pump();
+    expect(find.text('"Sebentar ya"'), findsOneWidget);
 
     expect(find.text('Akhiri & Hapus Sesi'), findsOneWidget);
     await tester.tap(find.text('Akhiri & Hapus Sesi'));
@@ -235,15 +254,65 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('FeelSoundRadarScreen toggles category switches without triggering Terdeteksi and opens Demo page',
+  testWidgets('FeelSoundRadarScreen toggles category switches, supports horizontal swipe, and persists active modes across unmount',
       (tester) async {
+    const permChannel = MethodChannel('flutter.baseflow.com/permissions/methods');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      permChannel,
+      (call) async {
+        if (call.method == 'requestPermissions') {
+          final list = (call.arguments as List?) ?? const [];
+          return <int, int>{for (final item in list) item as int: 1};
+        }
+        if (call.method == 'checkPermissionStatus') {
+          return 1;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        permChannel,
+        null,
+      ),
+    );
+
+    const audioStreamMethod = MethodChannel('isyara/audio_stream');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      audioStreamMethod,
+      (call) async => null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        audioStreamMethod,
+        null,
+      ),
+    );
+
     final appState = AppState(storage: LocalStorageService());
     await appState.init();
+    final feelSound = FeelSoundService();
 
     await tester.pumpWidget(
-      _wrapWithAppProviders(
-        appState: appState,
-        child: const FeelSoundRadarScreen(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: appState),
+          Provider<SignRecognitionService>(
+            create: (_) => SignRecognitionService(),
+          ),
+          Provider<GlossRewriterService>(
+            create: (_) => GlossRewriterService(),
+          ),
+          Provider<FeelSoundService>.value(value: feelSound),
+          Provider<TtsService>(
+            create: (_) => TtsService(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: IsyaraTheme.light(),
+          onGenerateRoute: AppRouter.onGenerateRoute,
+          home: const FeelSoundRadarScreen(),
+        ),
       ),
     );
     await tester.pump();
@@ -256,6 +325,58 @@ void main() {
     expect(find.text('Terdeteksi'), findsNothing);
     expect(find.text('Mati'), findsOneWidget);
 
+    // Swipe horizontally from Radar Suara -> Suara Taktil
+    await tester.fling(find.byType(PageView), const Offset(-500, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('SPEKTRUM SUARA SEKITAR'), findsOneWidget);
+    expect(find.text('MULAI SUARA TAKTIL'), findsOneWidget);
+
+    // Start Suara Taktil and swipe back to Radar Suara -> remains active!
+    await tester.tap(find.text('MULAI SUARA TAKTIL'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
+    await tester.pumpAndSettle();
+    expect(feelSound.isAmbientTactileMode, isTrue);
+
+    await tester.fling(find.byType(PageView), const Offset(500, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('MULAI RADAR'), findsOneWidget);
+
+    await tester.tap(find.text('MULAI RADAR'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
+    await tester.pumpAndSettle();
+    expect(feelSound.isRadarActive, isTrue);
+
+    // Unmounting screen (simulating leaving page/closing UI) MUST NOT stop Radar or Tactile!
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(feelSound.isRadarActive, isTrue);
+    expect(feelSound.isAmbientTactileMode, isTrue);
+
+    // Re-open and navigate to Demo cleanly
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: appState),
+          Provider<SignRecognitionService>(
+            create: (_) => SignRecognitionService(),
+          ),
+          Provider<GlossRewriterService>(
+            create: (_) => GlossRewriterService(),
+          ),
+          Provider<FeelSoundService>.value(value: feelSound),
+          Provider<TtsService>(
+            create: (_) => TtsService(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: IsyaraTheme.light(),
+          onGenerateRoute: AppRouter.onGenerateRoute,
+          home: const FeelSoundRadarScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
     await tester.ensureVisible(find.text('PERGI KE DEMO'));
     await tester.tap(find.text('PERGI KE DEMO'));
     await tester.pumpAndSettle();
@@ -267,6 +388,8 @@ void main() {
     await tester.pump();
     expect(find.text('Sirine & Alarm Terdeteksi'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.runAsync(() => feelSound.dispose());
   });
 
   testWidgets('ModeJembatanKomunikasiScreen progressively highlights Teks -> Isyarat words',
