@@ -184,7 +184,9 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     for (h in 0 until count) {
                         val lmList = hands[h]
                         var label = handCats.getOrNull(h)?.firstOrNull()?.categoryName() ?: ""
-                        if (!isFrontCamera) {
+                        // Because bitmap is pre-mirrored for selfie preview, MediaPipe's internal
+                        // mirror convention flips its output categoryName on front camera.
+                        if (isFrontCamera) {
                             label = when (label) {
                                 "Right" -> "Left"
                                 "Left" -> "Right"

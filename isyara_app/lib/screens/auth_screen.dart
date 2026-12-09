@@ -84,7 +84,11 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      appState.settings.cameraCalibrated ? '/' : '/camera-calibration',
+      (_) => false,
+    );
   }
 
   Future<void> _signInGoogle() async {
@@ -99,7 +103,11 @@ class _AuthScreenState extends State<AuthScreen> {
 
     switch (outcome) {
       case GoogleSignInOutcome.completed:
-        Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          appState.settings.cameraCalibrated ? '/' : '/camera-calibration',
+          (_) => false,
+        );
         break;
       case GoogleSignInOutcome.needsProfile:
         Navigator.pushNamedAndRemoveUntil(
@@ -124,9 +132,14 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _continueOfflineGuest() async {
     if (_submitting) return;
     HapticFeedback.selectionClick();
-    await context.read<AppState>().continueAsGuest();
+    final appState = context.read<AppState>();
+    await appState.continueAsGuest();
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      appState.settings.cameraCalibrated ? '/' : '/camera-calibration',
+      (_) => false,
+    );
   }
 
   @override

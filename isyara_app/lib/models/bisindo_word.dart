@@ -17,6 +17,8 @@ class BisindoWord {
   final int xpReward;
   final List<Offset> trajectoryPoints;
   final NmmMarker expectedNmm;
+  final List<String> steps;
+  final bool curvedTrajectory;
 
   const BisindoWord({
     required this.id,
@@ -31,6 +33,8 @@ class BisindoWord {
     this.xpReward = 15,
     required this.trajectoryPoints,
     this.expectedNmm = NmmMarker.neutral,
+    this.steps = const [],
+    this.curvedTrajectory = true,
   });
 
   String get handsLabel => handsRequired == 1 ? '1 Tangan' : '2 Tangan';

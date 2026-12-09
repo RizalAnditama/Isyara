@@ -12,6 +12,20 @@ import '../services/local_storage_service.dart';
 
 enum GoogleSignInOutcome { completed, needsProfile, cancelled, failed }
 
+class PracticePromptItem {
+  final BisindoWord word;
+  final bool isReview;
+  final int attemptNumber;
+  final int totalAttempts;
+
+  const PracticePromptItem({
+    required this.word,
+    this.isReview = false,
+    this.attemptNumber = 1,
+    this.totalAttempts = 1,
+  });
+}
+
 class AppState extends ChangeNotifier {
   static const String guestUsername = '__guest__';
 
@@ -314,8 +328,20 @@ class AppState extends ChangeNotifier {
     }
 
     final accounts = storage.getAccounts();
-    if (accounts.containsKey(cleanUser)) {
-      return 'Username sudah terdaftar.';
+    final emailInUseLocally = cleanEmail.isNotEmpty &&
+        accounts.values.any(
+          (a) => !a.isGuest && a.email.toLowerCase() == cleanEmail,
+        );
+    if (accounts.containsKey(cleanUser) || emailInUseLocally) {
+      final loginId = cleanEmail.isNotEmpty ? cleanEmail : cleanUser;
+      final autoLoginErr = await login(
+        identifier: loginId,
+        password: password,
+      );
+      if (autoLoginErr == null) {
+        return null;
+      }
+      return 'Akun sudah terdaftar. Kata sandi salah untuk masuk.';
     }
 
     final guestData = _captureGuestProgress();
@@ -334,6 +360,17 @@ class AppState extends ChangeNotifier {
             ? 'Emas'
             : (guestData.xp >= 400 ? 'Perak' : 'Perunggu'),
       );
+      if (cloudError == '__ALREADY_EXISTS__') {
+        final loginId = cleanEmail.isNotEmpty ? cleanEmail : cleanUser;
+        final autoLoginErr = await login(
+          identifier: loginId,
+          password: password,
+        );
+        if (autoLoginErr == null) {
+          return null;
+        }
+        return 'Akun sudah terdaftar. Kata sandi salah untuk masuk.';
+      }
       if (cloudError != null) {
         return cloudError;
       }
@@ -653,6 +690,53 @@ class AppState extends ChangeNotifier {
 
   int completedCountInUnit(LearningUnit unit) =>
       unit.words.where((w) => _completedWordIds.contains(w.id)).length;
+
+  /// Builds a Duolingo-style practice queue:
+  /// - 2 practice attempts for [targetWord] (allows instant retry & mastery)
+  /// - Up to 8 spaced-review prompts sampled from mastered words in current
+  ///   & previous units (including 'halo' once mastered), capped at 10 total.
+  List<PracticePromptItem> buildPracticeSessionQueue(BisindoWord targetWord) {
+    final mastered = BisindoCurriculum.allWords
+        .where((w) => w.id != targetWord.id && _completedWordIds.contains(w.id))
+        .toList();
+    final priorUnits =
+        mastered.where((w) => w.unitId != targetWord.unitId).toList();
+    final sameUnit = mastered
+        .where((w) => w.unitId == targetWord.unitId)
+        .toList()
+        .reversed
+        .toList();
+
+    final reviewPool = <BisindoWord>[];
+    var pIdx = 0;
+    var sIdx = 0;
+    while ((pIdx < priorUnits.length || sIdx < sameUnit.length) &&
+        reviewPool.length < 8) {
+      if (pIdx < priorUnits.length && reviewPool.length < 8) {
+        reviewPool.add(priorUnits[pIdx++]);
+      }
+      if (sIdx < sameUnit.length && reviewPool.length < 8) {
+        reviewPool.add(sameUnit[sIdx++]);
+      }
+    }
+
+    return [
+      PracticePromptItem(
+        word: targetWord,
+        isReview: false,
+        attemptNumber: 1,
+        totalAttempts: 2,
+      ),
+      PracticePromptItem(
+        word: targetWord,
+        isReview: false,
+        attemptNumber: 2,
+        totalAttempts: 2,
+      ),
+      for (final rev in reviewPool)
+        PracticePromptItem(word: rev, isReview: true),
+    ];
+  }
 
   void selectUnit(int index) {
     if (index < 0 || index >= BisindoCurriculum.units.length) return;

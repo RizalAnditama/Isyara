@@ -10,6 +10,7 @@ import '../models/recognition_models.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
+import '../widgets/ar_trajectory_painter.dart';
 import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
@@ -27,8 +28,12 @@ class LessonAiCameraPracticeScreen extends StatefulWidget {
 }
 
 class _LessonAiCameraPracticeScreenState
-    extends State<LessonAiCameraPracticeScreen> {
+    extends State<LessonAiCameraPracticeScreen>
+    with SingleTickerProviderStateMixin {
   late SignRecognitionService _service;
+  late AnimationController _guideController;
+  late List<PracticePromptItem> _queue;
+  int _queueIndex = 0;
 
   CameraController? _cameraController;
   bool _cameraReady = false;
@@ -47,18 +52,27 @@ class _LessonAiCameraPracticeScreenState
   StreamSubscription<SignRecognitionResult>? _resultSub;
   StreamSubscription<PracticeFeedback>? _feedbackSub;
 
+  PracticePromptItem get _currentPrompt => _queue[_queueIndex];
+
   @override
   void initState() {
     super.initState();
 
+    _guideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2100),
+    )..repeat();
+
     final appState = context.read<AppState>();
     _showSkeleton = appState.settings.skeletonOverlay;
+    _queue = appState.buildPracticeSessionQueue(widget.word);
 
     _service = context.read<SignRecognitionService>();
     _service.updateConfig(
       adaptivePace: appState.settings.adaptivePace,
       customDialects: appState.customDialects,
-      targetWord: widget.word,
+      targetWord: _currentPrompt.word,
+      swapHandedness: appState.settings.swapHandedness,
     );
     _service.clearBuffer();
     _service.init();
@@ -144,8 +158,30 @@ class _LessonAiCameraPracticeScreenState
 
   Future<void> _completeAndContinue() async {
     if (_isCompleting) return;
-    setState(() => _isCompleting = true);
     final appState = context.read<AppState>();
+    if (_queueIndex + 1 < _queue.length) {
+      if (appState.settings.hapticEnabled) {
+        HapticFeedback.selectionClick();
+      }
+      setState(() {
+        _queueIndex += 1;
+        _latestResult = null;
+        _feedback = null;
+        _hands3D = const [];
+        _handedness = const [];
+        _pose2D = const [];
+      });
+      _service.clearBuffer();
+      _service.updateConfig(
+        adaptivePace: appState.settings.adaptivePace,
+        customDialects: appState.customDialects,
+        targetWord: _currentPrompt.word,
+        swapHandedness: appState.settings.swapHandedness,
+      );
+      return;
+    }
+
+    setState(() => _isCompleting = true);
     if (appState.settings.hapticEnabled) {
       HapticFeedback.mediumImpact();
     }
@@ -156,6 +192,7 @@ class _LessonAiCameraPracticeScreenState
 
   @override
   void dispose() {
+    _guideController.dispose();
     _landmarkSub?.cancel();
     _resultSub?.cancel();
     _feedbackSub?.cancel();
@@ -179,6 +216,8 @@ class _LessonAiCameraPracticeScreenState
     final p = IsyaraPalette.of(context);
     final eval = _latestResult?.evaluation;
     final canContinue = eval == SignEvaluation.correct || !_cameraReady;
+    final item = _currentPrompt;
+    final currentWord = item.word;
 
     final Color viewportBorderColor = switch (eval) {
       SignEvaluation.correct => p.primaryBright,
@@ -187,7 +226,10 @@ class _LessonAiCameraPracticeScreenState
       null => p.primary,
     };
 
-    final double progressFactor = eval == SignEvaluation.correct ? 1.0 : 0.75;
+    final double progressFactor = ((_queueIndex +
+                (eval == SignEvaluation.correct ? 1.0 : 0.35)) /
+            _queue.length)
+        .clamp(0.05, 1.0);
 
     return Scaffold(
       backgroundColor: p.surface,
@@ -245,7 +287,18 @@ class _LessonAiCameraPracticeScreenState
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_queueIndex + 1}/${_queue.length}',
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: p.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   IsyaraIconButton(
                     icon: Icons.accessibility_rounded,
                     semanticLabel: 'Toggle Skeleton Landmark',
@@ -274,18 +327,32 @@ class _LessonAiCameraPracticeScreenState
                   text: TextSpan(
                     style: Theme.of(context).textTheme.headlineSmall,
                     children: [
-                      const TextSpan(text: 'Tunjukkan: '),
                       TextSpan(
-                        text: widget.word.label,
+                        text: item.isReview
+                            ? 'Ulasan: '
+                            : 'Tunjukkan: ',
+                      ),
+                      TextSpan(
+                        text: currentWord.label,
                         style: TextStyle(color: p.primary),
                       ),
+                      if (!item.isReview)
+                        TextSpan(
+                          text:
+                              ' (${item.attemptNumber}/${item.totalAttempts})',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: p.onSurfaceVariant,
+                          ),
+                        ),
                     ],
                   ),
                 ),
               ),
             ),
 
-            // Unobstructed Camera Viewport + 3D Hands + Low-Opacity Guide
+            // Unobstructed Camera Viewport + 3D Hands + Accessible Path Guide
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -300,15 +367,24 @@ class _LessonAiCameraPracticeScreenState
                   frameAspectRatio: _frameAspectRatio,
                   showSkeleton: _showSkeleton,
                   ghostGuideOverlay: (_showSkeleton && eval != SignEvaluation.correct)
-                      ? IsyaraSignIllustration(
-                          word: widget.word,
-                          speed: 0.85,
-                          isPlaying: true,
-                          loop: true,
-                          height: null,
-                          opacity: 0.28,
-                          isGhostGuide: true,
-                          showSilhouette: false,
+                      ? IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: _guideController,
+                            builder: (context, _) {
+                              return CustomPaint(
+                                painter: ArTrajectoryPainter(
+                                  trajectoryPoints:
+                                      currentWord.trajectoryPoints,
+                                  progress: _guideController.value,
+                                  palette: p,
+                                  highlightWarning:
+                                      eval == SignEvaluation.retry,
+                                  curved: currentWord.curvedTrajectory,
+                                ),
+                                child: const SizedBox.expand(),
+                              );
+                            },
+                          ),
                         )
                       : null,
                 ),

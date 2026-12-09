@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>357425120744-r3l0rehqffet21lkpjflh734s50akfpa.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.357425120744-r3l0rehqffet21lkpjflh734s50akfpa</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>357425120744-ovb09i34nhtmomk00khrtcmm6bk9jo84.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyC7illHgQKRPKRA3ATV7Nhs8CgUO1CqU5E</string>
+	<key>GCM_SENDER_ID</key>
+	<string>357425120744</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>id.ai4sdgs.isyara.isyaraApp</string>
+	<key>PROJECT_ID</key>
+	<string>isyara-ai4sdgs-undp</string>
+	<key>STORAGE_BUCKET</key>
+	<string>isyara-ai4sdgs-undp.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:357425120744:ios:84bb57e9e4fb5286b1d05d</string>
+</dict>
+</plist>

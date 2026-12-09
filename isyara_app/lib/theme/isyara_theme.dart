@@ -38,6 +38,13 @@ class IsyaraColors {
   static const Color wolfGray = Color(0xFF595959);
   static const Color eelBlack = Color(0xFF3C3C3C);
 
+  // Night / Dark Mode
+  static const Color darkBackground = Color(0xFF131F24);
+  static const Color darkSurface = Color(0xFF1B2B33);
+  static const Color darkBorder = Color(0xFF37464F);
+  static const Color darkTextVariant = Color(0xFF9FB2BE);
+  static const Color darkDisabled = Color(0xFF5E717D);
+
   // High Contrast Mode
   static const Color hcBackground = Color(0xFF0B0F14);
   static const Color hcSurface = Color(0xFF151C24);
@@ -55,6 +62,7 @@ class IsyaraColors {
 @immutable
 class IsyaraPalette extends ThemeExtension<IsyaraPalette> {
   final bool isHighContrast;
+  final bool isDark;
   final Color surface;
   final Color surfaceContainer;
   final Color onSurface;
@@ -86,6 +94,7 @@ class IsyaraPalette extends ThemeExtension<IsyaraPalette> {
 
   const IsyaraPalette({
     required this.isHighContrast,
+    this.isDark = false,
     required this.surface,
     required this.surfaceContainer,
     required this.onSurface,
@@ -118,6 +127,7 @@ class IsyaraPalette extends ThemeExtension<IsyaraPalette> {
 
   static const light = IsyaraPalette(
     isHighContrast: false,
+    isDark: false,
     surface: IsyaraColors.snowWhite,
     surfaceContainer: IsyaraColors.polarGray,
     onSurface: IsyaraColors.eelBlack,
@@ -148,8 +158,42 @@ class IsyaraPalette extends ThemeExtension<IsyaraPalette> {
     onBeetle: IsyaraColors.onBeetle,
   );
 
+  static const dark = IsyaraPalette(
+    isHighContrast: false,
+    isDark: true,
+    surface: IsyaraColors.darkBackground,
+    surfaceContainer: IsyaraColors.darkSurface,
+    onSurface: Color(0xFFF1F7FB),
+    onSurfaceVariant: IsyaraColors.darkTextVariant,
+    outline: IsyaraColors.darkBorder,
+    disabled: IsyaraColors.darkDisabled,
+    primary: Color(0xFF58CC02),
+    onPrimary: Color(0xFF0A2200),
+    primaryBright: Color(0xFF6FE018),
+    onPrimaryBright: Color(0xFF0A2200),
+    primaryShadow: Color(0xFF3B8D00),
+    primaryHighlight: Color(0xFF89E219),
+    primaryContainer: Color(0xFF193610),
+    onPrimaryContainer: Color(0xFF98F54A),
+    secondary: Color(0xFF49C0F8),
+    onSecondary: Color(0xFF002033),
+    secondaryShadow: Color(0xFF1589C7),
+    error: Color(0xFFFF5A5F),
+    onError: Color(0xFF2B0004),
+    errorShadow: Color(0xFFC4282E),
+    errorContainer: Color(0xFF3B1519),
+    onErrorContainer: Color(0xFFFFB3B6),
+    streak: IsyaraColors.streakOrange,
+    onStreak: Color(0xFF2B1800),
+    bee: IsyaraColors.beeYellow,
+    onBee: Color(0xFF2D2300),
+    beetle: IsyaraColors.beetlePurple,
+    onBeetle: Color(0xFF2B0047),
+  );
+
   static const highContrast = IsyaraPalette(
     isHighContrast: true,
+    isDark: true,
     surface: IsyaraColors.hcBackground,
     surfaceContainer: IsyaraColors.hcSurface,
     onSurface: Colors.white,
@@ -273,6 +317,30 @@ class IsyaraTheme {
         IsyaraColors.wolfGray,
       ),
       extensions: const [IsyaraPalette.light],
+    );
+  }
+
+  static ThemeData dark() {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: IsyaraColors.darkBackground,
+      colorScheme: const ColorScheme.dark(
+        primary: Color(0xFF58CC02),
+        onPrimary: Color(0xFF0A2200),
+        secondary: Color(0xFF49C0F8),
+        onSecondary: Color(0xFF002033),
+        error: Color(0xFFFF5A5F),
+        onError: Color(0xFF2B0004),
+        surface: IsyaraColors.darkBackground,
+        onSurface: Color(0xFFF1F7FB),
+      ),
+      fontFamily: 'Nunito',
+      textTheme: _buildTextTheme(
+        const Color(0xFFF1F7FB),
+        IsyaraColors.darkTextVariant,
+      ),
+      extensions: const [IsyaraPalette.dark],
     );
   }
 

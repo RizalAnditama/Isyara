@@ -11,6 +11,7 @@ import '../models/recognition_models.dart';
 import '../services/sign_recognition_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
+import '../widgets/ar_trajectory_painter.dart';
 import '../widgets/isyara_camera_viewport.dart';
 import '../widgets/isyara_components.dart';
 
@@ -28,8 +29,10 @@ class BossLevelAiRoleplayScreen extends StatefulWidget {
 }
 
 class _BossLevelAiRoleplayScreenState
-    extends State<BossLevelAiRoleplayScreen> {
+    extends State<BossLevelAiRoleplayScreen>
+    with SingleTickerProviderStateMixin {
   late SignRecognitionService _service;
+  late AnimationController _guideController;
 
   CameraController? _cameraController;
   bool _cameraReady = false;
@@ -65,6 +68,11 @@ class _BossLevelAiRoleplayScreenState
   @override
   void initState() {
     super.initState();
+
+    _guideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2100),
+    )..repeat();
 
     _service = context.read<SignRecognitionService>();
     _syncServiceTarget();
@@ -111,6 +119,7 @@ class _BossLevelAiRoleplayScreenState
       adaptivePace: appState.settings.adaptivePace,
       customDialects: appState.customDialects,
       targetWord: _expectedWord,
+      swapHandedness: appState.settings.swapHandedness,
     );
   }
 
@@ -194,6 +203,7 @@ class _BossLevelAiRoleplayScreenState
 
   @override
   void dispose() {
+    _guideController.dispose();
     _landmarkSub?.cancel();
     _resultSub?.cancel();
     _feedbackSub?.cancel();
@@ -368,16 +378,24 @@ class _BossLevelAiRoleplayScreenState
                   frameAspectRatio: _frameAspectRatio,
                   showSkeleton: settings.skeletonOverlay,
                   ghostGuideOverlay: (settings.skeletonOverlay && !stepPassed)
-                      ? IsyaraSignIllustration(
-                          key: ValueKey('boss_ghost_${expectedWord.id}'),
-                          word: expectedWord,
-                          speed: 0.85,
-                          isPlaying: true,
-                          loop: true,
-                          height: null,
-                          opacity: 0.25,
-                          isGhostGuide: true,
-                          showSilhouette: false,
+                      ? IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: _guideController,
+                            builder: (context, _) {
+                              return CustomPaint(
+                                painter: ArTrajectoryPainter(
+                                  trajectoryPoints:
+                                      expectedWord.trajectoryPoints,
+                                  progress: _guideController.value,
+                                  palette: p,
+                                  highlightWarning: _latestResult?.evaluation ==
+                                      SignEvaluation.retry,
+                                  curved: expectedWord.curvedTrajectory,
+                                ),
+                                child: const SizedBox.expand(),
+                              );
+                            },
+                          ),
                         )
                       : null,
                 ),

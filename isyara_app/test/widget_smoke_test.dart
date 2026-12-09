@@ -98,6 +98,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(appState.isAuthenticated, isTrue);
+    expect(find.text('Cek Kamera Kanan & Kiri'), findsOneWidget);
+    await tester.tap(find.text('SUDAH BENAR, LANJUTKAN'));
+    await tester.pumpAndSettle();
+
+    expect(appState.settings.cameraCalibrated, isTrue);
     expect(appState.xp, 0);
     expect(appState.streak, 0);
     expect(find.text('Sapaan Dasar'), findsOneWidget);
@@ -197,6 +202,11 @@ void main() {
     await tester.pump();
 
     expect(appState.settings.highContrast, isTrue);
+
+    expect(find.text('Tema Tampilan'), findsOneWidget);
+    await tester.tap(find.text('Gelap'));
+    await tester.pump();
+    expect(appState.settings.themeMode, 'dark');
   });
 
   testWidgets('FeelSoundMusikTaktilScreen renders clean Stitch layout in High Contrast',
@@ -286,6 +296,7 @@ void main() {
     final pos10 = tester.getTopLeft(find.text('1.0x'));
     expect(pos05.dy, closeTo(pos10.dy, 2.0));
     expect(pos05.dx, lessThan(pos10.dx));
+    expect(find.text('LANGKAH GERAKAN'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

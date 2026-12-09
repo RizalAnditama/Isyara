@@ -49,6 +49,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     signService.updateConfig(
       adaptivePace: appState.settings.adaptivePace,
       customDialects: appState.customDialects,
+      swapHandedness: appState.settings.swapHandedness,
     );
 
     _landmarkSub = signService.landmarkStream.listen((frame) {
@@ -228,6 +229,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     signService.updateConfig(
       adaptivePace: appState.settings.adaptivePace,
       customDialects: appState.customDialects,
+      swapHandedness: appState.settings.swapHandedness,
     );
   }
 

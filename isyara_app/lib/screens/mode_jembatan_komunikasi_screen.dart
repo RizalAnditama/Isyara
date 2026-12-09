@@ -156,6 +156,7 @@ class _ModeJembatanKomunikasiScreenState
             adaptivePace: appState?.settings.adaptivePace ?? true,
             customDialects: appState?.customDialects,
             targetWord: null,
+            swapHandedness: appState?.settings.swapHandedness ?? false,
           );
         }
       } catch (_) {}

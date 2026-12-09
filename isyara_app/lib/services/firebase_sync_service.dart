@@ -186,7 +186,7 @@ class FirebaseSyncService {
     try {
       final available = await isUsernameAvailable(cleanUser);
       if (!available) {
-        return 'Username sudah digunakan pengguna lain.';
+        return '__ALREADY_EXISTS__';
       }
 
       final cred = await _auth!.createUserWithEmailAndPassword(
@@ -214,9 +214,7 @@ class FirebaseSyncService {
       return null;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'email-already-in-use') {
-        return cleanEmail.isNotEmpty
-            ? 'Email sudah terdaftar.'
-            : 'Username sudah terdaftar di server.';
+        return '__ALREADY_EXISTS__';
       }
       if (e.code == 'invalid-email') {
         return 'Format email tidak valid.';

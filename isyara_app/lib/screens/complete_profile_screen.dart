@@ -59,7 +59,11 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       return;
     }
 
-    Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      appState.settings.cameraCalibrated ? '/' : '/camera-calibration',
+      (_) => false,
+    );
   }
 
   Future<void> _signOut() async {

@@ -133,6 +133,7 @@ class SignRecognitionService {
 
   List<CustomDialectEntry> _customDialects = [];
   bool _adaptivePace = true;
+  bool _swapHandedness = false;
   BisindoWord? _targetWord;
 
   Stream<LandmarkFrame> get landmarkStream => _landmarkController.stream;
@@ -149,10 +150,17 @@ class SignRecognitionService {
     required bool adaptivePace,
     List<CustomDialectEntry>? customDialects,
     BisindoWord? targetWord,
+    bool? swapHandedness,
   }) {
     _adaptivePace = adaptivePace;
     if (customDialects != null) {
       _customDialects = customDialects;
+    }
+    if (swapHandedness != null) {
+      if (_swapHandedness != swapHandedness) {
+        _smoothedHandsByLabel.clear();
+      }
+      _swapHandedness = swapHandedness;
     }
     _targetWord = targetWord;
     _targetMotionWindows = 0;
@@ -256,6 +264,13 @@ class SignRecognitionService {
         final rawFeatures = (raw['features144'] as List<dynamic>)
             .map((e) => (e as num).toDouble())
             .toList();
+        if (_swapHandedness && rawFeatures.length >= 126) {
+          for (var i = 0; i < 63; i++) {
+            final tmp = rawFeatures[i];
+            rawFeatures[i] = rawFeatures[63 + i];
+            rawFeatures[63 + i] = tmp;
+          }
+        }
 
         final parsedHands3D = _parseHands3D(raw);
         final parsedHandedness = _parseHandedness(
@@ -385,6 +400,11 @@ class SignRecognitionService {
       } else {
         labels[0] = 'Left';
         labels[1] = 'Right';
+      }
+    }
+    if (_swapHandedness) {
+      for (var i = 0; i < labels.length; i++) {
+        labels[i] = labels[i] == 'Right' ? 'Left' : 'Right';
       }
     }
     return labels;
@@ -622,7 +642,7 @@ class SignRecognitionService {
         math.max(bestZoneCheck.score, _windowBestZoneScore * 0.92);
     final zoneScore = effectiveZoneScore * 0.20;
 
-    // 4. Motion & NMM Score (0..0.20)
+    // 4. Motion, Trajectory Direction & NMM Score (0..0.20)
     var motionEnergy = 0.025;
     if (_frameBuffer.length >= 4) {
       final recent = _frameBuffer
@@ -636,13 +656,15 @@ class SignRecognitionService {
       motionEnergy = FastDtwEngine.meanMotionEnergy(recent);
     }
     final motionGood = motionEnergy > 0.008;
+    final trajAlign = _evaluateTrajectoryAlignment(target, bestHand);
     var nmmOk = true;
     if (target.expectedNmm == NmmMarker.question) {
       nmmOk = nmm == NmmMarker.question || frame.nmmSignal.eyebrowRaiseScore >= 0.28;
     } else if (target.expectedNmm == NmmMarker.negation) {
       nmmOk = nmm == NmmMarker.negation || headMotion == HeadMotion.shake;
     }
-    final motionNmmScore = (motionGood ? 0.12 : 0.06) + (nmmOk ? 0.08 : 0.0);
+    final motionNmmScore =
+        (motionGood ? 0.08 : 0.04) + (trajAlign * 0.04) + (nmmOk ? 0.08 : 0.0);
 
     final rawPct =
         ((handCountScore + handshapeScore + zoneScore + motionNmmScore) * 100)
@@ -671,8 +693,8 @@ class SignRecognitionService {
       hint = target.expectedNmm == NmmMarker.question
           ? 'Angkat sedikit alis (ekspresi tanya)'
           : 'Gelengkan kepala ringan';
-    } else if (!motionGood && _frameBuffer.length >= 6) {
-      hint = 'Gerakkan tangan sesuai arah panduan';
+    } else if ((!motionGood || trajAlign < 0.45) && _frameBuffer.length >= 6) {
+      hint = 'Gerakkan tangan mengikuti garis panduan';
     } else {
       hint = 'Bagus! Pertahankan gerakan!';
     }
@@ -684,6 +706,37 @@ class SignRecognitionService {
       headMotion: headMotion,
       nmm: nmm,
     );
+  }
+
+  /// Compares recent wrist travel vector against [target.trajectoryPoints] direction.
+  /// Returns 1.0 when aligned or for closed-loop circular signs.
+  double _evaluateTrajectoryAlignment(
+    BisindoWord target,
+    List<HandLandmark3D> currentHand,
+  ) {
+    if (_frameBuffer.length < 4 ||
+        target.trajectoryPoints.length < 2 ||
+        currentHand.isEmpty) {
+      return 1.0;
+    }
+    final expectedDelta = target.trajectoryPoints.last - target.trajectoryPoints.first;
+    final expLen = expectedDelta.distance;
+    if (expLen < 0.08) {
+      return 1.0; // Closed loop/wave signs (start ~ end)
+    }
+
+    final oldestFrame = _frameBuffer[math.max(0, _frameBuffer.length - 8)];
+    if (!oldestFrame.hasHand) return 1.0;
+    final oldHand = oldestFrame.hands3D.firstWhere((h) => h.isNotEmpty);
+    final actualDelta = currentHand[0].offset - oldHand[0].offset;
+    final actLen = actualDelta.distance;
+    if (actLen < 0.03) return 0.75;
+
+    final cosSim = ((actualDelta.dx * expectedDelta.dx +
+                actualDelta.dy * expectedDelta.dy) /
+            (actLen * expLen))
+        .clamp(-1.0, 1.0);
+    return ((cosSim + 1.0) * 0.5).clamp(0.2, 1.0);
   }
 
   String _buildExpressionLabel(

@@ -95,15 +95,23 @@ class _RiggedHand3DViewerState extends State<RiggedHand3DViewer> {
     final ctrl = _controller;
     if (ctrl == null || !_pageReady || !mounted) return;
     final highContrast = IsyaraPalette.of(context).isHighContrast;
+    final darkMode = Theme.of(context).brightness == Brightness.dark;
     final payload = jsonEncode({
       'wordId': widget.word.id,
       'speed': widget.speed,
       'playing': widget.isPlaying,
       'loop': widget.loop,
       'highContrast': highContrast,
+      'darkMode': darkMode,
       'viewAngle': _viewAngle,
     });
     await ctrl.runJavaScript('window.setSignConfig($payload);');
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pushConfig();
   }
 
   @override

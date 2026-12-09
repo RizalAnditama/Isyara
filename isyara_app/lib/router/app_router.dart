@@ -4,6 +4,7 @@ import '../data/bisindo_curriculum.dart';
 import '../models/bisindo_word.dart';
 import '../screens/auth_screen.dart';
 import '../screens/boss_level_ai_roleplay_screen.dart';
+import '../screens/camera_calibration_screen.dart';
 import '../screens/complete_profile_screen.dart';
 import '../screens/feelsound_musik_taktil_screen.dart';
 import '../screens/feelsound_radar_musik_taktil_screen.dart';
@@ -26,6 +27,11 @@ class AppRouter {
         );
       case '/complete-profile':
         return _page(const CompleteProfileScreen(), settings);
+      case '/camera-calibration':
+        return _page(
+          CameraCalibrationScreen(fromSettings: settings.arguments == true),
+          settings,
+        );
       case '/':
         return _page(const MainShellScreen(initialTab: 0), settings);
       case '/streak':

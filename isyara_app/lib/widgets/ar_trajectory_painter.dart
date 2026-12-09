@@ -12,12 +12,14 @@ class ArTrajectoryPainter extends CustomPainter {
   final double progress;
   final IsyaraPalette palette;
   final bool highlightWarning;
+  final bool curved;
 
   const ArTrajectoryPainter({
     required this.trajectoryPoints,
     required this.progress,
     required this.palette,
     this.highlightWarning = false,
+    this.curved = true,
   });
 
   @override
@@ -35,39 +37,12 @@ class ArTrajectoryPainter extends CustomPainter {
     final Color ringBorderColor =
         highlightWarning ? palette.error : palette.primaryBright;
 
-    // 1. Start and End Target Zone Rings
-    final start = scaled.first;
-    final end = scaled.last;
+    final path = _buildPath(scaled);
 
-    _drawTargetRing(
-      canvas: canvas,
-      center: start,
-      outerRadius: 16,
-      innerRadius: 7,
-      fillColor: palette.surface.withValues(alpha: 0.35),
-      strokeColor: ribbonColor,
-    );
-
+    // 1. Accessible Curved / Straight Directional Ribbon + Arrow Chevrons
     if (scaled.length >= 2) {
-      _drawTargetRing(
-        canvas: canvas,
-        center: end,
-        outerRadius: 20,
-        innerRadius: 10,
-        fillColor: accentColor.withValues(alpha: 0.25),
-        strokeColor: ringBorderColor,
-      );
-    }
-
-    // 2. Translucent Directional Ribbon + Crisp Guide Line + Arrow Chevrons
-    if (scaled.length >= 2) {
-      final path = Path()..moveTo(scaled.first.dx, scaled.first.dy);
-      for (var i = 1; i < scaled.length; i++) {
-        path.lineTo(scaled[i].dx, scaled[i].dy);
-      }
-
       final ribbonPaint = Paint()
-        ..color = ribbonColor.withValues(alpha: 0.28)
+        ..color = ribbonColor.withValues(alpha: 0.26)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 14
         ..strokeCap = StrokeCap.round
@@ -75,26 +50,44 @@ class ArTrajectoryPainter extends CustomPainter {
       canvas.drawPath(path, ribbonPaint);
 
       final guideLinePaint = Paint()
-        ..color = accentColor.withValues(alpha: 0.9)
+        ..color = accentColor.withValues(alpha: 0.92)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3.5
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(path, guideLinePaint);
 
-      // Draw directional chevrons along each segment midpoint & near end
+      // Draw directional chevrons along each segment midpoint
       for (var i = 0; i < scaled.length - 1; i++) {
         final a = scaled[i];
         final b = scaled[i + 1];
-        if ((b - a).distance < 12) continue;
+        if ((b - a).distance < 16) continue;
         final mid = Offset.lerp(a, b, 0.55)!;
         final angle = math.atan2(b.dy - a.dy, b.dx - a.dx);
         _drawChevron(canvas, mid, angle, accentColor);
       }
     }
 
-    // 3. Animated Guide Dot along trajectory
-    final dotPos = _samplePoint(scaled, progress.clamp(0.0, 1.0));
+    // 2. Numbered Point-to-Point Accessible Guide Nodes (1, 2, 3...)
+    for (var i = 0; i < scaled.length; i++) {
+      final pt = scaled[i];
+      final isFirst = i == 0;
+      final isLast = i == scaled.length - 1;
+      final nodeStroke = isFirst
+          ? ribbonColor
+          : (isLast ? ringBorderColor : accentColor);
+      _drawNumberedNode(
+        canvas: canvas,
+        center: pt,
+        index: i + 1,
+        fillColor: palette.surface.withValues(alpha: 0.92),
+        strokeColor: nodeStroke,
+        highlightEnd: isLast && scaled.length >= 2,
+      );
+    }
+
+    // 3. Animated Guide Dot along exact curve/segment metric
+    final dotPos = _samplePathPoint(path, scaled, progress.clamp(0.0, 1.0));
     canvas.drawCircle(
       dotPos,
       15,
@@ -115,31 +108,63 @@ class ArTrajectoryPainter extends CustomPainter {
     );
   }
 
-  void _drawTargetRing({
+  Path _buildPath(List<Offset> scaled) {
+    final path = Path()..moveTo(scaled.first.dx, scaled.first.dy);
+    if (scaled.length == 1) return path;
+    if (!curved || scaled.length < 3) {
+      for (var i = 1; i < scaled.length; i++) {
+        path.lineTo(scaled[i].dx, scaled[i].dy);
+      }
+      return path;
+    }
+    for (var i = 1; i < scaled.length - 1; i++) {
+      final mid = Offset(
+        (scaled[i].dx + scaled[i + 1].dx) / 2,
+        (scaled[i].dy + scaled[i + 1].dy) / 2,
+      );
+      path.quadraticBezierTo(scaled[i].dx, scaled[i].dy, mid.dx, mid.dy);
+    }
+    path.lineTo(scaled.last.dx, scaled.last.dy);
+    return path;
+  }
+
+  void _drawNumberedNode({
     required Canvas canvas,
     required Offset center,
-    required double outerRadius,
-    required double innerRadius,
+    required int index,
     required Color fillColor,
     required Color strokeColor,
+    required bool highlightEnd,
   }) {
-    canvas.drawCircle(center, outerRadius, Paint()..color = fillColor);
+    const double radius = 14;
+    if (highlightEnd) {
+      canvas.drawCircle(
+        center,
+        20,
+        Paint()..color = strokeColor.withValues(alpha: 0.22),
+      );
+    }
+    canvas.drawCircle(center, radius, Paint()..color = fillColor);
     canvas.drawCircle(
       center,
-      outerRadius,
+      radius,
       Paint()
         ..color = strokeColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
+        ..strokeWidth = 3,
     );
-    canvas.drawCircle(
-      center,
-      innerRadius,
-      Paint()
-        ..color = strokeColor.withValues(alpha: 0.85)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
+    final tp = TextPainter(
+      text: TextSpan(
+        text: '$index',
+        style: TextStyle(
+          color: strokeColor,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
   }
 
   void _drawChevron(Canvas canvas, Offset center, double angle, Color color) {
@@ -178,19 +203,28 @@ class ArTrajectoryPainter extends CustomPainter {
     );
   }
 
-  Offset _samplePoint(List<Offset> points, double t) {
-    if (points.length == 1) return points.first;
-    final seg = t * (points.length - 1);
-    final idx = seg.floor().clamp(0, points.length - 2);
-    final frac = seg - idx;
-    return Offset.lerp(points[idx], points[idx + 1], frac)!;
+  Offset _samplePathPoint(Path path, List<Offset> points, double t) {
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return points.first;
+    final totalLength = metrics.fold<double>(0, (sum, m) => sum + m.length);
+    if (totalLength <= 0.001) return points.first;
+    var remaining = t * totalLength;
+    for (final metric in metrics) {
+      if (remaining <= metric.length) {
+        return metric.getTangentForOffset(remaining)?.position ?? points.first;
+      }
+      remaining -= metric.length;
+    }
+    return points.last;
   }
 
   @override
   bool shouldRepaint(covariant ArTrajectoryPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.highlightWarning != highlightWarning ||
+        oldDelegate.curved != curved ||
         oldDelegate.palette.isHighContrast != palette.isHighContrast ||
+        oldDelegate.palette.isDark != palette.isDark ||
         oldDelegate.trajectoryPoints != trajectoryPoints;
   }
 }

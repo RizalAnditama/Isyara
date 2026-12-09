@@ -65,6 +65,55 @@ class PengaturanAksesibilitasScreen extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.brightness_6_rounded,
+                                      color: p.secondary,
+                                      size: 24,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        'Tema Tampilan',
+                                        style: textTheme.titleMedium?.copyWith(
+                                          color: p.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final mode in const [
+                                      (id: 'system', label: 'Otomatis'),
+                                      (id: 'light', label: 'Terang'),
+                                      (id: 'dark', label: 'Gelap'),
+                                    ])
+                                      _TextScaleButton(
+                                        label: mode.label,
+                                        selected: settings.themeMode == mode.id,
+                                        onTap: () => appState.updateSettings(
+                                          settings.copyWith(themeMode: mode.id),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Divider(height: 2, thickness: 2, color: p.outline),
                           _SwitchSettingRow(
                             icon: Icons.contrast_rounded,
                             iconColor: p.secondary,
@@ -182,6 +231,43 @@ class PengaturanAksesibilitasScreen extends StatelessWidget {
                               feelSound.setConductiveEq(val);
                             },
                           ),
+                          Divider(height: 2, thickness: 2, color: p.outline),
+                          InkWell(
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              '/camera-calibration',
+                              arguments: true,
+                            ),
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 64),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.cameraswitch_rounded,
+                                    color: p.primary,
+                                    size: 24,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'Kalibrasi Tangan Kanan/Kiri',
+                                      style: textTheme.titleMedium?.copyWith(
+                                        color: p.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: p.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -294,7 +380,6 @@ class _TextScaleButton extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(14),

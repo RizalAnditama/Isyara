@@ -257,6 +257,81 @@ class _LessonPeragaanGerakanScreenState
                         ],
                       ),
                     ),
+                    const SizedBox(height: 16),
+
+                    // Step-by-Step Sign Guide
+                    IsyaraCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'LANGKAH GERAKAN',
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: p.secondary,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          ...() {
+                            final stepsList = word.steps.isNotEmpty
+                                ? word.steps
+                                : [word.description];
+                            return List.generate(stepsList.length, (i) {
+                              final stepText = stepsList[i];
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: i < stepsList.length - 1 ? 10 : 0,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      width: 26,
+                                      height: 26,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: p.primaryContainer,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: p.primaryBright,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '${i + 1}',
+                                        style: TextStyle(
+                                          fontFamily: 'Nunito',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                          color: p.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        stepText,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: p.onSurface,
+                                              fontWeight: FontWeight.w700,
+                                              height: 1.35,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            });
+                          }(),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

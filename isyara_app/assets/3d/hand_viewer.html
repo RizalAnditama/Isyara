@@ -26,7 +26,7 @@
   <script src="GLTFLoader.js"></script>
   <script>
     (function () {
-      let scene, camera, renderer;
+      let scene, camera, renderer, bustMat;
       let browL, browR, headGroup, torsoGroup;
       let handRRoot = null, handLRoot = null;
       let bonesR = {}, bonesL = {};
@@ -38,6 +38,7 @@
         playing: true,
         loop: true,
         highContrast: false,
+        darkMode: false,
         viewAngle: 'front', // 'front' | 'side45'
       };
 
@@ -419,48 +420,65 @@
         return { a: last, b: last, t: 0 };
       }
 
+      function applyThemePalette() {
+        if (!scene) return;
+        const bgHex = state.highContrast
+            ? 0x0e141b
+            : (state.darkMode ? 0x16232d : 0xdce7f3);
+        scene.background = new THREE.Color(bgHex);
+        if (bustMat) {
+          bustMat.color.setHex(
+            state.highContrast
+                ? 0x2c3b4c
+                : (state.darkMode ? 0x455a6e : 0x8ea4ba)
+          );
+        }
+      }
+
       function initScene() {
         scene = new THREE.Scene();
         const w = Math.max(1, window.innerWidth);
         const h = Math.max(1, window.innerHeight);
         camera = new THREE.PerspectiveCamera(40, w / h, 0.02, 10);
-        camera.position.set(0, 0.14, 0.56);
-        camera.lookAt(0, 0.12, 0);
+        camera.position.set(0, 0.14, 0.72);
+        camera.lookAt(0, 0.13, 0);
 
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
         renderer.setSize(w, h);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.94;
         document.body.appendChild(renderer.domElement);
 
-        // Soft 3-point studio lighting
-        const hemi = new THREE.HemisphereLight(0xffffff, 0xd8e6f2, 0.90);
+        // Calibrated 3-point studio lighting (prevents skin/bust highlight washout)
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x9ab0c7, 0.55);
         scene.add(hemi);
 
-        const keyLight = new THREE.DirectionalLight(0xfff7ed, 0.95);
+        const keyLight = new THREE.DirectionalLight(0xfff4e6, 0.85);
         keyLight.position.set(0.6, 0.9, 1.0);
         scene.add(keyLight);
 
-        const fillLight = new THREE.DirectionalLight(0xdaf0ff, 0.50);
+        const fillLight = new THREE.DirectionalLight(0xcbe8ff, 0.35);
         fillLight.position.set(-0.7, 0.4, 0.6);
         scene.add(fillLight);
 
-        const rimLight = new THREE.DirectionalLight(0xffffff, 0.42);
+        const rimLight = new THREE.DirectionalLight(0xffffff, 0.38);
         rimLight.position.set(0.0, 0.6, -0.8);
         scene.add(rimLight);
 
         buildStudioBust();
+        applyThemePalette();
         window.addEventListener('resize', onResize);
         requestAnimationFrame(animate);
       }
 
       function buildStudioBust() {
-        const bustMat = new THREE.MeshStandardMaterial({
-          color: 0xe6edf5,
-          roughness: 0.72,
-          metalness: 0.02,
-          transparent: true,
-          opacity: 0.72,
+        bustMat = new THREE.MeshStandardMaterial({
+          color: 0x8ea4ba,
+          roughness: 0.68,
+          metalness: 0.04,
+          transparent: false,
         });
 
         torsoGroup = new THREE.Group();
@@ -528,11 +546,11 @@
         root.add(gltfScene);
 
         const bones = {};
-        const skinColor = 0xf1bfa0;
+        const skinColor = 0xda9b74;
         const handMat = new THREE.MeshStandardMaterial({
           color: skinColor,
-          roughness: 0.46,
-          metalness: 0.04,
+          roughness: 0.52,
+          metalness: 0.03,
           skinning: true,
           side: THREE.DoubleSide,
         });
@@ -551,7 +569,7 @@
         const cuff = new THREE.Mesh(
           new THREE.TorusGeometry(0.025, 0.0045, 10, 22),
           new THREE.MeshStandardMaterial({
-            color: isLeft ? 0x1cb0f6 : 0x58cc02,
+            color: isLeft ? 0x0088cc : 0x46a302,
             roughness: 0.35,
           })
         );
@@ -608,7 +626,10 @@
         if (typeof cfg.playing === 'boolean') state.playing = cfg.playing;
         if (typeof cfg.loop === 'boolean') state.loop = cfg.loop;
         if (typeof cfg.highContrast === 'boolean') state.highContrast = cfg.highContrast;
+        if (typeof cfg.darkMode === 'boolean') state.darkMode = cfg.darkMode;
         if (cfg.viewAngle) state.viewAngle = cfg.viewAngle;
+
+        applyThemePalette();
 
         if (wordChanged) {
           progress = 0.0;
@@ -626,13 +647,13 @@
 
       function updateCameraPose() {
         const isSide = state.viewAngle === 'side45';
-        const tx = isSide ? 0.30 : 0.0;
-        const ty = isSide ? 0.18 : 0.14;
-        const tz = isSide ? 0.48 : 0.56;
+        const tx = isSide ? 0.36 : 0.0;
+        const ty = isSide ? 0.20 : 0.14;
+        const tz = isSide ? 0.62 : 0.72;
         camera.position.x += (tx - camera.position.x) * 0.12;
         camera.position.y += (ty - camera.position.y) * 0.12;
         camera.position.z += (tz - camera.position.z) * 0.12;
-        camera.lookAt(0, 0.12, 0);
+        camera.lookAt(0, 0.13, 0);
       }
 
       function animate(now) {

@@ -1,4 +1,4 @@
-"""Train lightweight Bi-GRU BISINDO sequence classifier and export pure-builtin TFLite.
+"""Train Multi-Scale Conv1D + Residual Bi-GRU BISINDO classifier & export pure TFLite.
 
 Output:
 - isyara_app/assets/models/bisindo_model.tflite  (Input: [1, 30, 144], Output: [1, 20])
@@ -18,15 +18,24 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 MODELS_OUT = ROOT / "isyara_app" / "assets" / "models"
 
 
-def build_model(num_classes: int) -> tf.keras.Model:
-    inputs = tf.keras.Input(batch_shape=(1, 30, 144), name="landmarks_seq")
-    x = tf.keras.layers.Bidirectional(
-        tf.keras.layers.GRU(48, return_sequences=True, unroll=True)
-    )(inputs)
-    x = tf.keras.layers.Dropout(0.25)(x)
-    x = tf.keras.layers.GRU(32, unroll=True)(x)
-    x = tf.keras.layers.Dense(64, activation="relu")(x)
-    outputs = tf.keras.layers.Dense(num_classes, activation="softmax", name="probs")(x)
+def build_architecture(inputs: tf.keras.Input, num_classes: int) -> tf.keras.Model:
+    # Multi-scale temporal feature extractors (k=3 fast flicks, k=5 smooth arcs)
+    c3 = tf.keras.layers.Conv1D(48, kernel_size=3, padding="same", activation="relu")(inputs)
+    c5 = tf.keras.layers.Conv1D(48, kernel_size=5, padding="same", activation="relu")(inputs)
+    merged = tf.keras.layers.Concatenate()([c3, c5])
+    normed = tf.keras.layers.LayerNormalization()(merged)
+
+    seq_gru = tf.keras.layers.Bidirectional(
+        tf.keras.layers.GRU(64, return_sequences=True, unroll=True)
+    )(normed)
+    proj = tf.keras.layers.Dense(128)(normed)
+    res = tf.keras.layers.Add()([seq_gru, proj])
+    res = tf.keras.layers.Dropout(0.28)(res)
+
+    tail = tf.keras.layers.GRU(48, unroll=True)(res)
+    head = tf.keras.layers.Dense(96, activation="relu")(tail)
+    head = tf.keras.layers.Dropout(0.20)(head)
+    outputs = tf.keras.layers.Dense(num_classes, activation="softmax", name="probs")(head)
     return tf.keras.Model(inputs=inputs, outputs=outputs)
 
 
@@ -38,29 +47,28 @@ def main() -> int:
     x_train, x_val = x[:split], x[split:]
     y_train, y_val = y[:split], y[split:]
 
-    # Train with batch_size=1 or train with dynamic batch then copy weights to batch=1 export model
     train_inputs = tf.keras.Input(shape=(30, 144), name="landmarks_seq")
-    tx = tf.keras.layers.Bidirectional(
-        tf.keras.layers.GRU(48, return_sequences=True, unroll=True)
-    )(train_inputs)
-    tx = tf.keras.layers.Dropout(0.25)(tx)
-    tx = tf.keras.layers.GRU(32, unroll=True)(tx)
-    tx = tf.keras.layers.Dense(64, activation="relu")(tx)
-    train_outputs = tf.keras.layers.Dense(len(BISINDO_CLASSES), activation="softmax")(tx)
-    train_model = tf.keras.Model(inputs=train_inputs, outputs=train_outputs)
+    train_model = build_architecture(train_inputs, len(BISINDO_CLASSES))
 
     train_model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=2.5e-3),
+        optimizer=tf.keras.optimizers.Adam(learning_rate=2.0e-3),
         loss="sparse_categorical_crossentropy",
         metrics=["accuracy"],
+    )
+
+    early_stop = tf.keras.callbacks.EarlyStopping(
+        monitor="val_accuracy",
+        patience=6,
+        restore_best_weights=True,
     )
 
     train_model.fit(
         x_train,
         y_train,
         validation_data=(x_val, y_val),
-        epochs=28,
+        epochs=32,
         batch_size=32,
+        callbacks=[early_stop],
         verbose=2,
     )
 
@@ -68,7 +76,8 @@ def main() -> int:
     print(f"[TRAIN] Validation accuracy: {val_acc * 100:.2f}% (loss={val_loss:.4f})")
 
     # Transfer weights to fixed batch_size=1 unrolled model for pure TFLite builtin ops
-    export_model = build_model(len(BISINDO_CLASSES))
+    export_inputs = tf.keras.Input(batch_shape=(1, 30, 144), name="landmarks_seq")
+    export_model = build_architecture(export_inputs, len(BISINDO_CLASSES))
     export_model.set_weights(train_model.get_weights())
 
     converter = tf.lite.TFLiteConverter.from_keras_model(export_model)
@@ -90,7 +99,7 @@ def main() -> int:
     out_det = interpreter.get_output_details()[0]
 
     correct = 0
-    total = min(50, len(x_val))
+    total = min(80, len(x_val))
     for i in range(total):
         sample = np.expand_dims(x_val[i], axis=0).astype(np.float32)
         interpreter.set_tensor(in_det["index"], sample)

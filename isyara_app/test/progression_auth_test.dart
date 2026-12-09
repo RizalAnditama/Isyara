@@ -397,5 +397,93 @@ void main() {
       // ASCII 'glTF' header = [0x67, 0x6C, 0x54, 0x46]
       expect(bytes.sublist(0, 4), [0x67, 0x6C, 0x54, 0x46]);
     });
+
+    test('System theme palette, register-to-login fallback, swapHandedness & Duolingo queue work',
+        () async {
+      // 1. Dark & Light palettes + themeMode setting
+      expect(IsyaraPalette.dark.isDark, isTrue);
+      expect(IsyaraPalette.light.isDark, isFalse);
+
+      final storage = LocalStorageService();
+      final appState = AppState(storage: storage);
+      await appState.init();
+
+      // 2. Register user A, logout, then register again with same username + right/wrong password
+      final err1 = await appState.register(
+        name: 'Rizal Tester',
+        username: 'rizaltest',
+        password: 'password123',
+      );
+      expect(err1, isNull);
+      await appState.logout();
+
+      final wrongPwErr = await appState.register(
+        name: 'Rizal Tester',
+        username: 'rizaltest',
+        password: 'wrongpassword',
+      );
+      expect(wrongPwErr, 'Akun sudah terdaftar. Kata sandi salah untuk masuk.');
+
+      final fallbackLoginErr = await appState.register(
+        name: 'Rizal Tester',
+        username: 'rizaltest',
+        password: 'password123',
+      );
+      expect(fallbackLoginErr, isNull);
+      expect(appState.isAuthenticated, isTrue);
+
+      // 3. Camera calibration swapHandedness & themeMode updates
+      await appState.updateSettings(
+        appState.settings.copyWith(
+          themeMode: 'dark',
+          swapHandedness: true,
+          cameraCalibrated: true,
+        ),
+      );
+      expect(appState.settings.themeMode, 'dark');
+      expect(appState.settings.swapHandedness, isTrue);
+      expect(appState.settings.cameraCalibrated, isTrue);
+
+      // 4. Duolingo spaced-review practice queue (2x target attempts + prior mastered signs up to 10)
+      final haloQueue =
+          appState.buildPracticeSessionQueue(BisindoCurriculum.findById('halo'));
+      expect(haloQueue.length, 2);
+      expect(haloQueue.every((q) => q.word.id == 'halo' && !q.isReview), isTrue);
+
+      await appState.completeLesson('halo', 15);
+      await appState.completeLesson('terima_kasih', 15);
+      await appState.completeLesson('maaf', 15);
+      await appState.completeLesson('permisi', 15);
+      await appState.completeLesson('saya', 15);
+
+      final temanQueue =
+          appState.buildPracticeSessionQueue(BisindoCurriculum.findById('teman'));
+      expect(temanQueue[0].word.id, 'teman');
+      expect(temanQueue[1].word.id, 'teman');
+      expect(temanQueue.length, 7);
+      expect(temanQueue.skip(2).any((q) => q.word.id == 'halo' && q.isReview), isTrue);
+
+      for (final w in BisindoCurriculum.allWords.take(12)) {
+        await appState.completeLesson(w.id, 15);
+      }
+      final cappedQueue =
+          appState.buildPracticeSessionQueue(BisindoCurriculum.findById('pasar'));
+      expect(cappedQueue.length, 10);
+
+      // 5. ArTrajectoryPainter supports curved & straight accessible paths cleanly
+      const curvedPainter = ArTrajectoryPainter(
+        trajectoryPoints: [Offset(0.2, 0.4), Offset(0.5, 0.3), Offset(0.8, 0.5)],
+        progress: 0.5,
+        palette: IsyaraPalette.dark,
+        curved: true,
+      );
+      const straightPainter = ArTrajectoryPainter(
+        trajectoryPoints: [Offset(0.2, 0.4), Offset(0.8, 0.5)],
+        progress: 0.5,
+        palette: IsyaraPalette.light,
+        curved: false,
+      );
+      expect(curvedPainter.shouldRepaint(straightPainter), isTrue);
+    });
   });
 }

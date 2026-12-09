@@ -65,12 +65,23 @@ class IsyaraApp extends StatelessWidget {
       child: Consumer<AppState>(
         builder: (context, state, _) {
           final settings = state.settings;
+          final resolvedMode = settings.highContrast
+              ? ThemeMode.dark
+              : switch (settings.themeMode) {
+                  'light' => ThemeMode.light,
+                  'dark' => ThemeMode.dark,
+                  _ => ThemeMode.system,
+                };
           return MaterialApp(
             title: 'Isyara',
             debugShowCheckedModeBanner: false,
             theme: settings.highContrast
                 ? IsyaraTheme.highContrast()
                 : IsyaraTheme.light(),
+            darkTheme: settings.highContrast
+                ? IsyaraTheme.highContrast()
+                : IsyaraTheme.dark(),
+            themeMode: resolvedMode,
             initialRoute: state.needsProfileCompletion
                 ? '/complete-profile'
                 : (state.isAuthenticated ? '/' : '/auth'),
