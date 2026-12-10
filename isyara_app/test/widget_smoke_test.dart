@@ -26,6 +26,7 @@ import 'package:isyara_app/services/tts_service.dart';
 import 'package:isyara_app/state/app_state.dart';
 import 'package:isyara_app/theme/isyara_theme.dart';
 import 'package:isyara_app/widgets/isyara_components.dart';
+import 'package:isyara_app/widgets/isyara_virtual_keyboard.dart';
 
 Widget _wrapWithAppProviders({
   required AppState appState,
@@ -202,6 +203,93 @@ void main() {
 
     expect(find.text('Sesi dihapus.'), findsOneWidget);
     expect(find.text('Riwayat percakapan bersih.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'ModeMejaBicaraScreen opens 180-degree rotated virtual keyboard for Petugas',
+      (tester) async {
+    final appState = AppState(storage: LocalStorageService());
+    await appState.init();
+
+    await tester.pumpWidget(
+      _wrapWithAppProviders(
+        appState: appState,
+        child: const ModeMejaBicaraScreen(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(IsyaraVirtualKeyboard), findsNothing);
+
+    final petugasFieldFinder =
+        find.widgetWithText(TextField, 'Ketik balasan petugas...');
+    final petugasField = tester.widget<TextField>(petugasFieldFinder);
+    expect(petugasField.keyboardType, TextInputType.none);
+
+    await tester.tap(petugasFieldFinder);
+    await tester.pump();
+
+    final keyboardFinder = find.byType(IsyaraVirtualKeyboard);
+    expect(keyboardFinder, findsOneWidget);
+
+    final rotatedBox = tester.widget<RotatedBox>(
+      find
+          .ancestor(
+            of: keyboardFinder,
+            matching: find.byType(RotatedBox),
+          )
+          .first,
+    );
+    expect(rotatedBox.quarterTurns, 2);
+
+    // Type "Halx", backspace -> "Hal", type "o", send -> "Halo"
+    Future<void> tapKey(String label) async {
+      await tester.tap(find.bySemanticsLabel(label));
+      await tester.pump();
+    }
+
+    await tapKey('H');
+    await tapKey('a');
+    await tapKey('l');
+    await tapKey('x');
+    await tapKey('Hapus');
+    await tapKey('o');
+
+    expect(
+      tester.widget<TextField>(petugasFieldFinder).controller?.text,
+      'Halo',
+    );
+
+    await tapKey('Kirim');
+    await tester.pumpAndSettle();
+    expect(find.text('"Halo"'), findsOneWidget);
+    expect(find.byType(IsyaraVirtualKeyboard), findsNothing);
+    expect(
+      tester.widget<TextField>(petugasFieldFinder).controller?.text,
+      isEmpty,
+    );
+
+    // Toggle symbol/number mode, then close button
+    await tester.tap(petugasFieldFinder);
+    await tester.pumpAndSettle();
+    expect(keyboardFinder, findsOneWidget);
+
+    await tapKey('Simbol dan angka');
+    expect(find.text('1'), findsOneWidget);
+
+    await tapKey('Tutup keyboard');
+    await tester.pumpAndSettle();
+    expect(keyboardFinder, findsNothing);
+
+    // Focusing Deaf user's bottom TextField dismisses Petugas virtual keyboard
+    await tester.tap(petugasFieldFinder);
+    await tester.pumpAndSettle();
+    expect(keyboardFinder, findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextField, 'Ketik pesan Anda...'));
+    await tester.pumpAndSettle();
+    expect(keyboardFinder, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('PengaturanAksesibilitasScreen toggles High Contrast Mode live',

@@ -9,6 +9,7 @@ import '../services/speech_to_text_service.dart';
 import '../services/tts_service.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
+import '../widgets/isyara_virtual_keyboard.dart';
 
 class ModeMejaBicaraScreen extends StatefulWidget {
   const ModeMejaBicaraScreen({super.key});
@@ -41,6 +42,9 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   final SpeechToTextService _stt = SpeechToTextService();
   final TextEditingController _deafInputController = TextEditingController();
   final TextEditingController _listenerInputController = TextEditingController();
+  final FocusNode _deafFocusNode = FocusNode();
+  final FocusNode _listenerFocusNode = FocusNode();
+  final ScrollController _listenerScrollController = ScrollController();
 
   StreamSubscription<SpeechTranscriptEvent>? _sttSub;
 
@@ -50,11 +54,13 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   bool _sessionWiped = false;
   bool _speakDeafMessages = true;
   bool _sttListening = false;
+  bool _showListenerKeyboard = false;
   String? _sttError;
 
   @override
   void initState() {
     super.initState();
+    _deafFocusNode.addListener(_handleDeafFocusChange);
     try {
       _tts = context.read<TtsService>();
     } catch (_) {
@@ -88,9 +94,41 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   void dispose() {
     _sttSub?.cancel();
     _stt.dispose();
+    _deafFocusNode.removeListener(_handleDeafFocusChange);
+    _deafFocusNode.dispose();
+    _listenerFocusNode.dispose();
+    _listenerScrollController.dispose();
     _deafInputController.dispose();
     _listenerInputController.dispose();
     super.dispose();
+  }
+
+  void _handleDeafFocusChange() {
+    if (_deafFocusNode.hasFocus && _showListenerKeyboard && mounted) {
+      _closeListenerKeyboard();
+    }
+  }
+
+  void _openListenerKeyboard() {
+    _deafFocusNode.unfocus();
+    SystemChannels.textInput
+        .invokeMethod<void>('TextInput.hide')
+        .catchError((_) {});
+    _listenerFocusNode.requestFocus();
+    if (!_showListenerKeyboard) {
+      setState(() => _showListenerKeyboard = true);
+    }
+  }
+
+  void _closeListenerKeyboard() {
+    _listenerFocusNode.unfocus();
+    if (_listenerScrollController.hasClients &&
+        _listenerScrollController.offset != 0) {
+      _listenerScrollController.jumpTo(0);
+    }
+    if (_showListenerKeyboard && mounted) {
+      setState(() => _showListenerKeyboard = false);
+    }
   }
 
   void _sendDeafMessage(String text, {bool clearInput = false}) {
@@ -111,16 +149,23 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
     HapticFeedback.lightImpact();
+    _listenerFocusNode.unfocus();
+    if (_listenerScrollController.hasClients &&
+        _listenerScrollController.offset != 0) {
+      _listenerScrollController.jumpTo(0);
+    }
     setState(() {
       _listenerCaption = trimmed;
       _partialSpeech = '';
       _sttError = null;
       _sessionWiped = false;
+      _showListenerKeyboard = false;
       if (clearInput) _listenerInputController.clear();
     });
   }
 
   Future<void> _toggleSpeechToText() async {
+    _closeListenerKeyboard();
     if (_sttListening) {
       await _stt.stopListening();
       if (!mounted) return;
@@ -162,6 +207,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
 
   void _wipeSession() {
     HapticFeedback.heavyImpact();
+    FocusManager.instance.primaryFocus?.unfocus();
     _tts.stop();
     _stt.stopListening();
     _deafInputController.clear();
@@ -171,6 +217,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
       _listenerCaption = '';
       _partialSpeech = '';
       _sttListening = false;
+      _showListenerKeyboard = false;
       _sttError = null;
       _sessionWiped = true;
     });
@@ -184,6 +231,8 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   }
 
   void _closeScreen() {
+    _closeListenerKeyboard();
+    FocusManager.instance.primaryFocus?.unfocus();
     _stt.stopListening();
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
@@ -198,246 +247,296 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
     final displayedCaption = _partialSpeech.isNotEmpty
         ? _partialSpeech
         : _listenerCaption;
+    final compact = _showListenerKeyboard;
 
-    return Scaffold(
-      backgroundColor: p.surface,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+    return PopScope(
+      canPop: !_showListenerKeyboard,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _showListenerKeyboard) {
+          _closeListenerKeyboard();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: p.surface,
+        body: SafeArea(
           child: Column(
             children: [
-              // Top Half: Rotated 180deg for Opposite Hearing Speaker
-              Expanded(
-                child: RotatedBox(
+              // Physical top edge keyboard rotated 180deg for Opposite Hearing Speaker
+              if (_showListenerKeyboard)
+                RotatedBox(
                   quarterTurns: 2,
-                  child: Semantics(
-                    container: true,
-                    label: 'Sisi Lawan Bicara',
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: p.surfaceContainer,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: p.outline, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: p.outline,
-                            offset: const Offset(0, 4),
-                            blurRadius: 0,
-                          ),
-                        ],
-                      ),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  'PESAN TEMAN TULI',
-                                  style: TextStyle(
-                                    fontFamily: 'Nunito',
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                    color: p.secondary,
-                                  ),
-                                ),
-                                _HeaderMicSttButton(
-                                  listening: _sttListening,
-                                  onPressed: _toggleSpeechToText,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _deafMessage.isEmpty
-                                  ? (_sessionWiped
-                                      ? 'Sesi dihapus.'
-                                      : 'Menunggu pesan Teman Tuli...')
-                                  : '"$_deafMessage"',
-                              style: TextStyle(
-                                fontFamily: 'Fredoka',
-                                fontSize: 24,
-                                height: 1.2,
-                                fontWeight: FontWeight.w700,
-                                color: _deafMessage.isEmpty
-                                    ? p.onSurfaceVariant
-                                    : p.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            _InlineComposeRow(
-                              controller: _listenerInputController,
-                              hintText: 'Ketik balasan petugas...',
-                              sendLabel: 'Kirim balasan lawan bicara',
-                              accentColor: p.secondary,
-                              onSubmit: (v) =>
-                                  _sendListenerMessage(v, clearInput: true),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: _listenerQuickChips.map((chip) {
-                                return _TactilePillChip(
-                                  label: chip.label,
-                                  onTap: () =>
-                                      _sendListenerMessage(chip.message),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ),
-                      ),
+                  child: IsyaraVirtualKeyboard(
+                    controller: _listenerInputController,
+                    focusNode: _listenerFocusNode,
+                    accentColor: p.secondary,
+                    onSubmit: () => _sendListenerMessage(
+                      _listenerInputController.text,
+                      clearInput: true,
                     ),
+                    onClose: _closeListenerKeyboard,
                   ),
                 ),
-              ),
 
-              // Center Privacy Control Bar
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    IsyaraIconButton(
-                      icon: Icons.close_rounded,
-                      semanticLabel: 'Tutup Meja Bicara',
-                      onPressed: _closeScreen,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _WipeSessionButton(onPressed: _wipeSession),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Bottom Half: Facing Deaf User
               Expanded(
-                child: Semantics(
-                  container: true,
-                  label: 'Sisi Anda',
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: p.primary, width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: p.primaryShadow,
-                          offset: const Offset(0, 4),
-                          blurRadius: 0,
-                        ),
-                      ],
-                    ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                'LIVE CAPTION PETUGAS',
-                                style: TextStyle(
-                                  fontFamily: 'Nunito',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.6,
-                                  color: p.primary,
-                                ),
-                              ),
-                              Wrap(
-                                spacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  _MiniActionIconButton(
-                                    icon: _sttListening
-                                        ? Icons.mic_rounded
-                                        : Icons.mic_none_rounded,
-                                    active: _sttListening,
-                                    activeColor: p.error,
-                                    semanticLabel: _sttListening
-                                        ? 'Hentikan transkrip suara'
-                                        : 'Aktifkan transkrip suara',
-                                    onTap: _toggleSpeechToText,
-                                  ),
-                                  _VoiceToggleIconButton(
-                                    enabled: _speakDeafMessages,
-                                    onTap: () => setState(
-                                      () => _speakDeafMessages =
-                                          !_speakDeafMessages,
-                                    ),
+                child: Padding(
+                  padding: EdgeInsets.all(compact ? 10 : 14),
+                  child: Column(
+                    children: [
+                      // Top Half: Rotated 180deg for Opposite Hearing Speaker
+                      Expanded(
+                        child: RotatedBox(
+                          quarterTurns: 2,
+                          child: Semantics(
+                            container: true,
+                            label: 'Sisi Lawan Bicara',
+                            child: Container(
+                              width: double.infinity,
+                              padding: EdgeInsets.all(compact ? 10 : 14),
+                              decoration: BoxDecoration(
+                                color: p.surfaceContainer,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: p.outline, width: 2),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: p.outline,
+                                    offset: const Offset(0, 4),
+                                    blurRadius: 0,
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
-                          if (_sttListening || _sttError != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              _sttError ?? 'Mendengarkan suara lawan bicara...',
-                              style: TextStyle(
-                                fontFamily: 'Nunito',
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color:
-                                    _sttError != null ? p.error : p.primaryBright,
+                              child: SingleChildScrollView(
+                                controller: _listenerScrollController,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Text(
+                                          'PESAN TEMAN TULI',
+                                          style: TextStyle(
+                                            fontFamily: 'Nunito',
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.6,
+                                            color: p.secondary,
+                                          ),
+                                        ),
+                                        _HeaderMicSttButton(
+                                          listening: _sttListening,
+                                          onPressed: _toggleSpeechToText,
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(height: compact ? 8 : 12),
+                                    Text(
+                                      _deafMessage.isEmpty
+                                          ? (_sessionWiped
+                                              ? 'Sesi dihapus.'
+                                              : 'Menunggu pesan Teman Tuli...')
+                                          : '"$_deafMessage"',
+                                      style: TextStyle(
+                                        fontFamily: 'Fredoka',
+                                        fontSize: compact ? 20 : 24,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w700,
+                                        color: _deafMessage.isEmpty
+                                            ? p.onSurfaceVariant
+                                            : p.onSurface,
+                                      ),
+                                    ),
+                                    SizedBox(height: compact ? 8 : 12),
+                                    _InlineComposeRow(
+                                      controller: _listenerInputController,
+                                      focusNode: _listenerFocusNode,
+                                      keyboardType: TextInputType.none,
+                                      onTap: _openListenerKeyboard,
+                                      hintText: 'Ketik balasan petugas...',
+                                      sendLabel: 'Kirim balasan lawan bicara',
+                                      accentColor: p.secondary,
+                                      onSubmit: (v) => _sendListenerMessage(
+                                        v,
+                                        clearInput: true,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: _listenerQuickChips.map((chip) {
+                                        return _TactilePillChip(
+                                          label: chip.label,
+                                          onTap: () => _sendListenerMessage(
+                                            chip.message,
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
+                          ),
+                        ),
+                      ),
+
+                      // Center Privacy Control Bar
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          vertical: compact ? 6 : 10,
+                        ),
+                        child: Row(
+                          children: [
+                            IsyaraIconButton(
+                              icon: Icons.close_rounded,
+                              semanticLabel: 'Tutup Meja Bicara',
+                              onPressed: _closeScreen,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child:
+                                  _WipeSessionButton(onPressed: _wipeSession),
+                            ),
                           ],
-                          const SizedBox(height: 10),
-                          Text(
-                            displayedCaption.isEmpty
-                                ? (_sessionWiped
-                                    ? 'Riwayat percakapan bersih.'
-                                    : 'Menunggu balasan lawan bicara...')
-                                : '"$displayedCaption"',
-                            style: TextStyle(
-                              fontFamily: 'Fredoka',
-                              fontSize: 24,
-                              height: 1.2,
-                              fontWeight: FontWeight.w700,
-                              color: displayedCaption.isEmpty
-                                  ? p.onSurfaceVariant
-                                  : p.onSurface,
+                        ),
+                      ),
+
+                      // Bottom Half: Facing Deaf User
+                      Expanded(
+                        child: Semantics(
+                          container: true,
+                          label: 'Sisi Anda',
+                          child: Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.all(compact ? 10 : 14),
+                            decoration: BoxDecoration(
+                              color: p.surface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: p.primary, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: p.primaryShadow,
+                                  offset: const Offset(0, 4),
+                                  blurRadius: 0,
+                                ),
+                              ],
+                            ),
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        'LIVE CAPTION PETUGAS',
+                                        style: TextStyle(
+                                          fontFamily: 'Nunito',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.6,
+                                          color: p.primary,
+                                        ),
+                                      ),
+                                      Wrap(
+                                        spacing: 8,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          _MiniActionIconButton(
+                                            icon: _sttListening
+                                                ? Icons.mic_rounded
+                                                : Icons.mic_none_rounded,
+                                            active: _sttListening,
+                                            activeColor: p.error,
+                                            semanticLabel: _sttListening
+                                                ? 'Hentikan transkrip suara'
+                                                : 'Aktifkan transkrip suara',
+                                            onTap: _toggleSpeechToText,
+                                          ),
+                                          _VoiceToggleIconButton(
+                                            enabled: _speakDeafMessages,
+                                            onTap: () => setState(
+                                              () => _speakDeafMessages =
+                                                  !_speakDeafMessages,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  if (_sttListening || _sttError != null) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _sttError ??
+                                          'Mendengarkan suara lawan bicara...',
+                                      style: TextStyle(
+                                        fontFamily: 'Nunito',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: _sttError != null
+                                            ? p.error
+                                            : p.primaryBright,
+                                      ),
+                                    ),
+                                  ],
+                                  SizedBox(height: compact ? 6 : 10),
+                                  Text(
+                                    displayedCaption.isEmpty
+                                        ? (_sessionWiped
+                                            ? 'Riwayat percakapan bersih.'
+                                            : 'Menunggu balasan lawan bicara...')
+                                        : '"$displayedCaption"',
+                                    style: TextStyle(
+                                      fontFamily: 'Fredoka',
+                                      fontSize: compact ? 20 : 24,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w700,
+                                      color: displayedCaption.isEmpty
+                                          ? p.onSurfaceVariant
+                                          : p.onSurface,
+                                    ),
+                                  ),
+                                  SizedBox(height: compact ? 8 : 12),
+                                  _InlineComposeRow(
+                                    controller: _deafInputController,
+                                    focusNode: _deafFocusNode,
+                                    onTap: _closeListenerKeyboard,
+                                    hintText: 'Ketik pesan Anda...',
+                                    sendLabel: 'Kirim pesan Anda',
+                                    accentColor: p.primary,
+                                    onSubmit: (v) =>
+                                        _sendDeafMessage(v, clearInput: true),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: _deafQuickChips.map((chip) {
+                                      return _TactilePillChip(
+                                        label: chip.label,
+                                        isPrimary: chip.primary,
+                                        onTap: () =>
+                                            _sendDeafMessage(chip.message),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          _InlineComposeRow(
-                            controller: _deafInputController,
-                            hintText: 'Ketik pesan Anda...',
-                            sendLabel: 'Kirim pesan Anda',
-                            accentColor: p.primary,
-                            onSubmit: (v) =>
-                                _sendDeafMessage(v, clearInput: true),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _deafQuickChips.map((chip) {
-                              return _TactilePillChip(
-                                label: chip.label,
-                                isPrimary: chip.primary,
-                                onTap: () => _sendDeafMessage(chip.message),
-                              );
-                            }).toList(),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -451,6 +550,9 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
 
 class _InlineComposeRow extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode? focusNode;
+  final TextInputType? keyboardType;
+  final VoidCallback? onTap;
   final String hintText;
   final String sendLabel;
   final Color accentColor;
@@ -458,6 +560,9 @@ class _InlineComposeRow extends StatelessWidget {
 
   const _InlineComposeRow({
     required this.controller,
+    this.focusNode,
+    this.keyboardType,
+    this.onTap,
     required this.hintText,
     required this.sendLabel,
     required this.accentColor,
@@ -472,6 +577,11 @@ class _InlineComposeRow extends StatelessWidget {
         Expanded(
           child: TextField(
             controller: controller,
+            focusNode: focusNode,
+            keyboardType: keyboardType,
+            showCursor: true,
+            onTap: onTap,
+            onTapAlwaysCalled: true,
             textInputAction: TextInputAction.send,
             onSubmitted: onSubmit,
             style: TextStyle(
