@@ -1,6 +1,43 @@
+// ===============================================================
+// Assumed Data Model (Prototype Security Rules)
+// ===============================================================
+// Collection: users/{uid} (owner-only read/write, contains PII)
+//   - uid: string (required, immutable == uid)
+//   - name: string (required, <= 60)
+//   - username: string (required, <= 32, immutable once non-empty)
+//   - email: string (optional, <= 120)
+//   - authProvider: string (optional, 'email' | 'google' | 'local')
+//   - profileCompleted: bool (optional)
+//   - xp: int (required, 0..1000000)
+//   - streak: int (required, 0..36500)
+//   - completedWordIds: list (required, <= 500 items)
+//   - activePracticeDates: list (required, <= 3650 items)
+//   - signSystemId: string (optional, 2..24)
+//   - countryCode: string (optional, 2..8)
+//   - cohortTag: string (optional, <= 32)
+//   - updatedAt: timestamp (required)
+//
+// Collection: usernames/{username} (get only for uniqueness check)
+//   - uid: string (required, == auth.uid)
+//   - authEmail: string (required, 3..120)
+//   - createdAt: timestamp (required)
+//
+// Collection: leaderboard/{uid} (authenticated read, owner write, no PII)
+//   - uid: string (required, immutable == uid)
+//   - name: string (required, 1..60)
+//   - username: string (required, 3..32, immutable)
+//   - xp: int (required, 0..1000000)
+//   - streak: int (required, 0..36500)
+//   - leagueName: string (required, 'Perunggu' | 'Perak' | 'Emas')
+//   - signSystemId: string (optional, 2..24)
+//   - countryCode: string (optional, 2..8)
+//   - cohortTag: string (optional, <= 32)
+//   - updatedAt: timestamp (required)
+// ===============================================================
+
 rules_version = '2';
 
-// PROTOTYPE SECURITY RULES — REVIEW CAREFULLY BEFORE PRODUCTION DEPLOYMENT.
+// PROTOTYPE SECURITY RULES - REVIEW CAREFULLY BEFORE PRODUCTION DEPLOYMENT.
 // Follows Least-Privilege & No-Mixed-Content separation:
 // - users/{uid}: private learning progress, auth metadata & profile completion status (owner-only)
 // - usernames/{username}: uniqueness & username-to-auth-email lookup (get only, no list scraping)
@@ -38,6 +75,9 @@ service cloud.firestore {
                'streak',
                'completedWordIds',
                'activePracticeDates',
+               'signSystemId',
+               'countryCode',
+               'cohortTag',
                'updatedAt',
              ]) &&
              data.uid == uid &&
@@ -48,6 +88,9 @@ service cloud.firestore {
              (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
              (!('authProvider' in data) || data.authProvider in ['email', 'google', 'local']) &&
              (!('profileCompleted' in data) || data.profileCompleted is bool) &&
+             (!('signSystemId' in data) || (data.signSystemId is string && data.signSystemId.size() >= 2 && data.signSystemId.size() <= 24)) &&
+             (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 8)) &&
+             (!('cohortTag' in data) || (data.cohortTag is string && data.cohortTag.size() <= 32)) &&
              data.xp is int &&
              data.xp >= 0 &&
              data.xp <= 1000000 &&
@@ -89,6 +132,9 @@ service cloud.firestore {
                'xp',
                'streak',
                'leagueName',
+               'signSystemId',
+               'countryCode',
+               'cohortTag',
                'updatedAt',
              ]) &&
              data.uid == uid &&
@@ -98,6 +144,9 @@ service cloud.firestore {
              data.username is string &&
              data.username.size() >= 3 &&
              data.username.size() <= 32 &&
+             (!('signSystemId' in data) || (data.signSystemId is string && data.signSystemId.size() >= 2 && data.signSystemId.size() <= 24)) &&
+             (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 8)) &&
+             (!('cohortTag' in data) || (data.cohortTag is string && data.cohortTag.size() <= 32)) &&
              data.xp is int &&
              data.xp >= 0 &&
              data.xp <= 1000000 &&

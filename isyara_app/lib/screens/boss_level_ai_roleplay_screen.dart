@@ -56,10 +56,19 @@ class _BossLevelAiRoleplayScreenState
         .steps[_stepIndex.clamp(0, widget.scenario.steps.length - 1)];
   }
 
+  String get _activeSignSystemId {
+    try {
+      return context.read<AppState>().settings.signSystemId;
+    } catch (_) {
+      return 'bisindo';
+    }
+  }
+
   BisindoWord get _expectedWord {
+    final sysId = _activeSignSystemId;
     final step = _currentStep;
-    if (step == null) return BisindoCurriculum.allWords.first;
-    return BisindoCurriculum.findById(step.expectedWordId);
+    if (step == null) return SignSystemCatalog.wordsFor(sysId).first;
+    return SignSystemCatalog.findById(step.expectedWordId, signSystemId: sysId);
   }
 
   @override
@@ -452,7 +461,7 @@ class _BossLevelAiRoleplayScreenState
                         const SizedBox(height: 2),
                         Text(
                           isRetry
-                              ? 'Belum tepat — ${_feedback!.diagnosticHint}'
+                              ? 'Belum tepat: ${_feedback!.diagnosticHint}'
                               : _feedback!.diagnosticHint,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

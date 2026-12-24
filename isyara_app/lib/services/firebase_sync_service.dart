@@ -42,6 +42,9 @@ class CloudLeaderboardMember {
   final int xp;
   final int streak;
   final String leagueName;
+  final String signSystemId;
+  final String countryCode;
+  final String cohortTag;
 
   const CloudLeaderboardMember({
     required this.uid,
@@ -50,6 +53,9 @@ class CloudLeaderboardMember {
     required this.xp,
     required this.streak,
     required this.leagueName,
+    this.signSystemId = '',
+    this.countryCode = '',
+    this.cohortTag = '',
   });
 
   factory CloudLeaderboardMember.fromFirestore(DocumentSnapshot doc) {
@@ -61,6 +67,9 @@ class CloudLeaderboardMember {
       xp: (data['xp'] as num?)?.toInt() ?? 0,
       streak: (data['streak'] as num?)?.toInt() ?? 0,
       leagueName: (data['leagueName'] as String? ?? 'Perunggu').trim(),
+      signSystemId: (data['signSystemId'] as String? ?? '').trim(),
+      countryCode: (data['countryCode'] as String? ?? '').trim(),
+      cohortTag: (data['cohortTag'] as String? ?? '').trim(),
     );
   }
 }
@@ -488,6 +497,9 @@ class FirebaseSyncService {
     required Set<String> completedWordIds,
     required Set<String> activePracticeDates,
     required String leagueName,
+    String? signSystemId,
+    String? countryCode,
+    String? cohortTag,
   }) async {
     if (!_enabled || _auth == null || _db == null) return;
     final resolvedUid = uid ?? _auth!.currentUser?.uid;
@@ -498,6 +510,9 @@ class FirebaseSyncService {
     final safeLeague = const {'Perunggu', 'Perak', 'Emas'}.contains(leagueName)
         ? leagueName
         : 'Perunggu';
+    final safeSignSystem = (signSystemId ?? '').trim().toLowerCase();
+    final safeCountry = (countryCode ?? '').trim().toUpperCase();
+    final safeCohort = (cohortTag ?? '').trim();
 
     try {
       final batch = _db!.batch();
@@ -515,6 +530,12 @@ class FirebaseSyncService {
         'streak': streak.clamp(0, 36500),
         'completedWordIds': completedWordIds.take(500).toList(),
         'activePracticeDates': activePracticeDates.take(3650).toList(),
+        if (safeSignSystem.length >= 2 && safeSignSystem.length <= 24)
+          'signSystemId': safeSignSystem,
+        if (safeCountry.length >= 2 && safeCountry.length <= 8)
+          'countryCode': safeCountry,
+        if (safeCohort.isNotEmpty && safeCohort.length <= 32)
+          'cohortTag': safeCohort,
         'updatedAt': FieldValue.serverTimestamp(),
       };
       batch.set(userRef, userPayload, SetOptions(merge: true));
@@ -530,6 +551,12 @@ class FirebaseSyncService {
             'xp': xp.clamp(0, 1000000),
             'streak': streak.clamp(0, 36500),
             'leagueName': safeLeague,
+            if (safeSignSystem.length >= 2 && safeSignSystem.length <= 24)
+              'signSystemId': safeSignSystem,
+            if (safeCountry.length >= 2 && safeCountry.length <= 8)
+              'countryCode': safeCountry,
+            if (safeCohort.isNotEmpty && safeCohort.length <= 32)
+              'cohortTag': safeCohort,
             'updatedAt': FieldValue.serverTimestamp(),
           },
           SetOptions(merge: true),
@@ -542,12 +569,23 @@ class FirebaseSyncService {
     }
   }
 
-  Stream<List<CloudLeaderboardMember>> watchLeaderboard({int limit = 25}) {
+  Stream<List<CloudLeaderboardMember>> watchLeaderboard({
+    int limit = 25,
+    String? signSystemId,
+    String? cohortTag,
+  }) {
     if (!_enabled || _db == null || _auth?.currentUser == null) {
       return Stream.value(const []);
     }
-    return _db!
-        .collection('leaderboard')
+    Query<Map<String, dynamic>> query = _db!.collection('leaderboard');
+    final cleanSys = signSystemId?.trim().toLowerCase() ?? '';
+    final cleanCohort = cohortTag?.trim() ?? '';
+    if (cleanSys.isNotEmpty) {
+      query = query.where('signSystemId', isEqualTo: cleanSys);
+    } else if (cleanCohort.isNotEmpty) {
+      query = query.where('cohortTag', isEqualTo: cleanCohort);
+    }
+    return query
         .orderBy('xp', descending: true)
         .limit(limit)
         .snapshots()

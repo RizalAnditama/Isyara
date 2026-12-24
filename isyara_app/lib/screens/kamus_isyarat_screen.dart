@@ -53,7 +53,9 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
     }
 
     if (_selectedCategory != _KamusCategory.dialekku) {
-      for (final word in BisindoCurriculum.allWords) {
+      final sysId = appState.settings.signSystemId;
+      final localeCode = appState.settings.appLocaleCode;
+      for (final word in SignSystemCatalog.wordsFor(sysId)) {
         final matchesCat = switch (_selectedCategory) {
           _KamusCategory.semua => true,
           _KamusCategory.sapaan => word.category == WordCategory.sapaan,
@@ -63,8 +65,10 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
         };
         if (!matchesCat) continue;
 
+        final locLabel = word.labelForLocale(localeCode).toLowerCase();
         final matchesQuery = q.isEmpty ||
             word.label.toLowerCase().contains(q) ||
+            locLabel.contains(q) ||
             word.gloss.toLowerCase().contains(q);
         if (matchesQuery) {
           final isMastered = appState.isWordCompleted(word.id);
@@ -280,6 +284,7 @@ class _KamusIsyaratScreenState extends State<KamusIsyaratScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Fredoka',
+              fontFamilyFallback: const ['Nunito'],
               fontSize: 20,
               fontWeight: FontWeight.w700,
               color: p.onSurface,
@@ -520,11 +525,12 @@ class _BisindoWordCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              word.label,
+              word.labelForLocale(context.read<AppState>().settings.appLocaleCode),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Fredoka',
+                fontFamilyFallback: const ['Nunito'],
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: titleColor,
@@ -572,6 +578,7 @@ class _CustomDialectCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Fredoka',
+                fontFamilyFallback: const ['Nunito'],
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: p.onSurface,

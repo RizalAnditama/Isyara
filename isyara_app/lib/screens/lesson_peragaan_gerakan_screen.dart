@@ -204,6 +204,8 @@ class _LessonPeragaanGerakanScreenState
                               child: HumanSignVideoPlayer(
                                 word: word,
                                 height: 250,
+                                speed: _speed,
+                                loop: _loop,
                               ),
                             )
                           else ...[

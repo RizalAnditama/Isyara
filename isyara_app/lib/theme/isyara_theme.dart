@@ -241,62 +241,81 @@ class IsyaraPalette extends ThemeExtension<IsyaraPalette> {
 }
 
 class IsyaraTheme {
-  static TextTheme _buildTextTheme(Color primaryText, Color secondaryText) {
+  static const List<String> _displayFallback = ['Nunito'];
+  static const List<String> _bodyFallback = ['Nunito'];
+
+  static TextTheme _buildTextTheme(
+    Color primaryText,
+    Color secondaryText, {
+    bool tallScript = false,
+  }) {
+    final displayHeight = tallScript ? 1.38 : 1.2;
+    final headlineHeight = tallScript ? 1.40 : 1.25;
+    final bodyHeight = tallScript ? 1.55 : 1.45;
+    final labelHeight = tallScript ? 1.38 : 1.15;
+
     return TextTheme(
       displaySmall: TextStyle(
         fontFamily: 'Fredoka',
+        fontFamilyFallback: _displayFallback,
         fontSize: 28,
-        height: 1.2,
+        height: displayHeight,
         fontWeight: FontWeight.w700,
         color: primaryText,
       ),
       headlineSmall: TextStyle(
         fontFamily: 'Fredoka',
+        fontFamilyFallback: _displayFallback,
         fontSize: 22,
-        height: 1.25,
+        height: headlineHeight,
         fontWeight: FontWeight.w700,
         color: primaryText,
       ),
       titleMedium: TextStyle(
         fontFamily: 'Nunito',
+        fontFamilyFallback: _bodyFallback,
         fontSize: 18,
-        height: 1.3,
+        height: tallScript ? 1.45 : 1.3,
         fontWeight: FontWeight.w800,
         color: primaryText,
       ),
       bodyLarge: TextStyle(
         fontFamily: 'Nunito',
+        fontFamilyFallback: _bodyFallback,
         fontSize: 17,
-        height: 1.45,
+        height: bodyHeight,
         fontWeight: FontWeight.w700,
         color: primaryText,
       ),
       bodyMedium: TextStyle(
         fontFamily: 'Nunito',
+        fontFamilyFallback: _bodyFallback,
         fontSize: 15,
-        height: 1.45,
+        height: bodyHeight,
         fontWeight: FontWeight.w600,
         color: secondaryText,
       ),
       labelLarge: TextStyle(
         fontFamily: 'Nunito',
+        fontFamilyFallback: _bodyFallback,
         fontSize: 15,
-        height: 1.15,
+        height: labelHeight,
         letterSpacing: 0.8,
         fontWeight: FontWeight.w800,
         color: primaryText,
       ),
       labelSmall: TextStyle(
         fontFamily: 'Nunito',
+        fontFamilyFallback: _bodyFallback,
         fontSize: 13,
-        height: 1.35,
+        height: tallScript ? 1.45 : 1.35,
         fontWeight: FontWeight.w700,
         color: primaryText,
       ),
     );
   }
 
-  static ThemeData light() {
+  static ThemeData light({bool tallScript = false}) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -312,15 +331,17 @@ class IsyaraTheme {
         onSurface: IsyaraColors.eelBlack,
       ),
       fontFamily: 'Nunito',
+      fontFamilyFallback: _bodyFallback,
       textTheme: _buildTextTheme(
         IsyaraColors.eelBlack,
         IsyaraColors.wolfGray,
+        tallScript: tallScript,
       ),
       extensions: const [IsyaraPalette.light],
     );
   }
 
-  static ThemeData dark() {
+  static ThemeData dark({bool tallScript = false}) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -336,15 +357,17 @@ class IsyaraTheme {
         onSurface: Color(0xFFF1F7FB),
       ),
       fontFamily: 'Nunito',
+      fontFamilyFallback: _bodyFallback,
       textTheme: _buildTextTheme(
         const Color(0xFFF1F7FB),
         IsyaraColors.darkTextVariant,
+        tallScript: tallScript,
       ),
       extensions: const [IsyaraPalette.dark],
     );
   }
 
-  static ThemeData highContrast() {
+  static ThemeData highContrast({bool tallScript = false}) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -360,9 +383,11 @@ class IsyaraTheme {
         onSurface: Colors.white,
       ),
       fontFamily: 'Nunito',
+      fontFamilyFallback: _bodyFallback,
       textTheme: _buildTextTheme(
         Colors.white,
         IsyaraColors.hcTextVariant,
+        tallScript: tallScript,
       ),
       extensions: const [IsyaraPalette.highContrast],
     );

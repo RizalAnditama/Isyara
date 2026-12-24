@@ -8,17 +8,33 @@ class SpeechTranscriptEvent {
   final bool isFinal;
   final bool? isListeningStatus;
   final String? errorMessage;
+  final int? errorCode;
 
   const SpeechTranscriptEvent({
     this.text = '',
     this.isFinal = false,
     this.isListeningStatus,
     this.errorMessage,
+    this.errorCode,
+  });
+
+  bool get isOfflinePackUnavailable => errorCode == 12 || errorCode == 13;
+}
+
+class SpeechLocaleSupport {
+  final bool onDeviceAvailable;
+  final bool localeSupportedOffline;
+  final bool downloadSupported;
+
+  const SpeechLocaleSupport({
+    this.onDeviceAvailable = false,
+    this.localeSupportedOffline = false,
+    this.downloadSupported = false,
   });
 }
 
-/// Native Android Indonesian Speech-to-Text service (`isyara/speech` & `isyara/speech_events`).
-/// Processes audio in RAM without writing recordings to disk.
+/// Native Android multi-locale Speech-to-Text service (`isyara/speech` & `isyara/speech_events`).
+/// Supports `EXTRA_PREFER_OFFLINE`, API 31/33 offline probing, and zero raw audio disk storage.
 class SpeechToTextService {
   static const MethodChannel _channel = MethodChannel('isyara/speech');
   static const EventChannel _eventsChannel = EventChannel('isyara/speech_events');
@@ -38,6 +54,35 @@ class SpeechToTextService {
     try {
       final avail = await _channel.invokeMethod<bool>('isAvailable');
       return avail == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<SpeechLocaleSupport> checkLocaleSupport(String locale) async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'checkLocaleSupport',
+        {'locale': locale},
+      );
+      if (raw == null) return const SpeechLocaleSupport();
+      return SpeechLocaleSupport(
+        onDeviceAvailable: raw['onDeviceAvailable'] == true,
+        localeSupportedOffline: raw['localeSupportedOffline'] == true,
+        downloadSupported: raw['downloadSupported'] == true,
+      );
+    } catch (_) {
+      return const SpeechLocaleSupport();
+    }
+  }
+
+  Future<bool> triggerModelDownload(String locale) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'triggerModelDownload',
+        {'locale': locale},
+      );
+      return ok == true;
     } catch (_) {
       return false;
     }
@@ -71,7 +116,8 @@ class SpeechToTextService {
                 _controller.add(SpeechTranscriptEvent(text: txt, isFinal: true));
               }
             case 'error':
-              final msg = map['message']?.toString() ?? 'Speech-to-Text bermasalah';
+              final msg = map['message']?.toString() ?? 'Speech-to-Text error';
+              final code = (map['code'] as num?)?.toInt();
               _lastError = msg;
               _isListening = false;
               if (!_controller.isClosed) {
@@ -79,6 +125,7 @@ class SpeechToTextService {
                   SpeechTranscriptEvent(
                     isListeningStatus: false,
                     errorMessage: msg,
+                    errorCode: code,
                   ),
                 );
               }
@@ -105,6 +152,7 @@ class SpeechToTextService {
   Future<bool> startListening({
     String locale = 'id-ID',
     bool continuous = true,
+    bool preferOffline = true,
   }) async {
     _ensureSubscribed();
     _lastError = null;
@@ -112,6 +160,7 @@ class SpeechToTextService {
       final started = await _channel.invokeMethod<bool>('startListening', {
         'locale': locale,
         'continuous': continuous,
+        'preferOffline': preferOffline,
       });
       _isListening = started == true;
       if (!_controller.isClosed) {

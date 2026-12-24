@@ -8,6 +8,7 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 import 'package:vibration/vibration.dart';
 
 import '../models/feelsound_models.dart';
+import 'wearable_alert_relay.dart';
 
 class _AudioIsolatePacket {
   final List<double> pcmNormalized;
@@ -301,12 +302,14 @@ class FeelSoundService {
   bool _isProcessingAudio = false;
   bool _hasAmplitudeControl = false;
   bool _hapticEnabled = true;
+  bool _pocketBoostEnabled = false;
   bool _conductiveEqEnabled = false;
   bool _ambientTactileMode = false;
   String _tactileFocusMode = 'Semua Suara';
   double _tactileSensitivity = 0.70;
   String _beatStyle = 'Pop';
   String? _lastAudioError;
+  WearableAlertRelay _wearableRelay = const Phase2WearableRelayStub();
 
   final Set<SoundAlertCategory> _enabledCategories = {
     SoundAlertCategory.sirenAlarm,
@@ -324,6 +327,8 @@ class FeelSoundService {
   int _lastHapticMs = 0;
   int _ignoreMicUntilMs = 0;
   int _lastAlertMs = 0;
+  int _yamnetHangoverUntilMs = 0;
+  bool _lastYamnetGatedRun = false;
   double _noiseFloor = 0.08;
   bool _hasNoiseFloorInit = false;
   double _prevRmsEnergy = 0.0;
@@ -345,6 +350,7 @@ class FeelSoundService {
   bool get canDrawOverlays => _canDrawOverlays;
   bool get isYamnetLoaded => _isYamnetLoaded;
   bool get hasAmplitudeControl => _hasAmplitudeControl;
+  bool get isPocketBoostEnabled => _pocketBoostEnabled;
   bool get isConductiveEqEnabled => _conductiveEqEnabled;
   bool get isAmbientTactileMode => _ambientTactileMode;
   String get tactileFocusMode => _tactileFocusMode;
@@ -362,6 +368,18 @@ class FeelSoundService {
 
   @visibleForTesting
   double get currentNoiseFloor => _noiseFloor;
+
+  @visibleForTesting
+  bool get lastYamnetGatedRun => _lastYamnetGatedRun;
+
+  void attachWearableRelay(WearableAlertRelay relay) {
+    _wearableRelay = relay;
+  }
+
+  void setPocketBoostEnabled(bool enabled) {
+    _pocketBoostEnabled = enabled;
+    unawaited(_syncNativeServiceConfig());
+  }
 
   bool isCategoryEnabled(SoundAlertCategory category) =>
       _enabledCategories.contains(category);
@@ -494,6 +512,7 @@ class FeelSoundService {
       'radarEnabled': _radarActive,
       'ambientTactileEnabled': _ambientTactileMode,
       'hapticEnabled': _hapticEnabled,
+      'pocketBoostEnabled': _pocketBoostEnabled,
       'tactileFocusMode': _tactileFocusMode,
       'tactileSensitivity': _tactileSensitivity,
       'enabledCategories': _enabledCategories.map((c) => c.index).toList(),
@@ -668,24 +687,41 @@ class FeelSoundService {
     try {
       switch (category) {
         case SoundAlertCategory.vehicleHorn:
-          await playPattern([0, 120, 80, 120], [0, 255, 0, 255]);
+          if (_pocketBoostEnabled) {
+            await playPattern([0, 380, 90, 380], [0, 255, 0, 255]);
+          } else {
+            await playPattern([0, 120, 80, 120], [0, 255, 0, 255]);
+          }
         case SoundAlertCategory.sirenAlarm:
-          await playPattern(
-            [0, 240, 90, 240, 90, 240],
-            [0, 255, 0, 255, 0, 255],
-          );
+          if (_pocketBoostEnabled) {
+            await playPattern(
+              [0, 480, 110, 480, 110, 480],
+              [0, 255, 0, 255, 0, 255],
+            );
+          } else {
+            await playPattern(
+              [0, 240, 90, 240, 90, 240],
+              [0, 255, 0, 255, 0, 255],
+            );
+          }
         case SoundAlertCategory.doorbellKnock:
-          await playPattern([0, 65, 65, 65, 65, 65], [0, 185, 0, 185, 0, 185]);
+          if (_pocketBoostEnabled) {
+            await playPattern([0, 350, 90, 180], [0, 255, 0, 230]);
+          } else {
+            await playPattern([0, 65, 65, 65, 65, 65], [0, 185, 0, 185, 0, 185]);
+          }
         case SoundAlertCategory.voiceCall:
+          final dur = _pocketBoostEnabled ? 360 : 140;
+          final amp = _pocketBoostEnabled ? 255 : 200;
           _lastHapticMs = nowMs;
-          _ignoreMicUntilMs = nowMs + 140 + 75;
+          _ignoreMicUntilMs = nowMs + dur + 90;
           try {
             await _audioControlChannel.invokeMethod('vibrateEffect', {
-              'durationMs': 140,
-              'amplitude': 200,
+              'durationMs': dur,
+              'amplitude': amp,
             });
           } catch (_) {
-            await Vibration.vibrate(duration: 140, amplitude: 200);
+            await Vibration.vibrate(duration: dur, amplitude: amp);
           }
         case SoundAlertCategory.music:
           await _triggerMusicPulse(0.75, nowMs: nowMs);
@@ -850,23 +886,33 @@ class FeelSoundService {
       final inBlankout = nowMs < _ignoreMicUntilMs;
 
       _AudioIsolateOutput out;
+      final fftPre = FeelSoundFftAnalyzer.analyze(pcm);
+      final gateFloor = (_noiseFloor * 1.25 + 0.03).clamp(0.05, 0.30);
+      final hasAudioEnergy =
+          fftPre.rmsEnergy > gateFloor || fftPre.subBassEnergy > 0.12;
+      if (hasAudioEnergy && !inBlankout) {
+        _yamnetHangoverUntilMs = nowMs + 1000;
+      }
+      final withinHangover = nowMs <= _yamnetHangoverUntilMs;
+      final shouldRunYamnet =
+          (_chunkCounter % 4) == 0 && !inBlankout && (hasAudioEnergy || withinHangover);
+      _lastYamnetGatedRun = shouldRunYamnet;
+
       final sendPort = _isolateSendPort;
-      if (sendPort == null) {
-        final fft = FeelSoundFftAnalyzer.analyze(pcm);
+      if (sendPort == null || !shouldRunYamnet) {
         out = _AudioIsolateOutput(
           topClassIndex: 0,
           topScore: 0.0,
           categoryScores: const [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
           categoryBestIndices: const [-1, -1, -1, -1, -1, -1],
-          subBassEnergy: fft.subBassEnergy,
-          rmsEnergy: fft.rmsEnergy,
-          bandEnergies: fft.bandEnergies,
-          isBeatOnset: fft.isBeatOnset,
+          subBassEnergy: fftPre.subBassEnergy,
+          rmsEnergy: fftPre.rmsEnergy,
+          bandEnergies: fftPre.bandEnergies,
+          isBeatOnset: fftPre.isBeatOnset,
         );
       } else {
-        final runYamnet = (_chunkCounter % 4) == 0;
         final reply = ReceivePort();
-        sendPort.send(_AudioIsolatePacket(pcm, runYamnet, reply.sendPort));
+        sendPort.send(_AudioIsolatePacket(pcm, true, reply.sendPort));
         out = await reply.first as _AudioIsolateOutput;
         reply.close();
       }
@@ -1036,6 +1082,7 @@ class FeelSoundService {
       _voiceStreak = 0;
       final ev = _buildEventForCategory(bestCat, bestRawLabel, bestScore);
       _eventController.add(ev);
+      unawaited(_wearableRelay.sendAlert(ev));
       try {
         await _audioControlChannel.invokeMethod('flashScreenOverlay', {
           'title': ev.title,

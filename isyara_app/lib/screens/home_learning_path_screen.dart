@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/bisindo_curriculum.dart';
 import '../models/bisindo_word.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
@@ -116,7 +115,8 @@ class _HomeLearningPathScreenState extends State<HomeLearningPathScreen> {
   }
 
   void _jumpToUnit(int unitIndex, AppState appState) {
-    if (unitIndex >= 0 && unitIndex < BisindoCurriculum.units.length) {
+    final units = appState.activeUnits;
+    if (unitIndex >= 0 && unitIndex < units.length) {
       if (appState.isUnitUnlocked(unitIndex)) {
         appState.selectUnit(unitIndex);
       }
@@ -135,7 +135,7 @@ class _HomeLearningPathScreenState extends State<HomeLearningPathScreen> {
 
   void _showUnitListSheet(BuildContext context, AppState appState) {
     HapticFeedback.selectionClick();
-    final units = BisindoCurriculum.units;
+    final units = appState.activeUnits;
 
     showModalBottomSheet<void>(
       context: context,
@@ -185,7 +185,7 @@ class _HomeLearningPathScreenState extends State<HomeLearningPathScreen> {
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
-    final units = BisindoCurriculum.units;
+    final units = appState.activeUnits;
     final stickyUnit =
         units[_visibleUnitIndex.clamp(0, units.length - 1)];
 
@@ -342,6 +342,7 @@ class _UnitDividerRow extends StatelessWidget {
                 'Unit ${unit.number} • ${unit.title}',
                 style: TextStyle(
                   fontFamily: 'Fredoka',
+                  fontFamilyFallback: const ['Nunito'],
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: unlocked ? p.onSurface : p.onSurfaceVariant,
@@ -439,6 +440,7 @@ class _UnitBannerCard extends StatelessWidget {
                         unit.title,
                         style: TextStyle(
                           fontFamily: 'Fredoka',
+                          fontFamilyFallback: const ['Nunito'],
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           color: bannerFg,

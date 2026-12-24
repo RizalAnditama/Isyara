@@ -4,16 +4,20 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 /**
  * Native Android SpeechRecognizer bridge for Mode Meja Bicara live captioning.
@@ -23,11 +27,13 @@ class IsyaraSpeechBridge(private val context: Context) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val checkExecutor = Executors.newSingleThreadExecutor()
     private var eventSink: EventChannel.EventSink? = null
     private var recognizer: SpeechRecognizer? = null
     private var shouldKeepListening = false
     private var continuousMode = true
     private var activeLocale = "id-ID"
+    private var preferOfflineMode = true
     private var consecutiveHardErrors = 0
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
@@ -44,10 +50,19 @@ class IsyaraSpeechBridge(private val context: Context) :
                 val avail = SpeechRecognizer.isRecognitionAvailable(context)
                 result.success(avail)
             }
+            "checkLocaleSupport" -> {
+                val locale = call.argument<String>("locale") ?: "id-ID"
+                checkLocaleSupport(locale, result)
+            }
+            "triggerModelDownload" -> {
+                val locale = call.argument<String>("locale") ?: "id-ID"
+                triggerModelDownload(locale, result)
+            }
             "startListening" -> {
                 val locale = call.argument<String>("locale") ?: "id-ID"
                 val continuous = call.argument<Boolean>("continuous") ?: true
-                start(locale, continuous, result)
+                val preferOffline = call.argument<Boolean>("preferOffline") ?: true
+                start(locale, continuous, preferOffline, result)
             }
             "stopListening" -> {
                 stop()
@@ -55,6 +70,82 @@ class IsyaraSpeechBridge(private val context: Context) :
             }
             else -> result.notImplemented()
         }
+    }
+
+    private fun checkLocaleSupport(locale: String, result: MethodChannel.Result) {
+        val onDeviceAvail = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onDeviceAvail) {
+            try {
+                val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                }
+                sr.checkRecognitionSupport(
+                    intent,
+                    checkExecutor,
+                    object : RecognitionSupportCallback {
+                        override fun onSupportResult(recognitionSupport: RecognitionSupport) {
+                            val installed = recognitionSupport.installedOnDeviceLanguages
+                            val supported = recognitionSupport.supportedOnDeviceLanguages
+                            val hasLocale = installed.any { it.equals(locale, ignoreCase = true) }
+                            val canDownload = supported.any { it.equals(locale, ignoreCase = true) }
+                            mainHandler.post {
+                                try { sr.destroy() } catch (_: Throwable) {}
+                                result.success(
+                                    mapOf(
+                                        "onDeviceAvailable" to true,
+                                        "localeSupportedOffline" to hasLocale,
+                                        "downloadSupported" to canDownload
+                                    )
+                                )
+                            }
+                        }
+
+                        override fun onError(error: Int) {
+                            mainHandler.post {
+                                try { sr.destroy() } catch (_: Throwable) {}
+                                result.success(
+                                    mapOf(
+                                        "onDeviceAvailable" to true,
+                                        "localeSupportedOffline" to false,
+                                        "downloadSupported" to false
+                                    )
+                                )
+                            }
+                        }
+                    }
+                )
+                return
+            } catch (_: Throwable) {
+            }
+        }
+        result.success(
+            mapOf(
+                "onDeviceAvailable" to onDeviceAvail,
+                "localeSupportedOffline" to false,
+                "downloadSupported" to false
+            )
+        )
+    }
+
+    private fun triggerModelDownload(locale: String, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        ) {
+            try {
+                val sr = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                }
+                sr.triggerModelDownload(intent)
+                sr.destroy()
+                result.success(true)
+                return
+            } catch (_: Throwable) {
+            }
+        }
+        result.success(false)
     }
 
     private fun hasMicPermission(): Boolean {
@@ -70,7 +161,12 @@ class IsyaraSpeechBridge(private val context: Context) :
         }
     }
 
-    private fun start(locale: String, continuous: Boolean, result: MethodChannel.Result) {
+    private fun start(
+        locale: String,
+        continuous: Boolean,
+        preferOffline: Boolean,
+        result: MethodChannel.Result
+    ) {
         if (!hasMicPermission()) {
             emitEvent(
                 mapOf(
@@ -97,6 +193,7 @@ class IsyaraSpeechBridge(private val context: Context) :
         mainHandler.post {
             activeLocale = locale
             continuousMode = continuous
+            preferOfflineMode = preferOffline
             shouldKeepListening = true
             consecutiveHardErrors = 0
             startSingleSession()
@@ -202,6 +299,7 @@ class IsyaraSpeechBridge(private val context: Context) :
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                 )
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, activeLocale)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOfflineMode)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
@@ -240,13 +338,17 @@ class IsyaraSpeechBridge(private val context: Context) :
 
     private fun errorMessageFor(code: Int): String {
         return when (code) {
-            SpeechRecognizer.ERROR_AUDIO -> "Kesalahan audio mikrofon"
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Izin mikrofon ditolak"
+            SpeechRecognizer.ERROR_AUDIO -> "Microphone audio error"
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission denied"
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+                "Offline speech locale ($activeLocale) not supported on this device"
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                "Offline speech pack ($activeLocale) is not downloaded yet"
             SpeechRecognizer.ERROR_NETWORK,
             SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                "Butuh koneksi atau paket bahasa offline Google"
-            SpeechRecognizer.ERROR_SERVER -> "Layanan Speech-to-Text bermasalah"
-            else -> "Speech-to-Text berhenti ($code)"
+                "Network or offline Google speech pack required"
+            SpeechRecognizer.ERROR_SERVER -> "Speech-to-Text service error"
+            else -> "Speech-to-Text stopped ($code)"
         }
     }
 }

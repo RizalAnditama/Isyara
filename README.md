@@ -1,103 +1,91 @@
-# Isyara — On-Device BISINDO Learning, Two-Way Sign Bridge & FeelSound
+# Isyara: On-Device ASEAN & ASL Sign Learning, Two-Way Bridge & FeelSound
 
-> **AI4SDGs Lab Indonesia 2026 — Kelompok 24** *(UNDP × Tencent Foundation × InfraDigital Foundation)*  
-> **Tema Prioritas:** Disability Inclusion (SDG 10, SDG 4, SDG 11) • **Lokasi Sasaran:** DKI Jakarta & Jawa Barat
+> **AI4SDGs Lab Indonesia 2026 (UNDP APAC Expansion) | Kelompok 24** *(UNDP x Tencent Foundation x InfraDigital Foundation)*  
+> **Priority Theme:** Disability Inclusion (SDG 10, SDG 4, SDG 11, SDG 17) • **Locations:** DKI Jakarta & West Java (On-Ground Anchor) + ASEAN & Global ASL (Online Co-Validation)
 
-**Isyara** adalah aplikasi mobile lintas platform berbasis **Flutter** yang menjalankan seluruh pipeline kecerdasan buatan secara **100% luring di perangkat (*on-device* & *offline-first*)** dengan prinsip privasi **Zero-Raw-Data Storage** untuk memecah hambatan komunikasi dan keselamatan ruang publik bagi **Teman Tuli**, **pengguna kurang dengar tipe konduktif**, dan **masyarakat dengar**.
-
----
-
-## Fitur Utama MVP
-
-1. **Mode Belajar Gamified BISINDO + AR Trajectory + AI Roleplay**
-   - Kurikulum bertahap **20 kata/frasa dinamis BISINDO** dalam 3 Unit (*Sapaan Dasar*, *Keluarga & Identitas*, *Layanan Publik*) lengkap dengan poin XP, streak harian, kontrol kecepatan peragaan (`0.5x / 0.75x / 1.0x`), dan **Kartu Darurat Tuli** (*Deaf Emergency Passport*) offline.
-   - **AR Trajectory Ribbon Overlay** (`CustomPainter`) + **AI Corrective Coach** di atas pratinjau kamera depan untuk memandu arah gerakan tangan pemula.
-   - **Boss Level AI Roleplay** untuk simulasi percakapan beruntun di Loket KRL, Kelas Inklusif, dan Loket Puskesmas.
-
-2. **Jembatan Komunikasi Dua Arah + NMM + Two-Way Gloss Rewriter**
-   - **Sign-to-Text/Speech** & **Text-to-Sign** dengan pembacaan **Non-Manual Markers (NMM)** (ekspresi alis & gerak kepala untuk menandai kalimat *Tanya (?)* dan *Negasi (X)*).
-   - **Two-Way BISINDO Gloss ↔ Natural Indonesian Rewriter** (< 5 ms offline) yang merapikan struktur *Topic-Comment* BISINDO menjadi Bahasa Indonesia alami (dan menyederhanakan imbuhan/kata sambung ke urutan gloss BISINDO).
-
-3. **Mode Meja Bicara 180° & Kamus Dialek Pribadi (Few-Shot FastDTW)**
-   - **Meja Bicara 180°:** Antarmuka *split-screen* berlawanan arah untuk percakapan tatap muka di loket tanpa saling mengoper HP, dilengkapi tombol **Akhiri & Hapus Sesi** (*Instant Privacy Wipe*).
-   - **Kamus Dialek Pribadi:** Rekam 1–3 contoh gerakan dialek lokal (Jakarta, Bekasi, Bandung) atau isyarat nama pribadi secara instan di perangkat menggunakan **FastDTW** (`O(N)` Sakoe-Chiba) + ekspor JSON koordinat skeleton anonim (tanpa video wajah) untuk verifikasi komunitas Tuli.
-
-4. **FeelSound (Radar Suara Sekitar, Musik Taktil, & Conductive EQ Non-Medis)**
-   - **Radar Suara Bahaya & Panggilan:** Menggunakan model pralatih `yamnet.tflite` (521 kelas AudioSet) untuk mendeteksi sirine, klakson, bel pintu/ketukan, dan panggilan suara → memicu kilatan layar kontras tinggi dan pola getaran semantik LRA/ERM.
-   - **Musik Taktil (20–250 Hz):** Isolasi sub-bass via Radix-2 FFT 1024-titik di Dart `Isolate` + equalizer 7-band & getaran ber-*throttle* (`>= 60 ms`).
-   - **Conductive EQ (1.000–3.000 Hz):** Penguat vokal Biquad opsional bagi pengguna kurang dengar konduktif yang memakai headset konduksi tulang / earpiece. *(Catatan Non-Medis: Alat bantu komunikasi & sensorik non-medis, bukan pengganti alat bantu dengar klinis atau diagnosis audiolog, dan tidak memulihkan pendengaran pada tuli sensorineural berat.)*
+**Isyara** is an offline-first Flutter Android application that runs vision, linguistic, and audio AI models strictly **on-device** under **Zero-Raw-Data Storage** principles for Deaf communities (*Teman Tuli*), conductive hard-of-hearing users, and hearing society. Users configure **App Locale** (`id-ID`, `en-US`, `ms-MY` complete; `fil-PH`, `th-TH`, `vi-VN`, `km-KH`, `my-MM` foundational) independently from **Sign System** (`BISINDO`, `ASL`, `BIM` end-to-end; additional ASEAN packs via `manifest.json` v1.0).
 
 ---
 
-## Arsitektur AI On-Device & Privasi
+## Core Modules
 
-| Komponen | Teknologi / Model | Lokasi / Detail |
+1. **Gamified Learning + Unified 3D Avatar + Zero-YouTube Offline Video**
+   - 20 core `conceptId`s across 3 thematic units (*Basic Greetings*, *Family & Identity*, *Campus & Public Services*) with XP, daily streaks, `0.5x / 0.75x / 1.0x` playback speeds, **AR Trajectory Ribbon**, **AI Coach**, and **Boss AI Roleplay**.
+   - Pairs the `2.93 MB` rigged 3D GLB avatar (`xbot_avatar.glb`, receiving `(signSystemId, conceptId)` IK keyframes via `setSignConfig`) with build-time Remotion H.265/VP9 local clips (`video_player`, zero YouTube embeds) and instant 3D fallback when unshot.
+
+2. **Two-Way Bridge + Non-Manual Markers (NMM) + `conceptId` Gloss Rewriter**
+   - Sign-to-Text/Speech and Text-to-Sign translation reading MediaPipe eyebrow/head NMMs (`?` / `X`), routing through canonical `conceptId`s in `GlossRewriterService` (`id-ID`, `en-US`, `ms-MY` templates) with offline-checked `TtsService` and `EXTRA_PREFER_OFFLINE` `SpeechRecognizer` (`IsyaraSpeechBridge.kt`).
+
+3. **180-Degree Talk Table & Personal Dialect Dictionary (`FastDTW` 144-Dim)**
+   - **Talk Table 180°:** Dual-facing split screen with localized quick chips and one-tap **Clear Session**.
+   - **Personal Dialect Dictionary:** Record 1-3 takes tagged by `signSystemId` and `communityTag` (SQLite v2), matched via `144`-dim `Hands + Upper Pose` `FastDTW`, with `isyara-skeleton-pack-v2` zero-video/face JSON export & import for remote ASEAN Deaf partner co-curation.
+
+4. **FeelSound (Energy-Gated Radar, Pocket Boost & Conductive EQ)**
+   - **Audio Radar & Pocket Boost:** `yamnet.tflite` (521 AudioSet classes) gated behind lightweight RMS/sub-bass energy thresholds (+ 1s hangover) triggers screen flashes, semantic haptics, and `350-500 ms` **Pocket Boost** bursts (`USAGE_ACCESSIBILITY`), plus a `WearableAlertRelay` interface stubbed for Phase 2 BLE/Wear OS wrist alerts.
+   - **Tactile Music (20-250 Hz) & Conductive EQ (1,000-3,000 Hz):** 1024-pt Radix-2 FFT + non-medical Biquad vocal equalizer *(non-medical communication aid only; not a clinical hearing-aid substitute)*.
+
+---
+
+## On-Device AI & Pack Architecture
+
+| Component | Technology / Spec | Location / Details |
 | :--- | :--- | :--- |
-| **Ekstraksi Landmark (RAM-Only)** | MediaPipe Tasks Vision `0.10.14` (`hand_landmarker.task`, `face_landmarker.task`, `pose_landmarker_lite.task`) | `isyara_app/android/.../IsyaraVisionBridge.kt` |
-| **Klasifikasi Gerakan Dinamis** | Bi-GRU TFLite (`bisindo_model.tflite`, 391 KB, input `[1, 30, 144]` → output `[1, 20]`, pure builtin ops) di Dart `Isolate` | `isyara_app/assets/models/bisindo_model.tflite` |
-| **Few-Shot Dialek Kustom** | Wrist-centered & middle-MCP normalized FastDTW + `sqflite` lokal | `isyara_app/lib/services/fast_dtw_engine.dart` |
-| **Tata Bahasa Dua Arah** | Slot-template & POS reordering engine | `isyara_app/lib/services/gloss_rewriter_service.dart` |
-| **Audio Radar & Sub-Bass FFT** | `yamnet.tflite` (`[15600]` → `[1, 521]`) + 1024-pt FFT + Biquad EQ + `VibrationEffect` LRA/ERM | `isyara_app/lib/services/feelsound_service.dart` & `IsyaraAudioBridge.kt` |
-
-- **Zero-Raw-Data Storage:** Frame kamera dan cuplikan PCM 16 kHz mono hanya diproses di RAM lalu dibuang. Tidak ada gambar wajah, video, maupun rekaman suara yang ditulis ke penyimpanan permanen atau dikirim ke server.
-- **Aksesibilitas LNOB:** Light Mode + **High Contrast Mode (`#0B0F14`)**, *text scaling* `100%–150%`, **Adaptive Pace** (jendela 45 frame), umpan balik visual ikon + teks (bebas ketergantungan warna/audio), tombol tactile minimal `48×48 dp`, dan font lokal `Fredoka` + `Nunito`.
+| **Thermal-Protected Vision** | MediaPipe Tasks (`hand`, `pose`, `face`) + `PowerManager` `20 -> 12 -> 8 FPS` Governor + `Delegate.GPU`/CPU fallback | `isyara_app/android/.../IsyaraVisionBridge.kt` |
+| **Dynamic Sign Classifiers** | Swappable `[1, 30, 144]` Conv1D + Residual Bi-GRU `.tflite` packs (`BISINDO`, `ASL`, `BIM`; `asl-signs` `CC BY 4.0` pre-trained) | `isyara_app/assets/packs/<signSystemId>/` & `ml_pipeline/` |
+| **Few-Shot Dialects & Packs** | `144`-dim `FastDtwEngine` (126-dim fallback) + `SignPackManager` (`manifest.json` v1.0 SHA-256 staging) | `isyara_app/lib/services/` |
+| **Two-Way Grammar** | Canonical `conceptId` slot-template & morphological rewriter (`id`, `en`, `ms` + ASEAN fallback) | `isyara_app/lib/services/gloss_rewriter_service.dart` |
+| **Offline Video Build** | Build-time Remotion + `ffmpeg` H.265/VP9 clip standardization (`480x480`) | `video_pipeline/` |
+| **FeelSound DSP & Haptics** | RMS/sub-bass gated `yamnet.tflite` + 1024-pt FFT + `Pocket Boost` + `WearableAlertRelay` stub | `isyara_app/lib/services/feelsound_service.dart` |
 
 ---
 
-## Struktur Repositori
+## Repository Layout
 
 ```text
 .
-├── isyara_app/                             # Aplikasi Flutter MVP (Android, minSdk 24, compileSdk 36)
-│   ├── lib/                                # Theme, models, 20-word curriculum, services, Dart Isolates, 12 screens
-│   ├── android/app/src/main/kotlin/        # Native MediaPipe Vision & Audio/EQ/Haptic bridges
-│   ├── assets/                             # bisindo_model.tflite, yamnet.tflite, labels, & offline fonts
-│   └── test/                               # Unit & widget smoke tests (13/13 passing)
-├── ml_pipeline/                            # Skrip unduh model, preparasi dataset BISINDO, & training Bi-GRU TFLite
-├── isyara-design-system/                   # Design System WCAG 2.2 AA/AAA + tokens.json + Flutter theme acuan
-├── stitch_minimalist_duolingo_style_app/   # 12 prototipe HTML Google Stitch acuan
-├── research-strategi-superapp/             # Dokumen riset arsitektur, haptic, konduksi tulang, & diferensiasi
-├── projects/isyara_pitch_deck_ppt169_20261203/ # Pitch deck PPTX & SVG visual final
-├── PRD_IsyaraAI_Kelompok24.md              # Product Requirements Document (nama produk final: Isyara)
-└── PROPOSAL INOVASI AI4SDGs LAB 2026.docx # Proposal Inovasi Kelompok 24
+├── isyara_app/                          # Flutter Android app (minSdk 24, compileSdk 36)
+├── ml_pipeline/                         # CC BY 4.0 dataset prep (asl-signs, FSL-105) & TFLite training
+├── video_pipeline/                      # Build-time Remotion + ffmpeg offline sign clip pipeline
+├── isyara-design-system/                # WCAG 2.2 AA/AAA Design System + tokens.json
+├── GLOSSARY.md                          # Canonical domain vocabulary (App Locale, Sign System, Dialect, Manually Coded System)
+├── Isyara_Innovation_Proposal_AI4SDGs_Lab_2026_EN.docx
+└── Isyara_Innovation_Proposal_AI4SDGs_Lab_2026_EN.pdf
 ```
 
 ---
 
-## Cara Menjalankan & Membangun
+## Build & Run
 
-### 1. Aplikasi Flutter (`isyara_app/`)
-
-Prasyarat: **Flutter 3.50+ (Dart 3.14+)**, **Android SDK (API 36)**, dan **NDK**.
-
+### 1. Flutter App (`isyara_app/`)
 ```bash
 cd isyara_app
 flutter pub get
+flutter gen-l10n
 flutter analyze
 flutter test
 flutter build apk --debug
 ```
 
-Output APK tersedia di `isyara_app/build/app/outputs/flutter-apk/app-debug.apk` (atau unduh langsung dari halaman **[GitHub Releases](../../releases)**).
-
-### 2. Pipeline ML Python (`ml_pipeline/`)
-
+### 2. ML Pipeline (`ml_pipeline/`)
 ```bash
 cd ml_pipeline
 python -m venv .venv
-# Aktifkan .venv lalu pasang tensorflow-cpu, numpy, requests
-python download_models.py          # Mengunduh yamnet.tflite & MediaPipe .task models
-python prepare_wl_bisindo.py       # Menyiapkan dataset (gunakan --videos-dir <folder> untuk video WL-BISINDO)
-python train_bisindo_model.py      # Melatih Bi-GRU & mengekspor bisindo_model.tflite + labels.txt
+python download_models.py
+python train_bisindo_model.py
 ```
 
-> **Catatan Dataset MVP:** `bisindo_model.tflite` bawaan MVP dilatih pada 20 kelas lintasan kerangka BISINDO (1.600 sampel dengan *mirroring* kanan/kidal & variasi kecepatan; **95,42% akurasi validasi**, 48/50 sampel terverifikasi di TFLite). Untuk kalibrasi dengan rekaman video penutur asli `WL-BISINDO` / `BISINDO-12`, gunakan `--videos-dir` pada `prepare_wl_bisindo.py` lalu latih ulang.
+### 3. Build-Time Video Pipeline (`video_pipeline/`)
+```bash
+cd video_pipeline
+npm install
+npm run build:manifest
+```
 
 ---
 
-## Tim Kelompok 24 — AI4SDGs Lab Indonesia 2026
+## Team Kelompok 24 (AI4SDGs Lab 2026)
 
-- **Muhammad Rizal Anditama Nugraha** — Tech & AI Engineering
-- **Muhamad Ainnul Yaqien** — Problem & Innovation Design
-- **Debian Ambri Leslia** — Impact, Inclusivity & Roadmap
+- **Muhammad Rizal Anditama Nugraha** (Tech & AI Engineering)
+- **Muhamad Ainnul Yaqien** (Problem & Innovation Design)
+- **Debian Ambri Leslia** (Impact, Inclusivity & Roadmap)
 - **Mentor:** Yopi Henderiansah

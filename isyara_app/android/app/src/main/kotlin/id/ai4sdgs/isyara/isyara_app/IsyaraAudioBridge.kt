@@ -210,6 +210,9 @@ class IsyaraAudioBridge(private val context: Context) :
         call.argument<Boolean>("hapticEnabled")?.let {
             IsyaraFeelSoundService.hapticEnabled = it
         }
+        call.argument<Boolean>("pocketBoostEnabled")?.let {
+            IsyaraFeelSoundService.pocketBoostEnabled = it
+        }
         call.argument<String>("tactileFocusMode")?.let {
             IsyaraFeelSoundService.tactileFocusMode = it
         }

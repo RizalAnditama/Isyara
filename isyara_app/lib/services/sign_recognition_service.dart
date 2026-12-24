@@ -12,6 +12,7 @@ import '../models/bisindo_handshape.dart';
 import '../models/bisindo_word.dart';
 import '../models/recognition_models.dart';
 import 'fast_dtw_engine.dart';
+import 'sign_pack_manager.dart';
 
 class _InferenceRequest {
   final List<List<double>> frames30;
@@ -100,15 +101,18 @@ class SignRecognitionService {
   static const MethodChannel _visionChannel = MethodChannel('isyara/vision');
   static const int _modelWindowFrames = 30;
   static const int _featureDim = 144;
-  static const Set<String> _holdFriendlyWords = {'saya', 'ibu', 'ayah'};
-  static const Set<String> _forwardPushWords = {'terima_kasih', 'berangkat'};
 
   final FastDtwEngine _fastDtw = const FastDtwEngine();
 
   bool _initialized = false;
   bool _nativeBridgeReady = false;
   bool _isModelLoaded = false;
+  bool _isFastDtwOnly = false;
   bool _busyProcessingFrame = false;
+
+  String _activeSignSystemId = 'bisindo';
+  SignPackManager? _packManager;
+  List<CustomDialectEntry> _packSeedTemplates = const [];
 
   Isolate? _isolate;
   SendPort? _isolateSendPort;
@@ -151,7 +155,28 @@ class SignRecognitionService {
   bool get isNativeVisionReady => _nativeBridgeReady;
   int get bufferedFrameCount => _frameBuffer.length;
   int get lastLatencyMs => _lastLatencyMs;
+  String get activeSignSystemId => _activeSignSystemId;
+  bool get isFastDtwOnly => _isFastDtwOnly;
   int get targetWindowSize => _adaptivePace ? 22 : 16;
+
+  void attachPackManager(SignPackManager packManager) {
+    _packManager = packManager;
+  }
+
+  Future<void> setActiveSignSystem(
+    String signSystemId, {
+    SignPackManager? packManager,
+  }) async {
+    final normalized = signSystemId.trim().toLowerCase();
+    if (packManager != null) _packManager = packManager;
+    if (normalized.isEmpty) return;
+    if (_activeSignSystemId == normalized && _initialized) return;
+    _activeSignSystemId = normalized;
+    clearBuffer();
+    if (_initialized) {
+      await _loadActivePackModel();
+    }
+  }
 
   void updateConfig({
     required bool adaptivePace,
@@ -186,35 +211,7 @@ class SignRecognitionService {
     if (_initialized) return;
     _initialized = true;
 
-    try {
-      final rawLabels = await rootBundle.loadString('assets/models/labels.txt');
-      _labels = rawLabels
-          .split('\n')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-    } catch (e) {
-      debugPrint('labels.txt load fallback to curriculum: $e');
-      _labels = BisindoCurriculum.allWords.map((w) => w.gloss).toList();
-    }
-
-    try {
-      final byteData =
-          await rootBundle.load('assets/models/bisindo_model.tflite');
-      final modelBytes = byteData.buffer.asUint8List();
-      final readyPort = ReceivePort();
-      _isolate = await Isolate.spawn(_bisindoInferenceIsolateMain, {
-        'sendPort': readyPort.sendPort,
-        'modelBytes': modelBytes,
-        'numClasses': _labels.length,
-      });
-      _isolateSendPort = await readyPort.first as SendPort;
-      readyPort.close();
-      _isModelLoaded = true;
-    } catch (e) {
-      debugPrint('bisindo_model.tflite isolate load error: $e');
-      _isModelLoaded = false;
-    }
+    await _loadActivePackModel();
 
     try {
       final ok = await _visionChannel.invokeMethod<bool>('init');
@@ -222,6 +219,84 @@ class SignRecognitionService {
     } catch (e) {
       debugPrint('Native MediaPipe vision bridge unavailable: $e');
       _nativeBridgeReady = false;
+    }
+  }
+
+  Future<void> _loadActivePackModel() async {
+    _isolateSendPort?.send('dispose');
+    _isolate?.kill(priority: Isolate.immediate);
+    _isolate = null;
+    _isolateSendPort = null;
+    _isModelLoaded = false;
+    _isFastDtwOnly = false;
+
+    final sys = _activeSignSystemId;
+    Uint8List? modelBytes;
+    List<String> labels = const [];
+    bool fastDtwOnly = false;
+
+    final pm = _packManager;
+    if (pm != null) {
+      await pm.init();
+      final assets = await pm.loadRecognitionAssets(sys);
+      modelBytes = assets.modelBytes;
+      labels = assets.labels;
+      fastDtwOnly = assets.isFastDtwOnly;
+      _packSeedTemplates = await pm.loadSeedFastDtwTemplates(sys);
+    } else {
+      try {
+        final rawLabels =
+            await rootBundle.loadString('assets/packs/$sys/labels.txt');
+        labels = rawLabels
+            .split('\n')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        final byteData =
+            await rootBundle.load('assets/packs/$sys/model.tflite');
+        modelBytes = byteData.buffer.asUint8List();
+      } catch (_) {
+        if (sys == 'bisindo') {
+          try {
+            final rawLabels =
+                await rootBundle.loadString('assets/models/labels.txt');
+            labels = rawLabels
+                .split('\n')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+            final byteData =
+                await rootBundle.load('assets/models/bisindo_model.tflite');
+            modelBytes = byteData.buffer.asUint8List();
+          } catch (e) {
+            debugPrint('Fallback bisindo model load failed: $e');
+          }
+        } else {
+          fastDtwOnly = true;
+        }
+      }
+    }
+
+    _labels = labels.isNotEmpty
+        ? labels
+        : SignSystemCatalog.wordsFor(sys).map((w) => w.gloss).toList();
+    _isFastDtwOnly = fastDtwOnly || modelBytes == null;
+
+    if (!_isFastDtwOnly && modelBytes != null) {
+      try {
+        final readyPort = ReceivePort();
+        _isolate = await Isolate.spawn(_bisindoInferenceIsolateMain, {
+          'sendPort': readyPort.sendPort,
+          'modelBytes': modelBytes,
+          'numClasses': _labels.length,
+        });
+        _isolateSendPort = await readyPort.first as SendPort;
+        readyPort.close();
+        _isModelLoaded = true;
+      } catch (e) {
+        debugPrint('SignSystem "$sys" TFLite isolate load error: $e');
+        _isModelLoaded = false;
+      }
     }
   }
 
@@ -849,7 +924,7 @@ class SignRecognitionService {
       motionEnergy,
     );
 
-    // 5. Non-Manual Markers (NMM) — only rewarded when word expects NMM
+    // 5. Non-Manual Markers (NMM): only rewarded when word expects NMM
     var nmmOk = true;
     if (target.expectedNmm == NmmMarker.question) {
       nmmOk = nmm == NmmMarker.question ||
@@ -1153,8 +1228,8 @@ class SignRecognitionService {
       }
     }
 
-    final isHoldFriendly = _holdFriendlyWords.contains(target.id);
-    final isForwardPush = _forwardPushWords.contains(target.id);
+    final isHoldFriendly = target.allowHoldGesture;
+    final isForwardPush = target.isForwardPush;
 
     // Measure Z-axis push toward camera via apparent 2D palm-scale growth
     var scaleTravel = 0.0;
@@ -1258,7 +1333,7 @@ class SignRecognitionService {
       } else if (corridorScore < 0.50) {
         hint = 'Ikuti pola arah gerakan (tidak harus persis di garis)';
       } else if (dirReversed) {
-        hint = 'Arah gerakan terbalik — ikuti urutan titik';
+        hint = 'Arah gerakan terbalik: ikuti urutan titik';
       } else {
         hint = 'Ikuti pola arah gerakan tangan sesuai contoh';
       }
@@ -1471,10 +1546,12 @@ class SignRecognitionService {
         return 'Lengkungkan jari membentuk huruf C';
       case HandPoseType.graspClose:
         return 'Kuncupkan ujung jari tangan';
+      case HandPoseType.fPinch:
+        return 'Pertemukan ujung ibu jari dan jari telunjuk';
     }
   }
 
-  /// Captures a sequence of normalized 126-dim hand frames for Few-Shot FastDTW dialect recording.
+  /// Captures a sequence of normalized 126-dim hand frames for legacy FastDTW callers.
   List<List<double>> extractRecentHandSequence126({int maxFrames = 30}) {
     final slice = _frameBuffer.length <= maxFrames
         ? _frameBuffer
@@ -1483,6 +1560,16 @@ class SignRecognitionService {
         .map((f) => FastDtwEngine.normalizeHandVector126(
               f.features144.sublist(0, math.min(126, f.features144.length)),
             ))
+        .toList();
+  }
+
+  /// Captures a sequence of normalized 144-dim (Hands + Upper Pose) frames for Few-Shot FastDTW.
+  List<List<double>> extractRecentSequence144({int maxFrames = 30}) {
+    final slice = _frameBuffer.length <= maxFrames
+        ? _frameBuffer
+        : _frameBuffer.sublist(_frameBuffer.length - maxFrames);
+    return slice
+        .map((f) => FastDtwEngine.normalizeFeatureVector144(f.features144))
         .toList();
   }
 
@@ -1520,16 +1607,18 @@ class SignRecognitionService {
     if (_frameBuffer.isEmpty) return;
 
     final nmm = _smoothedNmm();
-    final handSeq126 = _frameBuffer
-        .map((f) => FastDtwEngine.normalizeHandVector126(
-              f.features144.sublist(0, math.min(126, f.features144.length)),
-            ))
+    final seq144 = _frameBuffer
+        .map((f) => FastDtwEngine.normalizeFeatureVector144(f.features144))
         .toList();
 
-    // 1. Check Few-Shot FastDTW Custom Dialects first if motion energy is sufficient
+    // 1. Check Few-Shot FastDTW Custom Dialects (filtered by active Sign System)
     if (_customDialects.isNotEmpty &&
-        FastDtwEngine.meanMotionEnergy(handSeq126) > 0.015) {
-      final dtwMatch = _fastDtw.matchBest(handSeq126, _customDialects);
+        FastDtwEngine.meanMotionEnergy(seq144) > 0.015) {
+      final dtwMatch = _fastDtw.matchBest(
+        seq144,
+        _customDialects,
+        activeSignSystemId: _activeSignSystemId,
+      );
       if (dtwMatch != null && dtwMatch.confidence >= 0.75) {
         final result = SignRecognitionResult(
           wordLabel: dtwMatch.entry.word,
@@ -1546,7 +1635,38 @@ class SignRecognitionService {
       }
     }
 
-    // 2. Resample window (30 or 45 Adaptive Pace frames) -> exactly 30 frames for Bi-GRU
+    // 2. If active Sign System is fastdtw_only (no TFLite), match against pack seed templates
+    if (_isFastDtwOnly) {
+      if (_packSeedTemplates.isNotEmpty &&
+          FastDtwEngine.meanMotionEnergy(seq144) > 0.012) {
+        final seedMatch = _fastDtw.matchBest(
+          seq144,
+          _packSeedTemplates,
+          activeSignSystemId: _activeSignSystemId,
+        );
+        if (seedMatch != null && seedMatch.confidence >= 0.65) {
+          final matchedWord = SignSystemCatalog.findByLabelOrGloss(
+            seedMatch.entry.conceptId ?? seedMatch.entry.word,
+            signSystemId: _activeSignSystemId,
+          );
+          _resultController.add(
+            SignRecognitionResult(
+              wordLabel: matchedWord?.label ?? seedMatch.entry.word,
+              gloss: matchedWord?.gloss ?? seedMatch.entry.word.toUpperCase(),
+              confidence: seedMatch.confidence,
+              nmm: nmm,
+              source: RecognitionSource.fastDtw,
+              evaluation: SignEvaluation.correct,
+              coachFeedback:
+                  'Cocok via paket FastDTW ${seedMatch.entry.signSystemId.toUpperCase()}!',
+            ),
+          );
+        }
+      }
+      return;
+    }
+
+    // 3. Resample window (30 or 45 Adaptive Pace frames) -> exactly 30 frames for Bi-GRU
     final resampled30 =
         _resampleTo30(_frameBuffer.map((f) => f.features144).toList());
     final inf = await _runIsolateInference(resampled30);
@@ -1555,10 +1675,13 @@ class SignRecognitionService {
         (inf.classIndex >= 0 && inf.classIndex < _labels.length)
             ? _labels[inf.classIndex]
             : 'HALO';
-    final matchedWord = BisindoCurriculum.findByLabelOrGloss(predictedGloss);
+    final matchedWord = SignSystemCatalog.findByLabelOrGloss(
+      predictedGloss,
+      signSystemId: _activeSignSystemId,
+    );
     final label = matchedWord?.label ?? predictedGloss;
 
-    // 3. Evaluate against target word combining TFLite + strict biomechanical gates
+    // 4. Evaluate against target word combining TFLite + strict biomechanical gates
     final target = _targetWord;
     if (target != null) {
       final matchesTarget =
@@ -1586,9 +1709,9 @@ class SignRecognitionService {
         meanWindowAcc /= _recentFrameMetrics.length;
       }
 
-      final isHoldFriendly = _holdFriendlyWords.contains(target.id);
-      final isForwardPush = _forwardPushWords.contains(target.id);
-      final motionEnergy = FastDtwEngine.meanMotionEnergy(handSeq126);
+      final isHoldFriendly = target.allowHoldGesture;
+      final isForwardPush = target.isForwardPush;
+      final motionEnergy = FastDtwEngine.meanMotionEnergy(seq144);
       var wristTravelPrimary = 0.0;
       var wristTravelSecondary = 0.0;
       var scaleTravel = 0.0;

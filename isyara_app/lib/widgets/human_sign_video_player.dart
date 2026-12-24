@@ -1,22 +1,33 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
+import 'package:video_player/video_player.dart';
+
+import '../l10n/app_localizations.dart';
 import '../models/bisindo_word.dart';
+import '../services/sign_pack_manager.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import 'rigged_hand_3d_viewer.dart';
 
-/// Displays a real human BISINDO demonstration video (YouTube privacy-enhanced
-/// embed) as Variant B for A/B testing against the 3D humanoid avatar.
+/// Displays an offline human sign demonstration clip compressed via build-time
+/// Remotion H.265/VP9 templates (`assets/videos/<signSystemId>/<conceptId>.mp4`
+/// or unpacked downloaded pack file), with instant 3D Avatar fallback when unshot.
 class HumanSignVideoPlayer extends StatefulWidget {
-  final BisindoWord word;
+  final SignWord word;
   final double height;
+  final double speed;
+  final bool loop;
 
   const HumanSignVideoPlayer({
     super.key,
     required this.word,
     this.height = 240,
+    this.speed = 1.0,
+    this.loop = true,
   });
 
   @override
@@ -24,8 +35,9 @@ class HumanSignVideoPlayer extends StatefulWidget {
 }
 
 class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
-  WebViewController? _controller;
+  VideoPlayerController? _controller;
   bool _isLoading = true;
+  bool _clipMissing = false;
 
   @override
   void initState() {
@@ -33,84 +45,146 @@ class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
     _initController();
   }
 
-  void _initController() {
-    final videoId = widget.word.youtubeVideoId;
-    if (!RiggedHand3DViewer.isSupported ||
-        videoId == null ||
-        videoId.isEmpty) {
-      return;
-    }
-
-    final ctrl = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF16232D))
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageFinished: (_) {
-            if (mounted) {
-              setState(() => _isLoading = false);
-            }
-          },
-        ),
-      )
-      ..loadHtmlString(_buildEmbedHtml(videoId), baseUrl: 'https://www.youtube-nocookie.com');
-
-    _controller = ctrl;
-  }
-
-  String _buildEmbedHtml(String videoId) {
-    final safeId = videoId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
-    return '''
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #16232d; overflow: hidden; }
-    iframe { width: 100%; height: 100%; border: 0; }
-  </style>
-</head>
-<body>
-  <iframe
-    src="https://www.youtube-nocookie.com/embed/$safeId?playsinline=1&rel=0&modestbranding=1&loop=1&playlist=$safeId"
-    allow="autoplay; encrypted-media; picture-in-picture"
-    allowfullscreen>
-  </iframe>
-</body>
-</html>
-''';
-  }
-
   @override
   void didUpdateWidget(covariant HumanSignVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.word.youtubeVideoId != widget.word.youtubeVideoId) {
-      _isLoading = true;
-      final vid = widget.word.youtubeVideoId;
-      if (_controller != null && vid != null && vid.isNotEmpty) {
-        _controller!.loadHtmlString(
-          _buildEmbedHtml(vid),
-          baseUrl: 'https://www.youtube-nocookie.com',
-        );
-      } else {
-        _initController();
+    if (oldWidget.word.conceptId != widget.word.conceptId ||
+        oldWidget.word.signSystemId != widget.word.signSystemId ||
+        oldWidget.word.localVideoAsset != widget.word.localVideoAsset) {
+      _disposeController();
+      _initController();
+    } else if (_controller != null && _controller!.value.isInitialized) {
+      if (oldWidget.speed != widget.speed) {
+        _controller!.setPlaybackSpeed(widget.speed);
+      }
+      if (oldWidget.loop != widget.loop) {
+        _controller!.setLooping(widget.loop);
       }
     }
   }
 
+  Future<void> _initController() async {
+    if (!RiggedHand3DViewer.isSupported) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _clipMissing = true;
+        });
+      }
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _clipMissing = false;
+    });
+
+    VideoPlayerController? ctrl;
+    try {
+      // 1. Check downloaded pack directory first if available
+      SignPackManager? packManager;
+      try {
+        packManager = context.read<SignPackManager>();
+      } catch (_) {
+        packManager = null;
+      }
+      final pack = packManager?.getPack(widget.word.signSystemId);
+      if (pack != null && !pack.isBuiltIn && pack.localDirectoryPath != null) {
+        final localMp4 = File(
+          p.join(
+            pack.localDirectoryPath!,
+            'videos',
+            '${widget.word.conceptId}.mp4',
+          ),
+        );
+        if (await localMp4.exists()) {
+          ctrl = VideoPlayerController.file(localMp4);
+        }
+      }
+
+      // 2. Otherwise probe bundled Flutter asset
+      if (ctrl == null &&
+          widget.word.localVideoAsset != null &&
+          widget.word.localVideoAsset!.isNotEmpty) {
+        await rootBundle.load(widget.word.localVideoAsset!);
+        ctrl = VideoPlayerController.asset(widget.word.localVideoAsset!);
+      }
+
+      if (ctrl == null) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _clipMissing = true;
+          });
+        }
+        return;
+      }
+
+      await ctrl.initialize();
+      await ctrl.setLooping(widget.loop);
+      await ctrl.setPlaybackSpeed(widget.speed);
+      await ctrl.play();
+
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
+      setState(() {
+        _controller = ctrl;
+        _isLoading = false;
+        _clipMissing = false;
+      });
+    } catch (_) {
+      await ctrl?.dispose();
+      if (mounted) {
+        setState(() {
+          _controller = null;
+          _isLoading = false;
+          _clipMissing = true;
+        });
+      }
+    }
+  }
+
+  void _disposeController() {
+    final ctrl = _controller;
+    _controller = null;
+    ctrl?.dispose();
+  }
+
+  @override
+  void dispose() {
+    _disposeController();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = IsyaraPalette.of(context);
-    final vid = widget.word.youtubeVideoId;
+    final palette = IsyaraPalette.of(context);
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final ctrl = _controller;
 
-    if (vid == null || vid.isEmpty) {
+    if (_clipMissing || ctrl == null || !ctrl.value.isInitialized) {
+      if (_isLoading) {
+        return Container(
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: palette.surfaceContainer,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: palette.outline, width: 2),
+          ),
+          alignment: Alignment.center,
+          child: CircularProgressIndicator(color: palette.secondary),
+        );
+      }
+
       return Container(
         height: widget.height,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
-          color: p.surfaceContainer,
+          color: palette.surfaceContainer,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: p.outline, width: 2),
+          border: Border.all(color: palette.outline, width: 2),
         ),
         alignment: Alignment.center,
         child: Column(
@@ -119,21 +193,21 @@ class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
             Icon(
               Icons.videocam_off_rounded,
               size: 36,
-              color: p.onSurfaceVariant,
+              color: palette.onSurfaceVariant,
             ),
             const SizedBox(height: 10),
             Text(
-              'Video manusia BISINDO untuk "${widget.word.label}" belum tersedia',
+              '${l10n?.videoClipFallbackTitle ?? "Human sign clip not bundled"} (${widget.word.gloss})',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: p.onSurfaceVariant,
+                    color: palette.onSurfaceVariant,
                     fontWeight: FontWeight.w700,
                   ),
             ),
             const SizedBox(height: 12),
             Semantics(
               button: true,
-              label: 'Gunakan Avatar 3D',
+              label: l10n?.use3dAvatarCta ?? 'Use 3D Avatar',
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () {
@@ -151,11 +225,11 @@ class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: p.secondary,
+                    color: palette.secondary,
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: p.secondaryShadow,
+                        color: palette.secondaryShadow,
                         offset: const Offset(0, 3),
                         blurRadius: 0,
                       ),
@@ -164,15 +238,19 @@ class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.view_in_ar_rounded, size: 18, color: p.onSecondary),
+                      Icon(
+                        Icons.view_in_ar_rounded,
+                        size: 18,
+                        color: palette.onSecondary,
+                      ),
                       const SizedBox(width: 6),
                       Text(
-                        'Gunakan Avatar 3D',
+                        l10n?.use3dAvatarCta ?? 'Use 3D Avatar',
                         style: TextStyle(
                           fontFamily: 'Nunito',
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: p.onSecondary,
+                          color: palette.onSecondary,
                         ),
                       ),
                     ],
@@ -185,66 +263,17 @@ class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
       );
     }
 
-    final ctrl = _controller;
-    if (ctrl == null) {
-      // Headless widget tests / desktop fallback card
-      return Container(
-        height: widget.height,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: p.isDark ? const Color(0xFF16232D) : const Color(0xFFE7F0FA),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: p.outline, width: 2),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.play_circle_filled_rounded,
-              size: 48,
-              color: p.secondary,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Video Manusia BISINDO: ${widget.word.label}',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Fredoka',
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: p.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'ID: $vid',
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: p.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     return SizedBox(
       height: widget.height,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            WebViewWidget(controller: ctrl),
-            if (_isLoading)
-              Container(
-                color: p.surfaceContainer,
-                alignment: Alignment.center,
-                child: CircularProgressIndicator(color: p.secondary),
-              ),
-          ],
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: ctrl.value.size.width,
+            height: ctrl.value.size.height,
+            child: VideoPlayer(ctrl),
+          ),
         ),
       ),
     );

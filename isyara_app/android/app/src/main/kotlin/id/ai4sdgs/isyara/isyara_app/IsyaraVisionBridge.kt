@@ -2,8 +2,10 @@ package id.ai4sdgs.isyara.isyara_app
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -39,9 +41,23 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
     private var poseLandmarker: PoseLandmarker? = null
     private var faceLandmarker: FaceLandmarker? = null
     private var isInitialized = false
+    private var usingGpuDelegate = false
     private var frameCounter = 0
     private var emptyHandStreak = 0
     private var lastTimestampMs = 0L
+    private var lastProcessedMs = 0L
+
+    @Volatile private var currentThermalStatus = PowerManager.THERMAL_STATUS_NONE
+    @Volatile private var minFrameIntervalMs = 50L // 20 FPS default
+    private var thermalListenerRegistered = false
+    private var powerManager: PowerManager? = null
+    private val thermalListener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        PowerManager.OnThermalStatusChangedListener { status ->
+            applyThermalState(status)
+        }
+    } else {
+        null
+    }
 
     private var cachedPixels = IntArray(0)
     private var reusableBitmap: Bitmap? = null
@@ -134,6 +150,46 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         return FaceLandmarker.createFromOptions(context, opts)
     }
 
+    private fun applyThermalState(status: Int) {
+        currentThermalStatus = status
+        minFrameIntervalMs = when {
+            status >= PowerManager.THERMAL_STATUS_SEVERE -> 125L // 8 FPS
+            status == PowerManager.THERMAL_STATUS_MODERATE -> 83L // 12 FPS
+            else -> 50L // 20 FPS (NONE / LIGHT)
+        }
+        // Automatically demote from GPU delegate back to CPU under sustained SEVERE+ throttling
+        if (usingGpuDelegate && status >= PowerManager.THERMAL_STATUS_SEVERE) {
+            executor.execute {
+                try {
+                    handLandmarker?.close()
+                    handLandmarker = createHandLandmarker(useGpu = false, runningMode = RunningMode.VIDEO)
+                    usingGpuDelegate = false
+                    Log.w("IsyaraVisionBridge", "Thermal Governor demoted HandLandmarker GPU -> CPU")
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
+    private fun refreshThermalHeadroom() {
+        val pm = powerManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            var status = pm.currentThermalStatus
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    val headroom = pm.getThermalHeadroom(5)
+                    if (!headroom.isNaN() && headroom >= 1.0f && status < PowerManager.THERMAL_STATUS_SEVERE) {
+                        status = PowerManager.THERMAL_STATUS_SEVERE
+                    } else if (!headroom.isNaN() && headroom >= 0.85f && status < PowerManager.THERMAL_STATUS_MODERATE) {
+                        status = PowerManager.THERMAL_STATUS_MODERATE
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+            applyThermalState(status)
+        }
+    }
+
     private fun initLandmarkers(result: MethodChannel.Result) {
         if (isInitialized) {
             result.success(true)
@@ -141,7 +197,34 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
         }
         executor.execute {
             try {
-                handLandmarker = createHandLandmarker(useGpu = false, runningMode = RunningMode.VIDEO)
+                powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !thermalListenerRegistered) {
+                    thermalListener?.let { listener ->
+                        try {
+                            powerManager?.addThermalStatusListener(executor, listener)
+                            thermalListenerRegistered = true
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    refreshThermalHeadroom()
+                }
+
+                // Prefer GPU delegate when thermal status allows; automatic CPU fallback on failure
+                val preferGpu = currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE
+                if (preferGpu) {
+                    try {
+                        handLandmarker = createHandLandmarker(useGpu = true, runningMode = RunningMode.VIDEO)
+                        usingGpuDelegate = true
+                    } catch (gpuErr: Throwable) {
+                        Log.w("IsyaraVisionBridge", "GPU delegate unavailable, falling back to CPU", gpuErr)
+                        handLandmarker = createHandLandmarker(useGpu = false, runningMode = RunningMode.VIDEO)
+                        usingGpuDelegate = false
+                    }
+                } else {
+                    handLandmarker = createHandLandmarker(useGpu = false, runningMode = RunningMode.VIDEO)
+                    usingGpuDelegate = false
+                }
+
                 handLandmarkerImage = createHandLandmarker(useGpu = false, runningMode = RunningMode.IMAGE)
                 poseLandmarker = createPoseLandmarker(useGpu = false)
                 faceLandmarker = createFaceLandmarker(useGpu = false)
@@ -161,10 +244,16 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
             result.success(null)
             return
         }
+        val nowUptime = SystemClock.uptimeMillis()
+        if ((nowUptime - lastProcessedMs) < minFrameIntervalMs) {
+            result.success(null)
+            return
+        }
         if (!isProcessing.compareAndSet(false, true)) {
             result.success(null)
             return
         }
+        lastProcessedMs = nowUptime
         val width = call.argument<Int>("width") ?: 0
         val height = call.argument<Int>("height") ?: 0
         val rotation = call.argument<Int>("rotation") ?: 0
@@ -214,7 +303,9 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                 var handResult = handLandmarker?.detectForVideo(mpImage, timestampMs)
                 if (handResult == null || handResult.landmarks().isEmpty()) {
                     emptyHandStreak++
-                    if (emptyHandStreak % 2 == 1) {
+                    val allowImageFallback =
+                        currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
+                    if (allowImageFallback && emptyHandStreak % 2 == 1) {
                         val fallback = handLandmarkerImage?.detect(mpImage)
                         if (fallback != null && fallback.landmarks().isNotEmpty()) {
                             handResult = fallback
@@ -295,9 +386,14 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                 }
 
                 val curFrame = frameCounter++
+                if (curFrame % 30 == 0) {
+                    refreshThermalHeadroom()
+                }
+                val isCriticalThermal =
+                    currentThermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL
 
-                // 2. Staggered Upper Pose (every 12 frames when practice requires body anchor)
-                if (needPose && (curFrame % 12 == 2)) {
+                // 2. Staggered Upper Pose (suspended at CRITICAL thermal state)
+                if (!isCriticalThermal && needPose && (curFrame % 12 == 2)) {
                     val poseResult = poseLandmarker?.detectForVideo(mpImage, timestampMs)
                     if (poseResult != null && poseResult.landmarks().isNotEmpty()) {
                         val pose = poseResult.landmarks()[0]
@@ -329,9 +425,9 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
                     features[126 + i] = lastPose18[i]
                 }
 
-                // 3. Conditional Face NMM (every 4 frames if word needs NMM, else every 20 frames for bounds)
+                // 3. Conditional Face NMM (suspended at CRITICAL thermal state)
                 val faceInterval = if (needFaceNmm) 4 else 20
-                if (curFrame % faceInterval == 0) {
+                if (!isCriticalThermal && curFrame % faceInterval == 0) {
                     var browInnerUp = 0.0
                     var browOuterUpSum = 0.0
                     var browOuterCount = 0
@@ -565,6 +661,15 @@ class IsyaraVisionBridge(private val context: Context) : MethodChannel.MethodCal
     fun dispose() {
         isInitialized = false
         emptyHandStreak = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && thermalListenerRegistered) {
+            thermalListener?.let { listener ->
+                try {
+                    powerManager?.removeThermalStatusListener(listener)
+                } catch (_: Throwable) {
+                }
+            }
+            thermalListenerRegistered = false
+        }
         try {
             handLandmarker?.close()
             handLandmarkerImage?.close()

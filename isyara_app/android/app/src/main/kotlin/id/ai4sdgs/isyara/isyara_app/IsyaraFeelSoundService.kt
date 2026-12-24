@@ -73,6 +73,7 @@ class IsyaraFeelSoundService : Service() {
         @Volatile var radarEnabled = false
         @Volatile var ambientTactileEnabled = false
         @Volatile var hapticEnabled = true
+        @Volatile var pocketBoostEnabled = false
         @Volatile var tactileFocusMode = "Semua Suara"
         @Volatile var tactileSensitivity = 0.70
 
@@ -619,25 +620,49 @@ class IsyaraFeelSoundService : Service() {
         }
 
         if (hapticEnabled) {
-            when (cat) {
-                0 -> {
-                    val p = longArrayOf(0, 240, 90, 240, 90, 240)
-                    bgIgnoreMicUntilMs = nowMs + p.sum() + 80L
-                    vibratePattern(this, p, intArrayOf(0, 255, 0, 255, 0, 255))
+            if (pocketBoostEnabled) {
+                when (cat) {
+                    0 -> {
+                        val p = longArrayOf(0, 480, 110, 480, 110, 480)
+                        bgIgnoreMicUntilMs = nowMs + p.sum() + 120L
+                        vibratePattern(this, p, intArrayOf(0, 255, 0, 255, 0, 255))
+                    }
+                    1 -> {
+                        val p = longArrayOf(0, 380, 90, 380)
+                        bgIgnoreMicUntilMs = nowMs + p.sum() + 110L
+                        vibratePattern(this, p, intArrayOf(0, 255, 0, 255))
+                    }
+                    2 -> {
+                        val p = longArrayOf(0, 350, 90, 180)
+                        bgIgnoreMicUntilMs = nowMs + p.sum() + 100L
+                        vibratePattern(this, p, intArrayOf(0, 255, 0, 230))
+                    }
+                    else -> {
+                        bgIgnoreMicUntilMs = nowMs + 360L + 100L
+                        vibrateSingle(this, 360L, 255)
+                    }
                 }
-                1 -> {
-                    val p = longArrayOf(0, 120, 80, 120)
-                    bgIgnoreMicUntilMs = nowMs + p.sum() + 80L
-                    vibratePattern(this, p, intArrayOf(0, 255, 0, 255))
-                }
-                2 -> {
-                    val p = longArrayOf(0, 65, 65, 65, 65, 65)
-                    bgIgnoreMicUntilMs = nowMs + p.sum() + 80L
-                    vibratePattern(this, p, intArrayOf(0, 185, 0, 185, 0, 185))
-                }
-                else -> {
-                    bgIgnoreMicUntilMs = nowMs + 140L + 75L
-                    vibrateSingle(this, 140L, 200)
+            } else {
+                when (cat) {
+                    0 -> {
+                        val p = longArrayOf(0, 240, 90, 240, 90, 240)
+                        bgIgnoreMicUntilMs = nowMs + p.sum() + 80L
+                        vibratePattern(this, p, intArrayOf(0, 255, 0, 255, 0, 255))
+                    }
+                    1 -> {
+                        val p = longArrayOf(0, 120, 80, 120)
+                        bgIgnoreMicUntilMs = nowMs + p.sum() + 80L
+                        vibratePattern(this, p, intArrayOf(0, 255, 0, 255))
+                    }
+                    2 -> {
+                        val p = longArrayOf(0, 65, 65, 65, 65, 65)
+                        bgIgnoreMicUntilMs = nowMs + p.sum() + 80L
+                        vibratePattern(this, p, intArrayOf(0, 185, 0, 185, 0, 185))
+                    }
+                    else -> {
+                        bgIgnoreMicUntilMs = nowMs + 140L + 75L
+                        vibrateSingle(this, 140L, 200)
+                    }
                 }
             }
         }

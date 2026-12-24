@@ -38,17 +38,21 @@
 
       let state = {
         wordId: 'halo',
+        signSystemId: 'bisindo',
         speed: 1.0,
         playing: true,
         loop: true,
+        paused: false,
         highContrast: false,
         darkMode: false,
         viewAngle: 'front', // 'front' | 'side45'
+        customChoreography: null,
       };
 
       let progress = 0.0;
       let lastTime = performance.now();
       let cycleEmitted = false;
+      let rafId = null;
       const CYCLE_BASE_MS = 2400;
 
       // Scratch objects to avoid per-frame allocations
@@ -141,6 +145,13 @@
           middle: [0.98, 0.44, 0.20, 0.0, 0.0],
           ring: [1.00, 0.44, 0.20, 0.0, 0.0],
           pinky: [0.98, 0.42, 0.20, 0.0, 0.0],
+        },
+        fPinch: {
+          thumb: [0.14, 0.34, 0.26, -0.24, 0.54],
+          index: [0.88, 0.94, 0.78, 0.0, 0.0],
+          middle: [0.04, 0.05, 0.03, -0.04, 0.0],
+          ring: [0.05, 0.06, 0.04, 0.04, 0.0],
+          pinky: [0.06, 0.07, 0.04, 0.10, 0.0],
         },
       };
 
@@ -798,14 +809,23 @@
 
       window.setSignConfig = function (cfg) {
         if (!cfg) return;
-        const wordChanged = cfg.wordId && cfg.wordId !== state.wordId;
+        const wordChanged =
+          (cfg.wordId && cfg.wordId !== state.wordId) ||
+          (cfg.signSystemId && cfg.signSystemId !== state.signSystemId);
         if (cfg.wordId) state.wordId = cfg.wordId;
+        if (cfg.signSystemId) state.signSystemId = cfg.signSystemId;
         if (typeof cfg.speed === 'number') state.speed = Math.max(0.25, cfg.speed);
         if (typeof cfg.playing === 'boolean') state.playing = cfg.playing;
         if (typeof cfg.loop === 'boolean') state.loop = cfg.loop;
+        if (typeof cfg.paused === 'boolean') state.paused = cfg.paused;
         if (typeof cfg.highContrast === 'boolean') state.highContrast = cfg.highContrast;
         if (typeof cfg.darkMode === 'boolean') state.darkMode = cfg.darkMode;
         if (cfg.viewAngle) state.viewAngle = cfg.viewAngle;
+        if (cfg.choreography && Array.isArray(cfg.choreography.keys)) {
+          state.customChoreography = cfg.choreography;
+        } else if (wordChanged) {
+          state.customChoreography = null;
+        }
 
         applyThemePalette();
 
@@ -813,7 +833,22 @@
           progress = 0.0;
           cycleEmitted = false;
         }
+        renderFrame(performance.now());
+        ensureLoop();
       };
+
+      function ensureLoop() {
+        const shouldRun = !state.paused && !document.hidden && state.playing;
+        if (shouldRun && rafId === null) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(animate);
+        } else if (!shouldRun && rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      document.addEventListener('visibilitychange', ensureLoop);
 
       function onResize() {
         const w = Math.max(1, window.innerWidth);
@@ -821,6 +856,7 @@
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
+        renderFrame(performance.now());
       }
 
       function updateCameraPose() {
@@ -834,30 +870,9 @@
         camera.lookAt(0.0, 1.42, 0.14);
       }
 
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.min(80, Math.max(0, now - lastTime));
-        lastTime = now;
-
+      function renderFrame(now) {
         updateCameraPose();
-
-        if (state.playing) {
-          progress += (dt / CYCLE_BASE_MS) * state.speed;
-          if (progress >= 1.0) {
-            if (!cycleEmitted && window.IsyaraBridge) {
-              cycleEmitted = true;
-              window.IsyaraBridge.postMessage('cycleComplete');
-            }
-            if (state.loop) {
-              progress = progress % 1.0;
-              cycleEmitted = false;
-            } else {
-              progress = 1.0;
-            }
-          }
-        }
-
-        const choreo = CHOREOS[state.wordId] || CHOREOS['halo'];
+        const choreo = state.customChoreography || CHOREOS[state.wordId] || CHOREOS['halo'];
         const sample = sampleKeyframes(choreo, progress);
 
         if (avatarRoot && sample) {
@@ -886,10 +901,41 @@
           );
         }
 
-        renderer.render(scene, camera);
+        if (renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
+      }
+
+      function animate(now) {
+        rafId = null;
+        if (state.paused || document.hidden || !state.playing) {
+          renderFrame(now);
+          return;
+        }
+        const dt = Math.min(80, Math.max(0, now - lastTime));
+        lastTime = now;
+
+        progress += (dt / CYCLE_BASE_MS) * state.speed;
+        if (progress >= 1.0) {
+          if (!cycleEmitted && window.IsyaraBridge) {
+            cycleEmitted = true;
+            window.IsyaraBridge.postMessage('cycleComplete');
+          }
+          if (state.loop) {
+            progress = progress % 1.0;
+            cycleEmitted = false;
+          } else {
+            progress = 1.0;
+            state.playing = false;
+          }
+        }
+
+        renderFrame(now);
+        ensureLoop();
       }
 
       initScene();
+      ensureLoop();
     })();
   </script>
 </body>

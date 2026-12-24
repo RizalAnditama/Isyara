@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0",
+  "signSystemId": "bim",
+  "iso639_3": "xml",
+  "displayName": "BIM (Bahasa Isyarat Malaysia)",
+  "defaultAppLocale": "ms-MY",
+  "packVersion": "1.0.0",
+  "minAppSchemaVersion": 1,
+  "license": "CC BY 4.0",
+  "recognitionMode": "tflite_and_dtw",
+  "attribution": {
+    "organization": "Isyara Core Team (Target Co-Validation: MFD & MyBIM)",
+    "reviewers": [
+      "Isyara Team"
+    ],
+    "validationStatus": "draft_seed",
+    "datasetSources": [
+      {
+        "name": "Isyara Kinematic Seed Corpus",
+        "license": "CC BY 4.0"
+      }
+    ]
+  },
+  "fileChecksums": {
+    "choreography.json": "e7cc0650662f2d64162ce46a934abee71759f34ddbeeb118e3c4de82527a6ae6",
+    "curriculum.json": "6e89b19f1130995f5a30ce1ab01a0b13d682cc24f0253eed4216b5d434ff5d7b",
+    "fastdtw_templates.json": "38e64025053692e8ac7d687f1ff45eca1e999af383b5982bf64e6ecbd421beb8",
+    "labels.txt": "01c480a904c8e7f9b0c0760965423937696e3aaf36644d7b589c75aa259aa0ce",
+    "model.tflite": "5b8a038c30212bfb68ddbe1bbe0d4d0be45935a92369923a979971310afb6a65"
+  }
+}

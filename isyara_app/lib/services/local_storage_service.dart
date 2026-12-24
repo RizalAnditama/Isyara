@@ -48,17 +48,37 @@ class LocalStorageService {
         final dbPath = p.join(dbDir, 'isyara_local.db');
         _db = await openDatabase(
           dbPath,
-          version: 1,
+          version: 2,
           onCreate: (db, version) async {
             await db.execute('''
               CREATE TABLE custom_dialects (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 word TEXT NOT NULL,
+                sign_system_id TEXT NOT NULL DEFAULT 'bisindo',
+                concept_id TEXT,
                 region_tag TEXT NOT NULL,
+                community_tag TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL DEFAULT 'self_recorded',
                 samples_json TEXT NOT NULL,
                 created_at TEXT NOT NULL
               )
             ''');
+          },
+          onUpgrade: (db, oldVersion, newVersion) async {
+            if (oldVersion < 2) {
+              await db.execute(
+                "ALTER TABLE custom_dialects ADD COLUMN sign_system_id TEXT NOT NULL DEFAULT 'bisindo'",
+              );
+              await db.execute(
+                'ALTER TABLE custom_dialects ADD COLUMN concept_id TEXT',
+              );
+              await db.execute(
+                "ALTER TABLE custom_dialects ADD COLUMN community_tag TEXT NOT NULL DEFAULT ''",
+              );
+              await db.execute(
+                "ALTER TABLE custom_dialects ADD COLUMN source TEXT NOT NULL DEFAULT 'self_recorded'",
+              );
+            }
           },
         );
       } catch (_) {
@@ -290,7 +310,11 @@ class LocalStorageService {
       final saved = CustomDialectEntry(
         id: _memoryNextId++,
         word: entry.word,
+        signSystemId: entry.signSystemId,
+        conceptId: entry.conceptId,
         regionTag: entry.regionTag,
+        communityTag: entry.communityTag,
+        source: entry.source,
         samples: entry.samples,
         createdAt: entry.createdAt,
       );
@@ -301,7 +325,11 @@ class LocalStorageService {
     return CustomDialectEntry(
       id: id,
       word: entry.word,
+      signSystemId: entry.signSystemId,
+      conceptId: entry.conceptId,
       regionTag: entry.regionTag,
+      communityTag: entry.communityTag,
+      source: entry.source,
       samples: entry.samples,
       createdAt: entry.createdAt,
     );
@@ -318,5 +346,17 @@ class LocalStorageService {
   String exportDialectSkeletonJson(CustomDialectEntry entry) {
     return const JsonEncoder.withIndent('  ')
         .convert(entry.toAnonymousSkeletonJson());
+  }
+
+  String exportDialectBundleJson(
+    List<CustomDialectEntry> entries, {
+    required String signSystemId,
+    String communityTag = '',
+  }) {
+    return SkeletonPackBundle(
+      signSystemId: signSystemId,
+      communityTag: communityTag,
+      entries: entries,
+    ).toJsonString();
   }
 }

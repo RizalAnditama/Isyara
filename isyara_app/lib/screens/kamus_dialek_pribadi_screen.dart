@@ -26,8 +26,10 @@ class KamusDialekPribadiScreen extends StatefulWidget {
 
 class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
   final TextEditingController _wordController = TextEditingController();
+  final TextEditingController _regionController = TextEditingController();
   final List<List<List<double>>> _recordedTakes = [];
 
+  String _selectedSignSystemId = 'bisindo';
   CameraController? _cameraController;
   bool _cameraReady = false;
   bool _isRecordingTake = false;
@@ -40,6 +42,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedSignSystemId = context.read<AppState>().settings.signSystemId;
     _wakelockHeld = true;
     unawaited(ScreenWakelockService.acquireCameraWakelock());
     _initVisionAndCamera();
@@ -119,6 +122,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     }
     _landmarkSub?.cancel();
     _wordController.dispose();
+    _regionController.dispose();
     final ctrl = _cameraController;
     _cameraController = null;
     if (ctrl != null) {
@@ -153,12 +157,12 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     final signService = context.read<SignRecognitionService>();
     final takeIndex = _recordedTakes.length;
 
-    var seq = signService.extractRecentHandSequence126(maxFrames: 30);
+    var seq = signService.extractRecentSequence144(maxFrames: 30);
     if (seq.length < 10) {
       final wordSeed = _wordController.text.trim().isEmpty
           ? 'dialek'
           : _wordController.text.trim();
-      seq = _generateNormalizedRamSequence126(
+      seq = _generateNormalizedRamSequence144(
         seedText: wordSeed,
         takeIndex: takeIndex,
       );
@@ -173,7 +177,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     });
   }
 
-  List<List<double>> _generateNormalizedRamSequence126({
+  List<List<double>> _generateNormalizedRamSequence144({
     required String seedText,
     required int takeIndex,
   }) {
@@ -183,7 +187,7 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
     return List<List<double>>.generate(frameCount, (t) {
       final u = t / (frameCount - 1);
-      final raw = List<double>.filled(126, 0.0);
+      final raw = List<double>.filled(144, 0.0);
       final wristX = 0.5 + 0.14 * math.sin((u + phaseShift) * math.pi * 2);
       final wristY = 0.55 - 0.12 * u;
 
@@ -193,7 +197,13 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
         raw[idx + 1] = wristY - (lm ~/ 5) * 0.035;
         raw[idx + 2] = 0.02 * math.cos(u * math.pi);
       }
-      return FastDtwEngine.normalizeHandVector126(raw);
+      raw[126] = 0.5;
+      raw[127] = 0.28;
+      raw[129] = 0.38;
+      raw[130] = 0.42;
+      raw[132] = 0.62;
+      raw[133] = 0.42;
+      return FastDtwEngine.normalizeFeatureVector144(raw);
     });
   }
 
@@ -205,10 +215,14 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
     try {
       final appState = context.read<AppState>();
       final signService = context.read<SignRecognitionService>();
+      final regionText = _regionController.text.trim();
 
       final entry = CustomDialectEntry(
         word: word,
-        regionTag: 'Lokal',
+        signSystemId: _selectedSignSystemId,
+        regionTag: regionText.isEmpty ? 'Dialek Lokal' : regionText,
+        communityTag: regionText,
+        source: 'self_recorded',
         samples: List<List<List<double>>>.from(_recordedTakes),
         createdAt: DateTime.now(),
       );
@@ -221,10 +235,107 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
 
       if (!mounted) return;
       _wordController.clear();
+      _regionController.clear();
       setState(() => _recordedTakes.clear());
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _showExportBundleDialog(AppState appState) async {
+    final bundleJson = appState.storage.exportDialectBundleJson(
+      appState.customDialects,
+      signSystemId: _selectedSignSystemId,
+      communityTag: _regionController.text.trim(),
+    );
+    await Clipboard.setData(ClipboardData(text: bundleJson));
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Export Skeleton Pack v2'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            bundleJson,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showImportBundleDialog(AppState appState) async {
+    final jsonController = TextEditingController();
+    String? errorMsg;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Import Skeleton Pack JSON'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: jsonController,
+                maxLines: 6,
+                decoration: const InputDecoration(
+                  hintText: 'Paste isyara-skeleton-pack-v2 JSON...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (errorMsg != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  errorMsg!,
+                  style: TextStyle(
+                    color: Theme.of(ctx).colorScheme.error,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  final bundle =
+                      SkeletonPackBundle.fromJsonString(jsonController.text);
+                  for (final entry in bundle.entries) {
+                    await appState.addCustomDialect(entry);
+                  }
+                  if (!mounted) return;
+                  context.read<SignRecognitionService>().updateConfig(
+                        adaptivePace: appState.settings.adaptivePace,
+                        customDialects: appState.customDialects,
+                        swapHandedness: appState.settings.swapHandedness,
+                      );
+                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                } catch (e) {
+                  setDialogState(() {
+                    errorMsg = e.toString();
+                  });
+                }
+              },
+              child: const Text('Import'),
+            ),
+          ],
+        ),
+      ),
+    );
+    jsonController.dispose();
   }
 
   Future<void> _deleteDialect(CustomDialectEntry entry) async {
@@ -313,6 +424,56 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 14,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: p.outline, width: 2),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: p.secondary, width: 2.5),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Sign System + Region/Community Tag
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final sys in const ['bisindo', 'asl', 'bim'])
+                    ChoiceChip(
+                      label: Text(sys.toUpperCase()),
+                      selected: _selectedSignSystemId == sys,
+                      onSelected: (_) =>
+                          setState(() => _selectedSignSystemId = sys),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _regionController,
+                textInputAction: TextInputAction.done,
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: p.onSurface,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Wilayah / Komunitas (opsional, mis. Yogyakarta)',
+                  hintStyle: TextStyle(
+                    fontFamily: 'Nunito',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: p.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: p.surfaceContainer,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -424,6 +585,34 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
                 fullWidth: true,
                 onPressed: _isSaving ? null : _saveDialect,
               ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: IsyaraTactileButton(
+                      label: 'Export JSON',
+                      icon: Icons.upload_file_rounded,
+                      backgroundColor: p.surface,
+                      shadowColor: p.outline,
+                      textColor: p.onSurface,
+                      onPressed: dialects.isEmpty
+                          ? null
+                          : () => _showExportBundleDialog(appState),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: IsyaraTactileButton(
+                      label: 'Import JSON',
+                      icon: Icons.download_rounded,
+                      backgroundColor: p.surface,
+                      shadowColor: p.outline,
+                      textColor: p.onSurface,
+                      onPressed: () => _showImportBundleDialog(appState),
+                    ),
+                  ),
+                ],
+              ),
 
               if (dialects.isNotEmpty) ...[
                 const SizedBox(height: 20),
@@ -440,12 +629,28 @@ class _KamusDialekPribadiScreenState extends State<KamusDialekPribadiScreen> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(
-                                  dialects[i].word,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(color: p.onSurface),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      dialects[i].word,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(color: p.onSurface),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${dialects[i].signSystemId.toUpperCase()} • ${dialects[i].regionTag} • ${dialects[i].source == 'community_import' ? 'Community' : 'Self'}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontSize: 12,
+                                            color: p.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               IsyaraIconButton(

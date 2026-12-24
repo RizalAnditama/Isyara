@@ -1,0 +1,385 @@
+{
+  "signSystemId": "asl",
+  "items": [
+    {
+      "conceptId": "halo",
+      "signSystemId": "asl",
+      "gloss": "HELLO",
+      "labels": {
+        "id": "Halo",
+        "en": "Hello",
+        "ms": "Hai"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "waving_hand",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/halo.mp4"
+    },
+    {
+      "conceptId": "terima_kasih",
+      "signSystemId": "asl",
+      "gloss": "THANK YOU",
+      "labels": {
+        "id": "Terima Kasih",
+        "en": "Thank You",
+        "ms": "Terima Kasih"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": true,
+      "iconKey": "volunteer_activism",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/terima_kasih.mp4"
+    },
+    {
+      "conceptId": "maaf",
+      "signSystemId": "asl",
+      "gloss": "SORRY",
+      "labels": {
+        "id": "Maaf",
+        "en": "Sorry",
+        "ms": "Maaf"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "front_hand",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/maaf.mp4"
+    },
+    {
+      "conceptId": "permisi",
+      "signSystemId": "asl",
+      "gloss": "EXCUSE ME",
+      "labels": {
+        "id": "Permisi",
+        "en": "Excuse Me",
+        "ms": "Tumpang Lalu"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "pan_tool",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/permisi.mp4"
+    },
+    {
+      "conceptId": "tolong",
+      "signSystemId": "asl",
+      "gloss": "HELP",
+      "labels": {
+        "id": "Tolong",
+        "en": "Help",
+        "ms": "Tolong"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "support",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/tolong.mp4"
+    },
+    {
+      "conceptId": "pagi",
+      "signSystemId": "asl",
+      "gloss": "MORNING",
+      "labels": {
+        "id": "Pagi",
+        "en": "Morning",
+        "ms": "Pagi"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "wb_sunny",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/pagi.mp4"
+    },
+    {
+      "conceptId": "saya",
+      "signSystemId": "asl",
+      "gloss": "I",
+      "labels": {
+        "id": "Saya",
+        "en": "I / Me",
+        "ms": "Saya"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": true,
+      "isForwardPush": false,
+      "iconKey": "person",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/saya.mp4"
+    },
+    {
+      "conceptId": "teman",
+      "signSystemId": "asl",
+      "gloss": "FRIEND",
+      "labels": {
+        "id": "Teman",
+        "en": "Friend",
+        "ms": "Kawan"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "group",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/teman.mp4"
+    },
+    {
+      "conceptId": "keluarga",
+      "signSystemId": "asl",
+      "gloss": "FAMILY",
+      "labels": {
+        "id": "Keluarga",
+        "en": "Family",
+        "ms": "Keluarga"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "family_restroom",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/keluarga.mp4"
+    },
+    {
+      "conceptId": "ibu",
+      "signSystemId": "asl",
+      "gloss": "MOTHER",
+      "labels": {
+        "id": "Ibu",
+        "en": "Mother",
+        "ms": "Ibu"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": true,
+      "isForwardPush": false,
+      "iconKey": "face_3",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/ibu.mp4"
+    },
+    {
+      "conceptId": "ayah",
+      "signSystemId": "asl",
+      "gloss": "FATHER",
+      "labels": {
+        "id": "Ayah",
+        "en": "Father",
+        "ms": "Bapa"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": true,
+      "isForwardPush": false,
+      "iconKey": "face_6",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/ayah.mp4"
+    },
+    {
+      "conceptId": "nama",
+      "signSystemId": "asl",
+      "gloss": "NAME",
+      "labels": {
+        "id": "Nama",
+        "en": "Name",
+        "ms": "Nama"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "badge",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/nama.mp4"
+    },
+    {
+      "conceptId": "belajar",
+      "signSystemId": "asl",
+      "gloss": "LEARN",
+      "labels": {
+        "id": "Belajar",
+        "en": "Learn",
+        "ms": "Belajar"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "school",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/belajar.mp4"
+    },
+    {
+      "conceptId": "apa",
+      "signSystemId": "asl",
+      "gloss": "WHAT",
+      "labels": {
+        "id": "Apa",
+        "en": "What",
+        "ms": "Apa"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 2,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "help",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/apa.mp4"
+    },
+    {
+      "conceptId": "dimana",
+      "signSystemId": "asl",
+      "gloss": "WHERE",
+      "labels": {
+        "id": "Di Mana",
+        "en": "Where",
+        "ms": "Di Mana"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "location_on",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/dimana.mp4"
+    },
+    {
+      "conceptId": "kapan",
+      "signSystemId": "asl",
+      "gloss": "WHEN",
+      "labels": {
+        "id": "Kapan",
+        "en": "When",
+        "ms": "Bila"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 2,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "schedule",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/kapan.mp4"
+    },
+    {
+      "conceptId": "siapa",
+      "signSystemId": "asl",
+      "gloss": "WHO",
+      "labels": {
+        "id": "Siapa",
+        "en": "Who",
+        "ms": "Siapa"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "person_search",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/siapa.mp4"
+    },
+    {
+      "conceptId": "cari",
+      "signSystemId": "asl",
+      "gloss": "SEARCH",
+      "labels": {
+        "id": "Cari",
+        "en": "Search",
+        "ms": "Cari"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "search",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/cari.mp4"
+    },
+    {
+      "conceptId": "berangkat",
+      "signSystemId": "asl",
+      "gloss": "GO",
+      "labels": {
+        "id": "Berangkat",
+        "en": "Go / Leave",
+        "ms": "Pergi"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": true,
+      "iconKey": "directions_transit",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/berangkat.mp4"
+    },
+    {
+      "conceptId": "datang",
+      "signSystemId": "asl",
+      "gloss": "COME",
+      "labels": {
+        "id": "Datang",
+        "en": "Come",
+        "ms": "Datang"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "login",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/asl/datang.mp4"
+    }
+  ]
+}

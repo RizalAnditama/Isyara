@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/bisindo_curriculum.dart';
+import '../l10n/app_localizations.dart';
 import '../models/bisindo_word.dart';
 import '../models/recognition_models.dart';
 import '../services/gloss_rewriter_service.dart';
@@ -34,11 +35,22 @@ class ModeJembatanKomunikasiScreen extends StatefulWidget {
 
 class _ModeJembatanKomunikasiScreenState
     extends State<ModeJembatanKomunikasiScreen> {
-  static const List<String> _quickPhrases = [
-    'Halo',
-    'Terima Kasih',
-    'Tolong',
-  ];
+  String get _activeLocaleCode =>
+      _readOrNull(() => context.read<AppState>().settings.appLocaleCode) ??
+      'id-ID';
+
+  String get _activeSignSystemId =>
+      _readOrNull(() => context.read<AppState>().settings.signSystemId) ??
+      'bisindo';
+
+  List<String> _localizedQuickPhrases(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    return [
+      l10n?.bridgeQuickHello ?? 'Halo',
+      l10n?.bridgeQuickThankYou ?? 'Terima Kasih',
+      l10n?.bridgeQuickHelp ?? 'Tolong',
+    ];
+  }
 
   int _activeTab = 0;
 
@@ -143,6 +155,9 @@ class _ModeJembatanKomunikasiScreenState
         await service.init();
         if (mounted) {
           final appState = _readOrNull(() => context.read<AppState>());
+          await service.setActiveSignSystem(
+            appState?.settings.signSystemId ?? 'bisindo',
+          );
           service.updateConfig(
             adaptivePace: appState?.settings.adaptivePace ?? true,
             customDialects: appState?.customDialects,
@@ -256,8 +271,10 @@ class _ModeJembatanKomunikasiScreenState
       } else if (_glossTokens.length == 1 && nmm != null) {
         _lastNmm = nmm;
       }
-      _translatedText = _rewriter.rewriteGlossToIndonesian(
+      _translatedText = _rewriter.rewriteSignToText(
         _glossTokens,
+        signSystemId: _activeSignSystemId,
+        appLocaleCode: _activeLocaleCode,
         nmm: _lastNmm,
       );
     });
@@ -279,7 +296,7 @@ class _ModeJembatanKomunikasiScreenState
     final text = _translatedText.trim();
     if (text.isEmpty) return;
     HapticFeedback.mediumImpact();
-    await _tts.speak(text);
+    await _tts.speak(text, appLocaleCode: _activeLocaleCode);
   }
 
   void _syncTextToSign(String raw) {
@@ -301,6 +318,48 @@ class _ModeJembatanKomunikasiScreenState
     final cleaned = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (cleaned.isEmpty) return const [];
 
+    final sysId = _activeSignSystemId;
+    final localeCode = _activeLocaleCode;
+    final conceptIds = _rewriter.rewriteTextToConceptIds(
+      cleaned,
+      appLocaleCode: localeCode,
+      signSystemId: sysId,
+    );
+    if (conceptIds.isNotEmpty) {
+      final catalog = SignSystemCatalog.wordsFor(sysId);
+      final items = <({String display, BisindoWord word})>[];
+      for (final cid in conceptIds) {
+        final found = catalog.where((w) => w.conceptId == cid).toList();
+        if (found.isNotEmpty) {
+          final w = found.first;
+          items.add((display: w.labelForLocale(localeCode), word: w));
+        } else {
+          final cap = _capitalizeDisplay(cid.replaceAll('_', ' '));
+          items.add((
+            display: cap,
+            word: BisindoWord(
+              conceptId: 'preview_$cid',
+              signSystemId: sysId,
+              label: cap,
+              gloss: cid.toUpperCase(),
+              unitId: 'preview',
+              category: WordCategory.umum,
+              handsRequired: 1,
+              description: '',
+              coachingTip: '',
+              iconKey: 'sign_language',
+              trajectoryPoints: const [
+                Offset(0.38, 0.56),
+                Offset(0.50, 0.44),
+                Offset(0.62, 0.52),
+              ],
+            ),
+          ));
+        }
+      }
+      if (items.isNotEmpty) return items;
+    }
+
     final tokens = cleaned
         .split(' ')
         .map((t) => t.replaceAll(RegExp(r'^[^\w]+|[^\w]+$'), ''))
@@ -313,7 +372,8 @@ class _ModeJembatanKomunikasiScreenState
     while (i < tokens.length) {
       if (i + 1 < tokens.length) {
         final pairLower = '${tokens[i].toLowerCase()} ${tokens[i + 1].toLowerCase()}';
-        final pairMatch = BisindoCurriculum.findByLabelOrGloss(pairLower);
+        final pairMatch =
+            SignSystemCatalog.findByLabelOrGloss(pairLower, signSystemId: sysId);
         if (pairMatch != null) {
           items.add((
             display: _capitalizeDisplay('${tokens[i]} ${tokens[i + 1]}'),
@@ -326,24 +386,21 @@ class _ModeJembatanKomunikasiScreenState
 
       final single = tokens[i];
       final lower = single.toLowerCase();
-      BisindoWord? match = BisindoCurriculum.findByLabelOrGloss(lower);
+      BisindoWord? match =
+          SignSystemCatalog.findByLabelOrGloss(lower, signSystemId: sysId);
       if (match == null && (lower == 'dimana' || lower == 'mana')) {
-        match = BisindoCurriculum.findByLabelOrGloss('di mana');
+        match = SignSystemCatalog.findByLabelOrGloss('di mana', signSystemId: sysId);
       } else if (match == null && lower == 'membantu') {
-        match = BisindoCurriculum.findByLabelOrGloss('tolong');
+        match = SignSystemCatalog.findByLabelOrGloss('tolong', signSystemId: sysId);
       } else if (match == null && lower == 'mencari') {
-        match = BisindoCurriculum.findByLabelOrGloss('cari');
-      } else if (match == null) {
-        final glosses = _rewriter.rewriteIndonesianToGloss(single);
-        if (glosses.isNotEmpty) {
-          match = BisindoCurriculum.findByLabelOrGloss(glosses.first);
-        }
+        match = SignSystemCatalog.findByLabelOrGloss('cari', signSystemId: sysId);
       }
 
       final display = _capitalizeDisplay(single);
       final word = match ??
           BisindoWord(
-            id: 'preview_${lower.replaceAll(' ', '_')}',
+            conceptId: 'preview_${lower.replaceAll(' ', '_')}',
+            signSystemId: sysId,
             label: display,
             gloss: single.toUpperCase(),
             unitId: 'preview',
@@ -376,7 +433,10 @@ class _ModeJembatanKomunikasiScreenState
 
   BisindoWord _resolvePreviewWord() {
     if (_sequenceItems.isEmpty) {
-      return BisindoCurriculum.findById('terima_kasih');
+      return SignSystemCatalog.findById(
+        'terima_kasih',
+        signSystemId: _activeSignSystemId,
+      );
     }
     final safeIdx = _activeWordIndex.clamp(0, _sequenceItems.length - 1);
     return _sequenceItems[safeIdx].word;
@@ -497,6 +557,7 @@ class _ModeJembatanKomunikasiScreenState
                 _translatedText.isEmpty ? '...' : '"$_translatedText"',
                 style: TextStyle(
                   fontFamily: 'Fredoka',
+                  fontFamilyFallback: const ['Nunito'],
                   fontSize: 28,
                   height: 1.22,
                   fontWeight: FontWeight.w700,
@@ -556,7 +617,7 @@ class _ModeJembatanKomunikasiScreenState
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _quickPhrases.map((phrase) {
+          children: _localizedQuickPhrases(context).map((phrase) {
             return _QuickPhraseButton(
               label: phrase,
               onTap: () {
@@ -663,6 +724,7 @@ class _ModeJembatanKomunikasiScreenState
                             item.display,
                             style: TextStyle(
                               fontFamily: 'Fredoka',
+                              fontFamilyFallback: const ['Nunito'],
                               fontSize: isCurrent ? 22 : 20,
                               fontWeight: FontWeight.w700,
                               color: isCurrent

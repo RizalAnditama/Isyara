@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/speech_to_text_service.dart';
 import '../services/tts_service.dart';
+import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 import '../widgets/isyara_virtual_keyboard.dart';
@@ -19,24 +21,44 @@ class ModeMejaBicaraScreen extends StatefulWidget {
 }
 
 class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
-  static const List<({String label, String message})> _listenerQuickChips = [
-    (label: 'Sebentar', message: 'Mohon tunggu sebentar, ya.'),
-    (label: 'Silakan Duduk', message: 'Silakan duduk terlebih dahulu.'),
-  ];
+  String _activeLocaleCode(BuildContext context) {
+    try {
+      return context.read<AppState>().settings.appLocaleCode;
+    } catch (_) {
+      return 'id-ID';
+    }
+  }
 
-  static const List<({String label, String message, bool primary})>
-      _deafQuickChips = [
-    (
-      label: 'Pelan',
-      message: 'Mohon bicara lebih pelan.',
-      primary: true,
-    ),
-    (
-      label: 'Ulangi',
-      message: 'Mohon ulangi sekali lagi.',
-      primary: false,
-    ),
-  ];
+  List<({String label, String message})> _listenerQuickChips(
+    AppLocalizations? l10n,
+  ) =>
+      [
+        (
+          label: l10n?.talkQuickWaitLabel ?? 'Sebentar',
+          message: l10n?.talkQuickWaitMsg ?? 'Mohon tunggu sebentar, ya.',
+        ),
+        (
+          label: l10n?.talkQuickSitLabel ?? 'Silakan Duduk',
+          message:
+              l10n?.talkQuickSitMsg ?? 'Silakan duduk terlebih dahulu.',
+        ),
+      ];
+
+  List<({String label, String message, bool primary})> _deafQuickChips(
+    AppLocalizations? l10n,
+  ) =>
+      [
+        (
+          label: l10n?.talkQuickSlowLabel ?? 'Pelan',
+          message: l10n?.talkQuickSlowMsg ?? 'Mohon bicara lebih pelan.',
+          primary: true,
+        ),
+        (
+          label: l10n?.talkQuickRepeatLabel ?? 'Ulangi',
+          message: l10n?.talkQuickRepeatMsg ?? 'Mohon ulangi sekali lagi.',
+          primary: false,
+        ),
+      ];
 
   late TtsService _tts;
   final SpeechToTextService _stt = SpeechToTextService();
@@ -56,6 +78,8 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
   bool _sttListening = false;
   bool _showListenerKeyboard = false;
   String? _sttError;
+  bool _sttOfflinePackMissing = false;
+  bool _voiceOfflineUnavailable = false;
 
   @override
   void initState() {
@@ -76,8 +100,10 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
         }
         if (ev.errorMessage != null) {
           _sttError = ev.errorMessage;
+          _sttOfflinePackMissing = ev.isOfflinePackUnavailable;
         } else if (ev.text.isNotEmpty) {
           _sttError = null;
+          _sttOfflinePackMissing = false;
           _sessionWiped = false;
           if (ev.isFinal) {
             _listenerCaption = ev.text;
@@ -131,7 +157,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
     }
   }
 
-  void _sendDeafMessage(String text, {bool clearInput = false}) {
+  Future<void> _sendDeafMessage(String text, {bool clearInput = false}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
     HapticFeedback.lightImpact();
@@ -141,7 +167,13 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
       if (clearInput) _deafInputController.clear();
     });
     if (_speakDeafMessages) {
-      _tts.speak(trimmed);
+      final localeCode = _activeLocaleCode(context);
+      await _tts.speak(trimmed, appLocaleCode: localeCode);
+      if (mounted) {
+        setState(() {
+          _voiceOfflineUnavailable = !_tts.isOfflineVoiceAvailable;
+        });
+      }
     }
   }
 
@@ -176,6 +208,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
       return;
     }
 
+    final localeCode = _activeLocaleCode(context);
     var granted = true;
     try {
       final status = await Permission.microphone.request();
@@ -193,9 +226,14 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
 
     setState(() {
       _sttError = null;
+      _sttOfflinePackMissing = false;
       _sessionWiped = false;
     });
-    final ok = await _stt.startListening(locale: 'id-ID', continuous: true);
+    final ok = await _stt.startListening(
+      locale: localeCode,
+      continuous: true,
+      preferOffline: true,
+    );
     if (!mounted) return;
     setState(() {
       _sttListening = ok;
@@ -342,6 +380,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                           : '"$_deafMessage"',
                                       style: TextStyle(
                                         fontFamily: 'Fredoka',
+                                        fontFamilyFallback: const ['Nunito'],
                                         fontSize: compact ? 20 : 24,
                                         height: 1.2,
                                         fontWeight: FontWeight.w700,
@@ -365,17 +404,27 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 10),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: _listenerQuickChips.map((chip) {
-                                        return _TactilePillChip(
-                                          label: chip.label,
-                                          onTap: () => _sendListenerMessage(
-                                            chip.message,
-                                          ),
+                                    Builder(
+                                      builder: (ctx) {
+                                        final l10n =
+                                            Localizations.of<AppLocalizations>(
+                                          ctx,
+                                          AppLocalizations,
                                         );
-                                      }).toList(),
+                                        return Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: _listenerQuickChips(l10n)
+                                              .map((chip) {
+                                            return _TactilePillChip(
+                                              label: chip.label,
+                                              onTap: () => _sendListenerMessage(
+                                                chip.message,
+                                              ),
+                                            );
+                                          }).toList(),
+                                        );
+                                      },
                                     ),
                                   ],
                                 ),
@@ -474,19 +523,53 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                       ),
                                     ],
                                   ),
-                                  if (_sttListening || _sttError != null) ...[
+                                  if (_sttListening ||
+                                      _sttError != null ||
+                                      _voiceOfflineUnavailable) ...[
                                     const SizedBox(height: 6),
-                                    Text(
-                                      _sttError ??
-                                          'Mendengarkan suara lawan bicara...',
-                                      style: TextStyle(
-                                        fontFamily: 'Nunito',
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: _sttError != null
-                                            ? p.error
-                                            : p.primaryBright,
-                                      ),
+                                    Builder(
+                                      builder: (ctx) {
+                                        final l10n =
+                                            Localizations.of<AppLocalizations>(
+                                          ctx,
+                                          AppLocalizations,
+                                        );
+                                        final statusMsg = _sttOfflinePackMissing
+                                            ? (l10n?.offlineSttUnavailable ??
+                                                _sttError ??
+                                                '')
+                                            : (_sttError ??
+                                                (_voiceOfflineUnavailable
+                                                    ? (l10n?.offlineVoiceUnavailable ??
+                                                        'Suara offline belum tersedia')
+                                                    : 'Mendengarkan suara lawan bicara...'));
+                                        return Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                statusMsg,
+                                                style: TextStyle(
+                                                  fontFamily: 'Nunito',
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: (_sttError != null ||
+                                                          _voiceOfflineUnavailable)
+                                                      ? p.error
+                                                      : p.primaryBright,
+                                                ),
+                                              ),
+                                            ),
+                                            if (_sttOfflinePackMissing)
+                                              TextButton(
+                                                onPressed: () =>
+                                                    _stt.triggerModelDownload(
+                                                  _activeLocaleCode(context),
+                                                ),
+                                                child: const Text('Download'),
+                                              ),
+                                          ],
+                                        );
+                                      },
                                     ),
                                   ],
                                   SizedBox(height: compact ? 6 : 10),
@@ -498,6 +581,7 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                         : '"$displayedCaption"',
                                     style: TextStyle(
                                       fontFamily: 'Fredoka',
+                                      fontFamilyFallback: const ['Nunito'],
                                       fontSize: compact ? 20 : 24,
                                       height: 1.2,
                                       fontWeight: FontWeight.w700,
@@ -518,17 +602,27 @@ class _ModeMejaBicaraScreenState extends State<ModeMejaBicaraScreen> {
                                         _sendDeafMessage(v, clearInput: true),
                                   ),
                                   const SizedBox(height: 10),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: _deafQuickChips.map((chip) {
-                                      return _TactilePillChip(
-                                        label: chip.label,
-                                        isPrimary: chip.primary,
-                                        onTap: () =>
-                                            _sendDeafMessage(chip.message),
+                                  Builder(
+                                    builder: (ctx) {
+                                      final l10n =
+                                          Localizations.of<AppLocalizations>(
+                                        ctx,
+                                        AppLocalizations,
                                       );
-                                    }).toList(),
+                                      return Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children:
+                                            _deafQuickChips(l10n).map((chip) {
+                                          return _TactilePillChip(
+                                            label: chip.label,
+                                            isPrimary: chip.primary,
+                                            onTap: () =>
+                                                _sendDeafMessage(chip.message),
+                                          );
+                                        }).toList(),
+                                      );
+                                    },
                                   ),
                                 ],
                               ),

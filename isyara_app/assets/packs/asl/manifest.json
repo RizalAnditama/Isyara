@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.0",
+  "signSystemId": "asl",
+  "iso639_3": "ase",
+  "displayName": "ASL (American Sign Language)",
+  "defaultAppLocale": "en-US",
+  "packVersion": "1.0.0",
+  "minAppSchemaVersion": 1,
+  "license": "CC BY 4.0",
+  "recognitionMode": "tflite_and_dtw",
+  "attribution": {
+    "organization": "Isyara Core Team (Target Co-Validation: Bilingual ASL Deaf Reviewers)",
+    "reviewers": [
+      "Isyara Team"
+    ],
+    "validationStatus": "draft_seed",
+    "datasetSources": [
+      {
+        "name": "Google GISLR / PopSign ASL v1.0 Reference",
+        "license": "CC BY 4.0"
+      },
+      {
+        "name": "Isyara Kinematic Seed Corpus",
+        "license": "CC BY 4.0"
+      }
+    ]
+  },
+  "fileChecksums": {
+    "choreography.json": "28327cebc9b3b269557463a7a02e8429d20ddcb4d24014f9b783ae16a6a58606",
+    "curriculum.json": "47991d400c048ce9537437843cb897d7fcd517732d4eab9e6ef4ce62beb5e6e2",
+    "fastdtw_templates.json": "291dadcf0b6c1d0480c864a977e75883b0dfe1e011a9b828fc82027ac98f3d02",
+    "labels.txt": "8d955ccc17826f23287d881adc8df59e7693ef6995feb271029f3ccf72927ff9",
+    "model.tflite": "63a1b581800ee9d6495cb9cb3438f2213a36bfce5ec2a903d0d9943cbdebb11a"
+  }
+}

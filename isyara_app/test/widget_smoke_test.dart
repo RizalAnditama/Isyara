@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:isyara_app/data/bisindo_curriculum.dart';
+import 'package:isyara_app/l10n/app_localizations.dart';
 import 'package:isyara_app/main.dart';
 import 'package:isyara_app/router/app_router.dart';
 import 'package:isyara_app/screens/complete_profile_screen.dart';
@@ -51,7 +52,15 @@ Widget _wrapWithAppProviders({
       ),
     ],
     child: MaterialApp(
-      theme: highContrast ? IsyaraTheme.highContrast() : IsyaraTheme.light(),
+      locale: appState.settings.flutterLocale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      theme: highContrast
+          ? IsyaraTheme.highContrast(tallScript: appState.settings.needsTallLineHeight)
+          : IsyaraTheme.light(tallScript: appState.settings.needsTallLineHeight),
       onGenerateRoute: AppRouter.onGenerateRoute,
       builder: (context, widgetChild) {
         final mq = MediaQuery.of(context);
@@ -308,14 +317,28 @@ void main() {
     expect(appState.settings.highContrast, isFalse);
     expect(find.text('Kontras Tinggi'), findsOneWidget);
 
+    await tester.tap(find.text('USA / Intl (ASL)'));
+    await tester.pump();
+    expect(appState.settings.appLocaleCode, 'en-US');
+    expect(appState.settings.signSystemId, 'asl');
+
+    await tester.tap(find.text('MS'));
+    await tester.pump();
+    expect(appState.settings.appLocaleCode, 'ms-MY');
+    expect(appState.settings.signSystemId, 'asl');
+
     final firstSwitch = find.byType(Switch).first;
+    await tester.ensureVisible(firstSwitch);
+    await tester.pumpAndSettle();
     await tester.tap(firstSwitch);
     await tester.pump();
 
     expect(appState.settings.highContrast, isTrue);
 
-    expect(find.text('Tema Tampilan'), findsOneWidget);
-    await tester.tap(find.text('Gelap'));
+    final gelapBtn = find.text('Gelap');
+    await tester.ensureVisible(gelapBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(gelapBtn);
     await tester.pump();
     expect(appState.settings.themeMode, 'dark');
   });
@@ -497,33 +520,33 @@ void main() {
     await tester.pump();
 
     expect(find.byType(TextField), findsOneWidget);
-    // First cycle reveals "Tolong" highlighted in blue, without "Saya" yet.
-    expect(find.text('Tolong', findRichText: true), findsWidgets);
-    expect(find.text('Saya'), findsNothing);
-
-    final tolongWidgetBefore = tester.widget<Text>(find.text('Saya').evaluate().isEmpty
-        ? find.descendant(
-            of: find.byType(IsyaraCard),
-            matching: find.text('Tolong'),
-          )
-        : find.text('Tolong'));
-    expect(tolongWidgetBefore.style?.color, IsyaraPalette.light.secondary);
-
-    // Advance past 1 playback cycle (~2.5s) to reveal "Saya" in blue & dim "Tolong".
-    await tester.pump(const Duration(milliseconds: 2600));
-    await tester.pump();
-
-    expect(find.text('Saya'), findsOneWidget);
-    final sayaWidget = tester.widget<Text>(find.text('Saya'));
-    expect(sayaWidget.style?.color, IsyaraPalette.light.secondary);
-    final tolongWidgetAfter = tester.widget<Text>(
+    // GlossRewriter reorders "Tolong saya" -> ["Saya", "Tolong"]; first cycle highlights "Saya".
+    expect(find.text('Saya', findRichText: true), findsWidgets);
+    expect(
       find.descendant(
         of: find.byType(IsyaraCard),
         matching: find.text('Tolong'),
       ),
+      findsNothing,
     );
+
+    final sayaWidgetBefore = tester.widget<Text>(find.text('Saya'));
+    expect(sayaWidgetBefore.style?.color, IsyaraPalette.light.secondary);
+
+    // Advance past 1 playback cycle (~2.5s) to reveal "Tolong" in blue & dim "Saya".
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pump();
+
+    final tolongAfterFinder = find.descendant(
+      of: find.byType(IsyaraCard),
+      matching: find.text('Tolong'),
+    );
+    expect(tolongAfterFinder, findsOneWidget);
+    final tolongWidget = tester.widget<Text>(tolongAfterFinder);
+    expect(tolongWidget.style?.color, IsyaraPalette.light.secondary);
+    final sayaWidgetAfter = tester.widget<Text>(find.text('Saya'));
     expect(
-      tolongWidgetAfter.style?.color,
+      sayaWidgetAfter.style?.color,
       IsyaraPalette.light.onSurfaceVariant.withValues(alpha: 0.65),
     );
   });
@@ -618,7 +641,7 @@ void main() {
     await tester.tap(find.text('Video Manusia'));
     await tester.pump();
     expect(appState.settings.demoVariant, 'human_video');
-    expect(find.text('Video Manusia BISINDO: Maaf'), findsOneWidget);
+    expect(find.text('Gunakan Avatar 3D'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

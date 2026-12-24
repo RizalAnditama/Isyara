@@ -1,13 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/firebase_sync_service.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
-class LeaderboardScreen extends StatelessWidget {
+enum _LeaderboardScope { global, signSystem, cohort }
+
+class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
+
+  @override
+  State<LeaderboardScreen> createState() => _LeaderboardScreenState();
+}
+
+class _LeaderboardScreenState extends State<LeaderboardScreen> {
+  _LeaderboardScope _scope = _LeaderboardScope.global;
 
   List<_LeaderboardEntry> _mergeCloudOrFallbackEntries(
     AppState appState,
@@ -53,39 +63,44 @@ class LeaderboardScreen extends StatelessWidget {
 
   List<_LeaderboardEntry> _buildEntries(AppState appState) {
     final league = appState.leagueName;
+    final activeSys = appState.settings.signSystemId;
     final peers = switch (league) {
       'Emas' => const [
-          (name: 'Raka Pratama', xp: 1540),
-          (name: 'Sinta Dewi', xp: 1380),
-          (name: 'Bima Wijaya', xp: 1210),
-          (name: 'Tari Kusuma', xp: 1080),
-          (name: 'Farhan Hakim', xp: 940),
-          (name: 'Gita Lestari', xp: 880),
+          (name: 'Raka Pratama', xp: 1540, sys: 'bisindo'),
+          (name: 'Sinta Dewi', xp: 1380, sys: 'bisindo'),
+          (name: 'Maya Lin', xp: 1210, sys: 'asl'),
+          (name: 'Aiman Hakim', xp: 1080, sys: 'bim'),
+          (name: 'Farhan Hakim', xp: 940, sys: 'bisindo'),
+          (name: 'Gita Lestari', xp: 880, sys: 'asl'),
         ],
       'Perak' => const [
-          (name: 'Sinta Dewi', xp: 820),
-          (name: 'Bima Wijaya', xp: 710),
-          (name: 'Dina Larasati', xp: 615),
-          (name: 'Farhan Hakim', xp: 495),
-          (name: 'Nisa Rahma', xp: 420),
-          (name: 'Bagas Putra', xp: 340),
+          (name: 'Sinta Dewi', xp: 820, sys: 'bisindo'),
+          (name: 'Aiman Hakim', xp: 710, sys: 'bim'),
+          (name: 'Dina Larasati', xp: 615, sys: 'bisindo'),
+          (name: 'Maya Lin', xp: 495, sys: 'asl'),
+          (name: 'Nisa Rahma', xp: 420, sys: 'bim'),
+          (name: 'Bagas Putra', xp: 340, sys: 'bisindo'),
         ],
       _ => const [
-          (name: 'Dina Larasati', xp: 320),
-          (name: 'Bagas Putra', xp: 245),
-          (name: 'Nisa Rahma', xp: 180),
-          (name: 'Tari Kusuma', xp: 120),
-          (name: 'Raka Pratama', xp: 75),
-          (name: 'Gita Lestari', xp: 30),
+          (name: 'Dina Larasati', xp: 320, sys: 'bisindo'),
+          (name: 'Bagas Putra', xp: 245, sys: 'bisindo'),
+          (name: 'Maya Lin', xp: 180, sys: 'asl'),
+          (name: 'Aiman Hakim', xp: 120, sys: 'bim'),
+          (name: 'Raka Pratama', xp: 75, sys: 'bisindo'),
+          (name: 'Nisa Rahma', xp: 30, sys: 'bim'),
         ],
     };
+
+    final filteredPeers = _scope == _LeaderboardScope.signSystem
+        ? peers.where((p) => p.sys == activeSys).toList()
+        : (_scope == _LeaderboardScope.cohort ? const <({String name, int xp, String sys})>[] : peers);
 
     final userName = appState.currentUser?.name.trim().isNotEmpty == true
         ? appState.currentUser!.name
         : 'Kamu';
 
     final list = <_LeaderboardEntry>[
-      for (final peer in peers)
+      for (final peer in filteredPeers)
         _LeaderboardEntry(
           name: peer.name,
           initials: _initialsFrom(peer.name),
@@ -126,6 +141,8 @@ class LeaderboardScreen extends StatelessWidget {
     final appState = context.watch<AppState>();
     final textTheme = Theme.of(context).textTheme;
     final activeLeague = appState.leagueName;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final activeSys = appState.settings.signSystemId;
 
     final tiers = [
       (name: 'Perunggu', color: p.streak),
@@ -144,21 +161,71 @@ class LeaderboardScreen extends StatelessWidget {
                 children: [
                   IsyaraIconButton(
                     icon: Icons.arrow_back_rounded,
-                    semanticLabel: 'Kembali',
+                    semanticLabel: l10n?.backButtonLabel ?? 'Kembali',
                     onPressed: () => Navigator.maybePop(context),
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Papan Peringkat',
+                    l10n?.leaderboardTitle ?? 'Papan Peringkat',
                     style: textTheme.headlineSmall?.copyWith(color: p.onSurface),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(l10n?.filterGlobalLabel ?? 'Global'),
+                    selected: _scope == _LeaderboardScope.global,
+                    onSelected: (_) =>
+                        setState(() => _scope = _LeaderboardScope.global),
+                  ),
+                  ChoiceChip(
+                    label: Text(
+                      '${l10n?.filterSignSystemLabel ?? 'Sign System'} (${activeSys.toUpperCase()})',
+                    ),
+                    selected: _scope == _LeaderboardScope.signSystem,
+                    onSelected: (_) =>
+                        setState(() => _scope = _LeaderboardScope.signSystem),
+                  ),
+                  ChoiceChip(
+                    label: Text(l10n?.filterCohortLabel ?? 'Cohort'),
+                    selected: _scope == _LeaderboardScope.cohort,
+                    onSelected: (_) =>
+                        setState(() => _scope = _LeaderboardScope.cohort),
                   ),
                 ],
               ),
             ),
             Expanded(
               child: StreamBuilder<List<CloudLeaderboardMember>>(
-                stream: appState.watchCloudLeaderboard(),
+                stream: appState.watchCloudLeaderboard(
+                  signSystemId:
+                      _scope == _LeaderboardScope.signSystem ? activeSys : null,
+                  cohortTag:
+                      _scope == _LeaderboardScope.cohort ? activeSys : null,
+                ),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'Gagal memuat papan peringkat.',
+                          style: textTheme.bodyLarge?.copyWith(color: p.error),
+                        ),
+                      ),
+                    );
+                  }
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData &&
+                      !appState.isGuest) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
                   final entries = _mergeCloudOrFallbackEntries(
                     appState,
                     snapshot.data ?? const [],

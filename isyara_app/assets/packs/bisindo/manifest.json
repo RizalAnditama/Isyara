@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.0",
+  "signSystemId": "bisindo",
+  "iso639_3": "inl",
+  "displayName": "BISINDO (Indonesia)",
+  "defaultAppLocale": "id-ID",
+  "packVersion": "1.0.0",
+  "minAppSchemaVersion": 1,
+  "license": "CC BY 4.0",
+  "recognitionMode": "tflite_and_dtw",
+  "attribution": {
+    "organization": "Isyara Core Team (Target Co-Validation: PUSBISINDO & GERKATIN)",
+    "reviewers": [
+      "Isyara Team"
+    ],
+    "validationStatus": "draft_seed",
+    "datasetSources": [
+      {
+        "name": "Isyara Kinematic Seed Corpus",
+        "license": "CC BY 4.0"
+      },
+      {
+        "name": "BINUS BISINDO NMM Reference",
+        "license": "CC BY 4.0"
+      }
+    ]
+  },
+  "fileChecksums": {
+    "choreography.json": "66d1c83511b49265a985fb2c235325c61a8e34f20c5f189d05185989301b4006",
+    "curriculum.json": "eeedf5f3d6adce02f0566eb4588bd536b0a09c28cb25c18228c9bea6a9e01db3",
+    "fastdtw_templates.json": "c04b768d43f2092490fd8aa57c5467f32fd54318e3b1dc6ead6403ea819e4f85",
+    "labels.txt": "aa78aa0fe53535f33b3ce7d8ac4b8ed4973e014c699e0be1b5de5ee2d15c6796",
+    "model.tflite": "36fcef5434d18d8bb59d3ebc55465b2493a385ed328e591cb6d2e2d5dd732a3e"
+  }
+}

@@ -37,6 +37,10 @@ projects/**/backup/
 projects/**/live_preview/
 projects/**/exports/isyara_pitch_deck_20261203_202745.pptx
 
+# === Node / Video Pipeline Runtime ===
+**/node_modules/
+video_pipeline/.tmp/
+
 # === OS / Editor Files ===
 .DS_Store
 Thumbs.db

@@ -87,9 +87,16 @@ class AppState extends ChangeNotifier {
     return 'Perunggu';
   }
 
-  Stream<List<CloudLeaderboardMember>> watchCloudLeaderboard() {
+  Stream<List<CloudLeaderboardMember>> watchCloudLeaderboard({
+    String? signSystemId,
+    String? cohortTag,
+  }) {
     if (isGuest) return Stream.value(const []);
-    return firebaseSync?.watchLeaderboard() ?? Stream.value(const []);
+    return firebaseSync?.watchLeaderboard(
+          signSystemId: signSystemId,
+          cohortTag: cohortTag,
+        ) ??
+        Stream.value(const []);
   }
 
   Future<void> init() async {
@@ -170,8 +177,12 @@ class AppState extends ChangeNotifier {
     _seenTutorialWordIds = storage.getSeenTutorialWords(u);
     _activePracticeDates = storage.getActivePracticeDates(u);
 
+    final units = SignSystemCatalog.unitsFor(
+      _settings.signSystemId,
+      appLocaleCode: _settings.appLocaleCode,
+    );
     var highestUnlocked = 0;
-    for (var i = 0; i < BisindoCurriculum.units.length; i++) {
+    for (var i = 0; i < units.length; i++) {
       if (isUnitUnlocked(i)) {
         highestUnlocked = i;
       }
@@ -235,6 +246,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  String _countryFromLocale(String appLocaleCode) {
+    final parts = appLocaleCode.split('-');
+    return parts.length >= 2 ? parts.last.trim().toUpperCase() : '';
+  }
+
   Future<void> _syncCurrentUserToCloud() async {
     final sync = firebaseSync;
     final user = _currentUser;
@@ -252,6 +268,8 @@ class AppState extends ChangeNotifier {
       completedWordIds: _completedWordIds,
       activePracticeDates: _activePracticeDates,
       leagueName: leagueName,
+      signSystemId: _settings.signSystemId,
+      countryCode: _countryFromLocale(_settings.appLocaleCode),
     );
   }
 
@@ -653,15 +671,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  List<LearningUnit> get activeUnits => SignSystemCatalog.unitsFor(
+        _settings.signSystemId,
+        appLocaleCode: _settings.appLocaleCode,
+      );
+
   bool isUnitUnlocked(int unitIndex) {
-    final units = BisindoCurriculum.units;
+    final units = activeUnits;
     if (unitIndex <= 0) return true;
     if (unitIndex >= units.length) return false;
     return _completedWordIds.contains(units[unitIndex - 1].bossScenario.id);
   }
 
   bool isUnitCompleted(int unitIndex) {
-    final units = BisindoCurriculum.units;
+    final units = activeUnits;
     if (unitIndex < 0 || unitIndex >= units.length) return false;
     final unit = units[unitIndex];
     return unit.words.every((w) => _completedWordIds.contains(w.id)) &&
@@ -694,7 +717,7 @@ class AppState extends ChangeNotifier {
   }
 
   bool isWordUnlocked(String wordId) {
-    final units = BisindoCurriculum.units;
+    final units = activeUnits;
     for (var uIdx = 0; uIdx < units.length; uIdx++) {
       final words = units[uIdx].words;
       for (var wIdx = 0; wIdx < words.length; wIdx++) {
@@ -709,7 +732,7 @@ class AppState extends ChangeNotifier {
   }
 
   bool isBossUnlocked(LearningUnit unit) {
-    final units = BisindoCurriculum.units;
+    final units = activeUnits;
     final uIdx = units.indexWhere((u) => u.id == unit.id);
     if (uIdx < 0 || !isUnitUnlocked(uIdx)) return false;
     return unit.words.every((w) => _completedWordIds.contains(w.id));
@@ -726,7 +749,8 @@ class AppState extends ChangeNotifier {
   /// - Up to 8 spaced-review prompts sampled from mastered words in current
   ///   & previous units (including 'halo' once mastered), capped at 10 total.
   List<PracticePromptItem> buildPracticeSessionQueue(BisindoWord targetWord) {
-    final mastered = BisindoCurriculum.allWords
+    final catalogWords = SignSystemCatalog.wordsFor(_settings.signSystemId);
+    final mastered = catalogWords
         .where((w) => w.id != targetWord.id && _completedWordIds.contains(w.id))
         .toList();
     final priorUnits =
@@ -783,7 +807,7 @@ class AppState extends ChangeNotifier {
   }
 
   void selectUnit(int index) {
-    if (index < 0 || index >= BisindoCurriculum.units.length) return;
+    if (index < 0 || index >= activeUnits.length) return;
     if (!isUnitUnlocked(index)) return;
     if (_selectedUnitIndex == index) return;
     _selectedUnitIndex = index;
@@ -827,8 +851,17 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> updateSettings(AccessibilitySettings next) async {
+    final systemChanged = _settings.signSystemId != next.signSystemId ||
+        _settings.appLocaleCode != next.appLocaleCode;
     _settings = next;
+    final unitCount = activeUnits.length;
+    if (_selectedUnitIndex >= unitCount) {
+      _selectedUnitIndex = unitCount > 0 ? unitCount - 1 : 0;
+    }
     await storage.saveSettings(next);
+    if (systemChanged) {
+      unawaited(_syncCurrentUserToCloud());
+    }
     notifyListeners();
   }
 

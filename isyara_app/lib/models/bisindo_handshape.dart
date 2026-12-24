@@ -13,6 +13,7 @@ enum HandPoseType {
   twoFingers,
   cShape,
   graspClose,
+  fPinch,
 }
 
 enum SignAnchorZone {
@@ -167,6 +168,15 @@ class Hand3DKinematics {
           pinky: [1.05, 1.18, 0.92],
           spread: 0.08,
         );
+      case HandPoseType.fPinch:
+        return const _PoseAngles(
+          thumb: [0.58, 0.42, 0.32],
+          index: [0.88, 0.95, 0.78],
+          middle: [0.05, 0.06, 0.04],
+          ring: [0.06, 0.07, 0.05],
+          pinky: [0.07, 0.08, 0.06],
+          spread: 0.14,
+        );
     }
   }
 
@@ -185,6 +195,8 @@ class Hand3DKinematics {
         return const [false, true, true, false, false];
       case HandPoseType.cShape:
         return const [true, true, true, false, false];
+      case HandPoseType.fPinch:
+        return const [false, false, true, true, true];
     }
   }
 
@@ -423,8 +435,208 @@ class Curves {
 
 class BisindoChoreographies {
   static Sign3DChoreography forWord(BisindoWord word) {
-    return _catalog[word.id] ?? _fallbackForWord(word);
+    if (word.signSystemId != 'bisindo') {
+      final sysOverride = _systemOverrides[word.signSystemId]?[word.conceptId];
+      if (sysOverride != null) return sysOverride;
+    }
+    return _catalog[word.conceptId] ?? _fallbackForWord(word);
   }
+
+  static const Map<String, Map<String, Sign3DChoreography>> _systemOverrides = {
+    'asl': {
+      'halo': Sign3DChoreography(
+        wordId: 'halo',
+        handsRequired: 1,
+        primaryPose: HandPoseType.flatPalm,
+        anchorZone: SignAnchorZone.forehead,
+        expectedExtendedFingers: [true, true, true, true, true],
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.56, 0.28),
+            primaryPose: HandPoseType.flatPalm,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.74, 0.32),
+            primaryPose: HandPoseType.flatPalm,
+          ),
+        ],
+      ),
+      'permisi': Sign3DChoreography(
+        wordId: 'permisi',
+        handsRequired: 2,
+        primaryPose: HandPoseType.flatPalm,
+        anchorZone: SignAnchorZone.chest,
+        expectedExtendedFingers: [true, true, true, true, true],
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.46, 0.58),
+            primaryPose: HandPoseType.flatPalm,
+            secondaryOffset: Offset(0.44, 0.62),
+            secondaryPose: HandPoseType.flatPalm,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.62, 0.54),
+            primaryPose: HandPoseType.flatPalm,
+            secondaryOffset: Offset(0.44, 0.62),
+            secondaryPose: HandPoseType.flatPalm,
+          ),
+        ],
+      ),
+      'keluarga': Sign3DChoreography(
+        wordId: 'keluarga',
+        handsRequired: 2,
+        primaryPose: HandPoseType.fPinch,
+        anchorZone: SignAnchorZone.chest,
+        expectedExtendedFingers: [false, false, true, true, true],
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.54, 0.52),
+            primaryPose: HandPoseType.fPinch,
+            secondaryOffset: Offset(0.46, 0.52),
+            secondaryPose: HandPoseType.fPinch,
+          ),
+          HandKeyframe3D(
+            progress: 0.5,
+            primaryOffset: Offset(0.70, 0.56),
+            primaryPose: HandPoseType.fPinch,
+            secondaryOffset: Offset(0.30, 0.56),
+            secondaryPose: HandPoseType.fPinch,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.56, 0.64),
+            primaryPose: HandPoseType.fPinch,
+            secondaryOffset: Offset(0.44, 0.64),
+            secondaryPose: HandPoseType.fPinch,
+          ),
+        ],
+      ),
+      'berangkat': Sign3DChoreography(
+        wordId: 'berangkat',
+        handsRequired: 2,
+        primaryPose: HandPoseType.pointIndex,
+        anchorZone: SignAnchorZone.neutralFront,
+        expectedExtendedFingers: [false, true, false, false, false],
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.56, 0.58),
+            primaryPose: HandPoseType.pointIndex,
+            secondaryOffset: Offset(0.44, 0.58),
+            secondaryPose: HandPoseType.pointIndex,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.68, 0.44),
+            primaryPose: HandPoseType.pointIndex,
+            secondaryOffset: Offset(0.32, 0.44),
+            secondaryPose: HandPoseType.pointIndex,
+          ),
+        ],
+      ),
+      'datang': Sign3DChoreography(
+        wordId: 'datang',
+        handsRequired: 2,
+        primaryPose: HandPoseType.pointIndex,
+        anchorZone: SignAnchorZone.neutralFront,
+        expectedExtendedFingers: [false, true, false, false, false],
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.68, 0.44),
+            primaryPose: HandPoseType.pointIndex,
+            secondaryOffset: Offset(0.32, 0.44),
+            secondaryPose: HandPoseType.pointIndex,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.56, 0.58),
+            primaryPose: HandPoseType.pointIndex,
+            secondaryOffset: Offset(0.44, 0.58),
+            secondaryPose: HandPoseType.pointIndex,
+          ),
+        ],
+      ),
+    },
+    'bim': {
+      'maaf': Sign3DChoreography(
+        wordId: 'maaf',
+        handsRequired: 2,
+        primaryPose: HandPoseType.flatPalm,
+        anchorZone: SignAnchorZone.chest,
+        expectedExtendedFingers: [true, true, true, true, true],
+        headNodAmp: 0.14,
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.52, 0.54),
+            primaryPose: HandPoseType.flatPalm,
+            secondaryOffset: Offset(0.48, 0.54),
+            secondaryPose: HandPoseType.flatPalm,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.52, 0.54),
+            primaryPose: HandPoseType.flatPalm,
+            secondaryOffset: Offset(0.48, 0.54),
+            secondaryPose: HandPoseType.flatPalm,
+          ),
+        ],
+      ),
+      'permisi': Sign3DChoreography(
+        wordId: 'permisi',
+        handsRequired: 2,
+        primaryPose: HandPoseType.flatPalm,
+        anchorZone: SignAnchorZone.chest,
+        expectedExtendedFingers: [true, true, true, true, true],
+        headNodAmp: 0.14,
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.56, 0.60),
+            primaryPose: HandPoseType.flatPalm,
+            secondaryOffset: Offset(0.44, 0.60),
+            secondaryPose: HandPoseType.flatPalm,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.56, 0.48),
+            primaryPose: HandPoseType.flatPalm,
+            secondaryOffset: Offset(0.44, 0.48),
+            secondaryPose: HandPoseType.flatPalm,
+          ),
+        ],
+      ),
+      'keluarga': Sign3DChoreography(
+        wordId: 'keluarga',
+        handsRequired: 2,
+        primaryPose: HandPoseType.fPinch,
+        anchorZone: SignAnchorZone.chest,
+        expectedExtendedFingers: [false, false, true, true, true],
+        keyframes: [
+          HandKeyframe3D(
+            progress: 0.0,
+            primaryOffset: Offset(0.54, 0.52),
+            primaryPose: HandPoseType.fPinch,
+            secondaryOffset: Offset(0.46, 0.52),
+            secondaryPose: HandPoseType.fPinch,
+          ),
+          HandKeyframe3D(
+            progress: 1.0,
+            primaryOffset: Offset(0.56, 0.64),
+            primaryPose: HandPoseType.fPinch,
+            secondaryOffset: Offset(0.44, 0.64),
+            secondaryPose: HandPoseType.fPinch,
+          ),
+        ],
+      ),
+    },
+  };
 
   static Sign3DChoreography _fallbackForWord(BisindoWord word) {
     final pts = word.trajectoryPoints;

@@ -438,6 +438,8 @@ class _LessonAiCameraPracticeScreenState
                                     ? HumanSignVideoPlayer(
                                         word: currentWord,
                                         height: 230,
+                                        speed: _tutorialSpeed,
+                                        loop: true,
                                       )
                                     : Column(
                                         children: [
@@ -745,7 +747,7 @@ class _PracticeFooter extends StatelessWidget {
                       ],
                       Text(
                         eval == SignEvaluation.retry
-                            ? 'Belum tepat — ${feedback!.diagnosticHint}'
+                            ? 'Belum tepat: ${feedback!.diagnosticHint}'
                             : feedback!.diagnosticHint,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -764,6 +766,7 @@ class _PracticeFooter extends StatelessWidget {
                       title,
                       style: TextStyle(
                         fontFamily: 'Fredoka',
+                        fontFamilyFallback: const ['Nunito'],
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: fg,

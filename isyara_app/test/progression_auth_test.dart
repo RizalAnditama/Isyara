@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,8 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:isyara_app/data/bisindo_curriculum.dart';
 import 'package:isyara_app/models/bisindo_handshape.dart';
 import 'package:isyara_app/models/recognition_models.dart';
+import 'package:isyara_app/services/fast_dtw_engine.dart';
+import 'package:isyara_app/services/feelsound_service.dart';
 import 'package:isyara_app/services/firebase_sync_service.dart';
+import 'package:isyara_app/services/gloss_rewriter_service.dart';
 import 'package:isyara_app/services/local_storage_service.dart';
+import 'package:isyara_app/services/sign_pack_manager.dart';
 import 'package:isyara_app/services/sign_recognition_service.dart';
 import 'package:isyara_app/state/app_state.dart';
 import 'package:isyara_app/theme/isyara_theme.dart';
@@ -389,7 +397,7 @@ void main() {
       expect(fb.accuracyPercent, greaterThanOrEqualTo(65));
     });
 
-    test('Real humanoid rigged Xbot GLB asset and human YouTube IDs exist cleanly',
+    test('Real humanoid rigged Xbot GLB asset and built-in Sign System packs exist cleanly',
         () {
       final glbFile = File('assets/3d/xbot_avatar.glb');
       expect(glbFile.existsSync(), isTrue);
@@ -399,30 +407,31 @@ void main() {
       expect(bytes.sublist(0, 4), [0x67, 0x6C, 0x54, 0x46]);
 
       expect(File('assets/3d/isyara_hand_rigged.glb').existsSync(), isFalse);
-      final withVideo = BisindoCurriculum.allWords
-          .where((w) => w.youtubeVideoId != null && w.youtubeVideoId!.isNotEmpty)
-          .toList();
-      expect(withVideo.length, 11);
-      final ids = withVideo.map((w) => w.youtubeVideoId!).toList();
-      expect(ids.toSet().length, ids.length);
-      expect(BisindoCurriculum.findById('ayah').youtubeVideoId, '-xeL9SVqouw');
-      for (final nullWordId in [
-        'permisi',
-        'tolong',
-        'saya',
-        'teman',
-        'keluarga',
-        'nama',
-        'belajar',
-        'cari',
-        'berangkat',
-      ]) {
-        expect(
-          BisindoCurriculum.findById(nullWordId).youtubeVideoId,
-          isNull,
-          reason: '$nullWordId must not point to an unrelated compilation video',
-        );
+      for (final sys in const ['bisindo', 'asl', 'bim']) {
+        final words = SignSystemCatalog.wordsFor(sys);
+        expect(words.length, 20);
+        for (final w in words) {
+          expect(w.localVideoAsset, 'assets/videos/$sys/${w.conceptId}.mp4');
+        }
+        for (final fname in const [
+          'manifest.json',
+          'curriculum.json',
+          'choreography.json',
+          'fastdtw_templates.json',
+          'labels.txt',
+          'model.tflite',
+        ]) {
+          expect(
+            File('assets/packs/$sys/$fname').existsSync(),
+            isTrue,
+            reason: 'Missing assets/packs/$sys/$fname',
+          );
+        }
       }
+      final curriculumRaw = File('lib/data/bisindo_curriculum.dart').readAsStringSync();
+      final wordModelRaw = File('lib/models/bisindo_word.dart').readAsStringSync();
+      expect(curriculumRaw.toLowerCase().contains('youtube'), isFalse);
+      expect(wordModelRaw.toLowerCase().contains('youtube'), isFalse);
     });
 
     test('System theme palette, register-to-login fallback, swapHandedness & Duolingo queue work',
@@ -988,6 +997,233 @@ void main() {
       expect(tkWrongResults.last.evaluation, SignEvaluation.retry);
       await tkWrongSub.cancel();
       await tkWrongService.dispose();
+    });
+  });
+
+  group('APAC Expansion & Edge-First Pipelines', () {
+    Uint8List buildPackZip({
+      String signSystemId = 'fsl',
+      String license = 'CC BY 4.0',
+      String datasetLicense = 'CC BY 4.0',
+      bool corruptHash = false,
+      String? badFilename,
+    }) {
+      final labelsBytes = utf8.encode('halo\n');
+      final labelsHash = corruptHash
+          ? '0' * 64
+          : sha256.convert(labelsBytes).toString().toLowerCase();
+      final manifestMap = {
+        'schemaVersion': '1.0',
+        'signSystemId': signSystemId,
+        'iso639_3': 'psp',
+        'displayName': 'Filipino Sign Language',
+        'defaultAppLocale': 'fil-PH',
+        'packVersion': '1.0.0',
+        'minAppSchemaVersion': 1,
+        'license': license,
+        'recognitionMode': 'fastdtw_only',
+        'attribution': {
+          'organization': 'Isyara Test',
+          'reviewers': ['Reviewer'],
+          'validationStatus': 'draft_seed',
+          'datasetSources': [
+            {'name': 'Test Seed', 'license': datasetLicense},
+          ],
+        },
+        'fileChecksums': {
+          'labels.txt': labelsHash,
+        },
+      };
+      final archive = Archive();
+      final manifestBytes = utf8.encode(jsonEncode(manifestMap));
+      archive.addFile(
+        ArchiveFile('manifest.json', manifestBytes.length, manifestBytes),
+      );
+      archive.addFile(
+        ArchiveFile('labels.txt', labelsBytes.length, labelsBytes),
+      );
+      if (badFilename != null) {
+        final badBytes = utf8.encode('evil');
+        archive.addFile(ArchiveFile(badFilename, badBytes.length, badBytes));
+      }
+      return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    }
+
+    test('SignPackManager validates SHA-256 and rejects bad extensions & NC licenses',
+        () async {
+      final tempRoot = Directory.systemTemp.createTempSync('isyara_packs_test_');
+      try {
+        final manager = SignPackManager();
+        final okZip = buildPackZip();
+        final installed = await manager.installPackZipBytesToRoot(okZip, tempRoot);
+        expect(installed.manifest.signSystemId, 'fsl');
+        expect(installed.isBuiltIn, isFalse);
+
+        await expectLater(
+          manager.installPackZipBytesToRoot(
+            buildPackZip(corruptHash: true),
+            tempRoot,
+          ),
+          throwsA(isA<SignPackException>()),
+        );
+        await expectLater(
+          manager.installPackZipBytesToRoot(
+            buildPackZip(badFilename: 'payload.exe'),
+            tempRoot,
+          ),
+          throwsA(isA<SignPackException>()),
+        );
+        await expectLater(
+          manager.installPackZipBytesToRoot(
+            buildPackZip(license: 'CC BY-NC 4.0'),
+            tempRoot,
+          ),
+          throwsA(isA<SignPackException>()),
+        );
+        await expectLater(
+          manager.installPackZipBytesToRoot(
+            buildPackZip(datasetLicense: 'C-UDA'),
+            tempRoot,
+          ),
+          throwsA(isA<SignPackException>()),
+        );
+      } finally {
+        if (tempRoot.existsSync()) tempRoot.deleteSync(recursive: true);
+      }
+    });
+
+    test('FastDtwEngine supports 144-dim pose weighting and 126-dim legacy fallback',
+        () {
+      const dtw = FastDtwEngine();
+      final legacySample126 = List<List<double>>.generate(
+        10,
+        (i) => List<double>.generate(126, (j) => (j % 3) * 0.05 + i * 0.002),
+      );
+      final query144 = List<List<double>>.generate(
+        10,
+        (i) => [
+          ...legacySample126[i],
+          ...List<double>.filled(18, 0.2),
+        ],
+      );
+      final legacyEntry = CustomDialectEntry(
+        word: 'Kantin Lama',
+        signSystemId: 'bisindo',
+        samples: [legacySample126],
+        createdAt: DateTime.now(),
+      );
+      final legacyMatch = dtw.matchBest(
+        query144,
+        [legacyEntry],
+        activeSignSystemId: 'bisindo',
+      );
+      expect(legacyMatch, isNotNull);
+      expect(legacyMatch!.distance, closeTo(0.0, 1e-6));
+
+      final otherPose = List<List<double>>.generate(
+        10,
+        (i) => [
+          ...legacySample126[i],
+          ...List<double>.filled(18, -0.5),
+        ],
+      );
+      final distSame = dtw.computeDistance(query144, query144);
+      final distDiffPose = dtw.computeDistance(query144, otherPose);
+      expect(distSame, closeTo(0.0, 1e-6));
+      expect(distDiffPose, greaterThan(0.10));
+    });
+
+    test('GlossRewriterService routes multi-(AppLocale, SignSystem) pairs', () {
+      final rewriter = GlossRewriterService();
+
+      final aslToId = rewriter.rewriteSignToText(
+        const ['HELLO', 'HELP'],
+        signSystemId: 'asl',
+        appLocaleCode: 'id-ID',
+      );
+      expect(aslToId.toLowerCase(), contains('halo'));
+      expect(aslToId.toLowerCase(), contains('tolong'));
+
+      final bimToEn = rewriter.rewriteSignToText(
+        const ['TERIMA KASIH'],
+        signSystemId: 'bim',
+        appLocaleCode: 'en-US',
+      );
+      expect(bimToEn.toLowerCase(), contains('thank you'));
+
+      final concepts = rewriter.rewriteTextToConceptIds(
+        'Where are you going?',
+        appLocaleCode: 'en-US',
+        signSystemId: 'asl',
+      );
+      expect(concepts, containsAll(const ['berangkat', 'dimana']));
+    });
+
+    test('FeelSoundService gates YAMNet on quiet PCM, triggers on loud burst, and toggles Pocket Boost',
+        () async {
+      final service = FeelSoundService();
+      service.setPocketBoostEnabled(true);
+      expect(service.isPocketBoostEnabled, isTrue);
+
+      final silence = List<double>.filled(1024, 0.002);
+      await service.processTestPcmChunk(silence, nowMsOverride: 1000);
+      expect(service.lastYamnetGatedRun, isFalse);
+
+      // Loud chunk on chunkCounter multiple of 4 (advance 3 quiet chunks first so counter%4==0 aligns cleanly)
+      await service.processTestPcmChunk(silence, nowMsOverride: 1050);
+      await service.processTestPcmChunk(silence, nowMsOverride: 1100);
+      await service.processTestPcmChunk(silence, nowMsOverride: 1150);
+
+      final loud = List<double>.filled(1024, 0.65);
+      await service.processTestPcmChunk(loud, nowMsOverride: 1200);
+      expect(service.lastYamnetGatedRun, isTrue);
+    });
+
+    test('SkeletonPackBundle exports v2 JSON and rejects raw video/face payloads',
+        () {
+      final entry = CustomDialectEntry(
+        word: 'Stasiun',
+        signSystemId: 'bim',
+        conceptId: 'stasiun',
+        regionTag: 'Kuala Lumpur',
+        communityTag: 'KL Sentral',
+        source: 'self_recorded',
+        samples: [
+          [
+            List<double>.filled(144, 0.1),
+          ],
+        ],
+        createdAt: DateTime(2026, 1, 1),
+      );
+      final bundle = SkeletonPackBundle(
+        signSystemId: 'bim',
+        communityTag: 'KL Sentral',
+        entries: [entry],
+      );
+      final rawJson = bundle.toJsonString();
+      final decoded = SkeletonPackBundle.fromJsonString(rawJson);
+      expect(decoded.schema, SkeletonPackBundle.schemaV2);
+      expect(decoded.signSystemId, 'bim');
+      expect(decoded.entries.single.word, 'Stasiun');
+      expect(decoded.entries.single.regionTag, 'Kuala Lumpur');
+
+      final poisoned = jsonEncode({
+        'schema': SkeletonPackBundle.schemaV2,
+        'sign_system_id': 'bisindo',
+        'entries': [
+          {
+            'word': 'Test',
+            'face_coordinates': [0.1, 0.2],
+            'samples': [
+              [List<double>.filled(144, 0.0)],
+            ],
+          },
+        ],
+      });
+      expect(
+        () => SkeletonPackBundle.fromJsonString(poisoned),
+        throwsFormatException,
+      );
     });
   });
 }

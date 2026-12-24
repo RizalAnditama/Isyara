@@ -4,18 +4,22 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../models/bisindo_word.dart';
+import '../services/sign_pack_manager.dart';
 import '../theme/isyara_theme.dart';
 
-/// Interactive offline Three.js WebGL renderer driving Isyara's 17-bone
-/// rigged & skinned `.glb` hand model (`assets/3d/isyara_hand_rigged.glb`).
+/// Interactive offline Three.js WebGL renderer driving Isyara's rigged `.glb`
+/// humanoid avatar (`assets/3d/xbot_avatar.glb`) via single-source `(signSystemId, conceptId)`
+/// IK keyframes and Thermal Governor idle WebGL loop pausing.
 class RiggedHand3DViewer extends StatefulWidget {
   final BisindoWord word;
   final double speed;
   final bool isPlaying;
   final bool loop;
+  final bool isActive;
   final VoidCallback? onCycleComplete;
 
   const RiggedHand3DViewer({
@@ -24,6 +28,7 @@ class RiggedHand3DViewer extends StatefulWidget {
     this.speed = 1.0,
     this.isPlaying = true,
     this.loop = true,
+    this.isActive = true,
     this.onCycleComplete,
   });
 
@@ -37,18 +42,36 @@ class RiggedHand3DViewer extends StatefulWidget {
   State<RiggedHand3DViewer> createState() => _RiggedHand3DViewerState();
 }
 
-class _RiggedHand3DViewerState extends State<RiggedHand3DViewer> {
+class _RiggedHand3DViewerState extends State<RiggedHand3DViewer>
+    with WidgetsBindingObserver {
   static String? _cachedGlbBase64;
 
   WebViewController? _controller;
   bool _pageReady = false;
   bool _glbInjected = false;
+  bool _appPaused = false;
   String _viewAngle = 'front';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initWebView();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final nextPaused = state != AppLifecycleState.resumed;
+    if (nextPaused != _appPaused) {
+      _appPaused = nextPaused;
+      _pushConfig();
+    }
   }
 
   void _initWebView() {
@@ -86,9 +109,25 @@ class _RiggedHand3DViewerState extends State<RiggedHand3DViewer> {
             .buffer
             .asUint8List(),
       );
-      await ctrl.runJavaScript("window.loadAvatarGlbBase64('$_cachedGlbBase64');");
+      await ctrl
+          .runJavaScript("window.loadAvatarGlbBase64('$_cachedGlbBase64');");
     }
     await _pushConfig();
+  }
+
+  Future<Map<String, dynamic>?> _resolvePackChoreography() async {
+    try {
+      final packManager = context.read<SignPackManager>();
+      final map =
+          await packManager.loadChoreographies(widget.word.signSystemId);
+      final entry = map?[widget.word.conceptId];
+      if (entry is Map<String, dynamic>) {
+        return entry;
+      }
+    } catch (_) {
+      // Optional provider in standalone widget tests
+    }
+    return null;
   }
 
   Future<void> _pushConfig() async {
@@ -96,14 +135,19 @@ class _RiggedHand3DViewerState extends State<RiggedHand3DViewer> {
     if (ctrl == null || !_pageReady || !mounted) return;
     final highContrast = IsyaraPalette.of(context).isHighContrast;
     final darkMode = Theme.of(context).brightness == Brightness.dark;
+    final choreoPayload = await _resolvePackChoreography();
+    if (!mounted) return;
     final payload = jsonEncode({
-      'wordId': widget.word.id,
+      'wordId': widget.word.conceptId,
+      'signSystemId': widget.word.signSystemId,
       'speed': widget.speed,
       'playing': widget.isPlaying,
       'loop': widget.loop,
+      'paused': _appPaused || !widget.isActive,
       'highContrast': highContrast,
       'darkMode': darkMode,
       'viewAngle': _viewAngle,
+      'choreography': ?choreoPayload,
     });
     await ctrl.runJavaScript('window.setSignConfig($payload);');
   }
@@ -117,10 +161,12 @@ class _RiggedHand3DViewerState extends State<RiggedHand3DViewer> {
   @override
   void didUpdateWidget(covariant RiggedHand3DViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.word.id != widget.word.id ||
+    if (oldWidget.word.conceptId != widget.word.conceptId ||
+        oldWidget.word.signSystemId != widget.word.signSystemId ||
         oldWidget.speed != widget.speed ||
         oldWidget.isPlaying != widget.isPlaying ||
-        oldWidget.loop != widget.loop) {
+        oldWidget.loop != widget.loop ||
+        oldWidget.isActive != widget.isActive) {
       _pushConfig();
     }
   }
@@ -160,7 +206,8 @@ class _RiggedHand3DViewerState extends State<RiggedHand3DViewer> {
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 40),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: p.surface.withValues(alpha: 0.88),
                   borderRadius: BorderRadius.circular(12),

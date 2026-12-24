@@ -1,0 +1,385 @@
+{
+  "signSystemId": "bisindo",
+  "items": [
+    {
+      "conceptId": "halo",
+      "signSystemId": "bisindo",
+      "gloss": "HALO",
+      "labels": {
+        "id": "Halo",
+        "en": "Hello",
+        "ms": "Hai"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "waving_hand",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/halo.mp4"
+    },
+    {
+      "conceptId": "terima_kasih",
+      "signSystemId": "bisindo",
+      "gloss": "TERIMA KASIH",
+      "labels": {
+        "id": "Terima Kasih",
+        "en": "Thank You",
+        "ms": "Terima Kasih"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": true,
+      "iconKey": "volunteer_activism",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/terima_kasih.mp4"
+    },
+    {
+      "conceptId": "maaf",
+      "signSystemId": "bisindo",
+      "gloss": "MAAF",
+      "labels": {
+        "id": "Maaf",
+        "en": "Sorry",
+        "ms": "Maaf"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "front_hand",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/maaf.mp4"
+    },
+    {
+      "conceptId": "permisi",
+      "signSystemId": "bisindo",
+      "gloss": "PERMISI",
+      "labels": {
+        "id": "Permisi",
+        "en": "Excuse Me",
+        "ms": "Tumpang Lalu"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "pan_tool",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/permisi.mp4"
+    },
+    {
+      "conceptId": "tolong",
+      "signSystemId": "bisindo",
+      "gloss": "TOLONG",
+      "labels": {
+        "id": "Tolong",
+        "en": "Help",
+        "ms": "Tolong"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "support",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/tolong.mp4"
+    },
+    {
+      "conceptId": "pagi",
+      "signSystemId": "bisindo",
+      "gloss": "PAGI",
+      "labels": {
+        "id": "Pagi",
+        "en": "Morning",
+        "ms": "Pagi"
+      },
+      "unitId": "unit_1",
+      "category": "sapaan",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "wb_sunny",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/pagi.mp4"
+    },
+    {
+      "conceptId": "saya",
+      "signSystemId": "bisindo",
+      "gloss": "SAYA",
+      "labels": {
+        "id": "Saya",
+        "en": "I / Me",
+        "ms": "Saya"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": true,
+      "isForwardPush": false,
+      "iconKey": "person",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/saya.mp4"
+    },
+    {
+      "conceptId": "teman",
+      "signSystemId": "bisindo",
+      "gloss": "TEMAN",
+      "labels": {
+        "id": "Teman",
+        "en": "Friend",
+        "ms": "Kawan"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "group",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/teman.mp4"
+    },
+    {
+      "conceptId": "keluarga",
+      "signSystemId": "bisindo",
+      "gloss": "KELUARGA",
+      "labels": {
+        "id": "Keluarga",
+        "en": "Family",
+        "ms": "Keluarga"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "family_restroom",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/keluarga.mp4"
+    },
+    {
+      "conceptId": "ibu",
+      "signSystemId": "bisindo",
+      "gloss": "IBU",
+      "labels": {
+        "id": "Ibu",
+        "en": "Mother",
+        "ms": "Ibu"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": true,
+      "isForwardPush": false,
+      "iconKey": "face_3",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/ibu.mp4"
+    },
+    {
+      "conceptId": "ayah",
+      "signSystemId": "bisindo",
+      "gloss": "AYAH",
+      "labels": {
+        "id": "Ayah",
+        "en": "Father",
+        "ms": "Bapa"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": true,
+      "isForwardPush": false,
+      "iconKey": "face_6",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/ayah.mp4"
+    },
+    {
+      "conceptId": "nama",
+      "signSystemId": "bisindo",
+      "gloss": "NAMA",
+      "labels": {
+        "id": "Nama",
+        "en": "Name",
+        "ms": "Nama"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "badge",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/nama.mp4"
+    },
+    {
+      "conceptId": "belajar",
+      "signSystemId": "bisindo",
+      "gloss": "BELAJAR",
+      "labels": {
+        "id": "Belajar",
+        "en": "Learn",
+        "ms": "Belajar"
+      },
+      "unitId": "unit_2",
+      "category": "keluarga",
+      "handsRequired": 2,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "school",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/belajar.mp4"
+    },
+    {
+      "conceptId": "apa",
+      "signSystemId": "bisindo",
+      "gloss": "APA",
+      "labels": {
+        "id": "Apa",
+        "en": "What",
+        "ms": "Apa"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 2,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "help",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/apa.mp4"
+    },
+    {
+      "conceptId": "dimana",
+      "signSystemId": "bisindo",
+      "gloss": "DIMANA",
+      "labels": {
+        "id": "Di Mana",
+        "en": "Where",
+        "ms": "Di Mana"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "location_on",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/dimana.mp4"
+    },
+    {
+      "conceptId": "kapan",
+      "signSystemId": "bisindo",
+      "gloss": "KAPAN",
+      "labels": {
+        "id": "Kapan",
+        "en": "When",
+        "ms": "Bila"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 2,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "schedule",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/kapan.mp4"
+    },
+    {
+      "conceptId": "siapa",
+      "signSystemId": "bisindo",
+      "gloss": "SIAPA",
+      "labels": {
+        "id": "Siapa",
+        "en": "Who",
+        "ms": "Siapa"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "question",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "person_search",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/siapa.mp4"
+    },
+    {
+      "conceptId": "cari",
+      "signSystemId": "bisindo",
+      "gloss": "CARI",
+      "labels": {
+        "id": "Cari",
+        "en": "Search",
+        "ms": "Cari"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "search",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/cari.mp4"
+    },
+    {
+      "conceptId": "berangkat",
+      "signSystemId": "bisindo",
+      "gloss": "BERANGKAT",
+      "labels": {
+        "id": "Berangkat",
+        "en": "Go / Leave",
+        "ms": "Pergi"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": true,
+      "iconKey": "directions_transit",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/berangkat.mp4"
+    },
+    {
+      "conceptId": "datang",
+      "signSystemId": "bisindo",
+      "gloss": "DATANG",
+      "labels": {
+        "id": "Datang",
+        "en": "Come",
+        "ms": "Datang"
+      },
+      "unitId": "unit_3",
+      "category": "layanan",
+      "handsRequired": 1,
+      "expectedNmm": "neutral",
+      "allowHoldGesture": false,
+      "isForwardPush": false,
+      "iconKey": "login",
+      "xpReward": 15,
+      "localVideoAsset": "assets/videos/bisindo/datang.mp4"
+    }
+  ]
+}

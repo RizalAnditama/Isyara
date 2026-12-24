@@ -42,17 +42,17 @@ class AppRouter {
       case '/lesson-demo':
         final word = settings.arguments is BisindoWord
             ? settings.arguments as BisindoWord
-            : BisindoCurriculum.findById('halo');
+            : SignSystemCatalog.findById('halo');
         return _page(LessonPeragaanGerakanScreen(word: word), settings);
       case '/lesson-practice':
         final word = settings.arguments is BisindoWord
             ? settings.arguments as BisindoWord
-            : BisindoCurriculum.findById('halo');
+            : SignSystemCatalog.findById('halo');
         return _page(LessonAiCameraPracticeScreen(word: word), settings);
       case '/boss-roleplay':
         final scenario = settings.arguments is RoleplayScenario
             ? settings.arguments as RoleplayScenario
-            : BisindoCurriculum.units.first.bossScenario;
+            : SignSystemCatalog.unitsFor('bisindo').first.bossScenario;
         return _page(BossLevelAiRoleplayScreen(scenario: scenario), settings);
       case '/jembatan':
         return _page(const MainShellScreen(initialTab: 1), settings);

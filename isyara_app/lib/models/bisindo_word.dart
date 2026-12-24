@@ -4,8 +4,11 @@ import 'recognition_models.dart';
 
 enum WordCategory { sapaan, keluarga, layanan, umum }
 
-class BisindoWord {
-  final String id;
+typedef BisindoWord = SignWord;
+
+class SignWord {
+  final String conceptId;
+  final String signSystemId;
   final String label;
   final String gloss;
   final String unitId;
@@ -20,10 +23,15 @@ class BisindoWord {
   final NmmMarker expectedNmm;
   final List<String> steps;
   final bool curvedTrajectory;
-  final String? youtubeVideoId;
+  final bool allowHoldGesture;
+  final bool isForwardPush;
+  final String? localVideoAsset;
+  final Map<String, String> localizedLabels;
 
-  const BisindoWord({
-    required this.id,
+  const SignWord({
+    String? conceptId,
+    String? id,
+    this.signSystemId = 'bisindo',
     required this.label,
     required this.gloss,
     required this.unitId,
@@ -38,8 +46,18 @@ class BisindoWord {
     this.expectedNmm = NmmMarker.neutral,
     this.steps = const [],
     this.curvedTrajectory = true,
-    this.youtubeVideoId,
-  });
+    this.allowHoldGesture = false,
+    this.isForwardPush = false,
+    this.localVideoAsset,
+    this.localizedLabels = const {},
+  }) : conceptId = conceptId ?? id ?? '';
+
+  String get id => conceptId;
+
+  String labelForLocale(String appLocaleCode) {
+    final lang = appLocaleCode.split('-').first.toLowerCase();
+    return localizedLabels[lang] ?? label;
+  }
 
   String get handsLabel => handsRequired == 1 ? '1 Tangan' : '2 Tangan';
 }
@@ -49,7 +67,7 @@ class LearningUnit {
   final int number;
   final String title;
   final String subtitle;
-  final List<BisindoWord> words;
+  final List<SignWord> words;
   final RoleplayScenario bossScenario;
 
   const LearningUnit({

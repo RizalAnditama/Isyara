@@ -99,6 +99,7 @@ class StreakScreen extends StatelessWidget {
                           '$streak',
                           style: TextStyle(
                             fontFamily: 'Fredoka',
+                            fontFamilyFallback: const ['Nunito'],
                             fontSize: 48,
                             height: 1.05,
                             fontWeight: FontWeight.w700,

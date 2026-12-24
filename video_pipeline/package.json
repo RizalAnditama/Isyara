@@ -1,0 +1,20 @@
+{
+  "name": "isyara-video-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build-time deterministic Remotion + ffmpeg pipeline for offline H.265/VP9 sign demonstrations (BISINDO, ASL, BIM).",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "build:manifest": "node scripts/build_manifest.mjs",
+    "render:all": "node scripts/render_and_compress.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.220"
+  },
+  "devDependencies": {
+    "@remotion/cli": "^4.0.220",
+    "typescript": "^5.7.2"
+  }
+}

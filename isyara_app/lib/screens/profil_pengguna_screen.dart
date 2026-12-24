@@ -23,9 +23,11 @@ class ProfilPenggunaScreen extends StatelessWidget {
     final appState = context.watch<AppState>();
     final textTheme = Theme.of(context).textTheme;
     final user = appState.currentUser;
-    final totalWords = BisindoCurriculum.allWords.length;
+    final catalogWords =
+        SignSystemCatalog.wordsFor(appState.settings.signSystemId);
+    final totalWords = catalogWords.length;
     final masteredWords = appState.completedWordIds
-        .where((id) => BisindoCurriculum.allWords.any((w) => w.id == id))
+        .where((id) => catalogWords.any((w) => w.id == id))
         .length;
 
     final displayName = appState.isGuest
@@ -76,6 +78,7 @@ class ProfilPenggunaScreen extends StatelessWidget {
                             user?.initials ?? 'I',
                             style: TextStyle(
                               fontFamily: 'Fredoka',
+                              fontFamilyFallback: const ['Nunito'],
                               fontSize: 28,
                               fontWeight: FontWeight.w700,
                               color: p.onPrimaryContainer,
