@@ -37,7 +37,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AppState>.value(value: appState),
           Provider<FeelSoundService>(create: (_) => FeelSoundService()),
-          Provider<SignPackManager>.value(value: packManager),
+          ChangeNotifierProvider<SignPackManager>.value(value: packManager),
           Provider<SignPackRegistryService>.value(value: registry),
         ],
         child: MaterialApp(
@@ -74,19 +74,20 @@ void main() {
     }
 
     // Install FSL pack from catalog
-    final installBtn = find.widgetWithText(ElevatedButton, 'Pasang').first;
+    final installBtn = find.text('PASANG').first;
     await tester.tap(installBtn);
     await settleRealIo();
 
     expect(packManager.getPack('fil'), isNotNull);
-    expect(find.text('Aktifkan'), findsOneWidget);
-    expect(find.text('Hapus'), findsOneWidget);
+    expect(find.text('AKTIFKAN'), findsOneWidget);
+    expect(find.text('HAPUS'), findsOneWidget);
 
-    await tester.tap(find.text('Aktifkan'));
+    await tester.tap(find.text('AKTIFKAN'));
     await settleRealIo();
     expect(appState.settings.signSystemId, 'fil');
+    expect(find.text('AKTIF'), findsOneWidget);
 
-    await tester.tap(find.text('Hapus'));
+    await tester.tap(find.text('HAPUS'));
     await settleRealIo();
     expect(packManager.getPack('fil'), isNull);
     expect(appState.settings.signSystemId, 'bisindo');
@@ -104,7 +105,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AppState>.value(value: appState),
           Provider<FeelSoundService>(create: (_) => FeelSoundService()),
-          Provider<SignPackManager>.value(value: packManager),
+          ChangeNotifierProvider<SignPackManager>.value(value: packManager),
           Provider<SignPackRegistryService>(
             create: (_) => SignPackRegistryService(),
           ),

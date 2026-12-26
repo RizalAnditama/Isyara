@@ -16,6 +16,35 @@ class SignSystemCatalog {
     _dynamicPacks.remove(signSystemId.trim().toLowerCase());
   }
 
+  static String toPackCurriculumJson(
+    String signSystemId,
+    List<SignWord> words,
+  ) {
+    final sys = signSystemId.trim().toLowerCase();
+    return jsonEncode({
+      'signSystemId': sys,
+      'items': words
+          .map(
+            (w) => {
+              'conceptId': w.conceptId,
+              'signSystemId': sys,
+              'gloss': w.gloss,
+              'labels': w.localizedLabels,
+              'unitId': w.unitId,
+              'category': w.category.name,
+              'handsRequired': w.handsRequired,
+              'expectedNmm': w.expectedNmm.name,
+              'allowHoldGesture': w.allowHoldGesture,
+              'isForwardPush': w.isForwardPush,
+              'iconKey': w.iconKey,
+              'xpReward': w.xpReward,
+              'localVideoAsset': 'assets/videos/$sys/${w.conceptId}.mp4',
+            },
+          )
+          .toList(growable: false),
+    });
+  }
+
   /// Parses a pack `curriculum.json` file into `SignWord` entries, inheriting
   /// trajectory guides & defaults from the base curriculum when omitted.
   static List<SignWord> parsePackCurriculumJson(

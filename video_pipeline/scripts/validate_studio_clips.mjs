@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const DEFAULT_MAX_CLIP_BYTES = 400 * 1024;
+export const DEFAULT_MAX_CLIP_BYTES = 300 * 1024;
 
 export function isCommercialSafeLicense(rawLicense) {
   const norm = String(rawLicense ?? '').trim().toUpperCase();
@@ -22,6 +22,7 @@ export function validateStudioClips({
   attribution,
   repoRoot,
   maxBytes = DEFAULT_MAX_CLIP_BYTES,
+  requireRendered = false,
 }) {
   const errors = [];
   const license = attribution?.license ?? '';
@@ -48,6 +49,9 @@ export function validateStudioClips({
     const outPath = path.join(repoRoot, clip.outputAssetPath);
     if (!fs.existsSync(outPath)) {
       missingOutputs++;
+      if (requireRendered) {
+        errors.push(`Missing rendered clip: ${clip.outputAssetPath}`);
+      }
       continue;
     }
     const stat = fs.statSync(outPath);
@@ -59,6 +63,10 @@ export function validateStudioClips({
         `Clip exceeds size budget (${stat.size} > ${maxBytes}): ${clip.outputAssetPath}`,
       );
     }
+  }
+
+  if (requireRendered && checkedOutputs === 0) {
+    errors.push('No rendered studio clips found for manifest');
   }
 
   return {

@@ -210,30 +210,7 @@ class SignPackRegistryService {
       utf8.encode('${words.map((w) => w.conceptId).join('\n')}\n'),
     );
     final curriculumBytes = Uint8List.fromList(
-      utf8.encode(
-        jsonEncode({
-          'signSystemId': spec.id,
-          'items': words
-              .map(
-                (w) => {
-                  'conceptId': w.conceptId,
-                  'signSystemId': spec.id,
-                  'gloss': w.gloss,
-                  'labels': w.localizedLabels,
-                  'unitId': w.unitId,
-                  'category': w.category.name,
-                  'handsRequired': w.handsRequired,
-                  'expectedNmm': w.expectedNmm.name,
-                  'allowHoldGesture': w.allowHoldGesture,
-                  'isForwardPush': w.isForwardPush,
-                  'iconKey': w.iconKey,
-                  'xpReward': w.xpReward,
-                  'localVideoAsset': 'assets/videos/${spec.id}/${w.conceptId}.mp4',
-                },
-              )
-              .toList(growable: false),
-        }),
-      ),
+      utf8.encode(SignSystemCatalog.toPackCurriculumJson(spec.id, words)),
     );
 
     final manifestBytes = Uint8List.fromList(
@@ -272,6 +249,25 @@ class SignPackRegistryService {
         ArchiveFile('curriculum.json', curriculumBytes.length, curriculumBytes),
       );
     return Uint8List.fromList(ZipEncoder().encode(archive)!);
+  }
+
+  /// Fetches a remote HTTPS pack catalog JSON (with optional SHA-256 verification)
+  /// and filters to schema-compatible, commercial-safe entries.
+  Future<List<SignPackRegistryEntry>> fetchRemoteCatalog(
+    String indexUrl, {
+    String? expectedSha256,
+    Future<String> Function(String url)? fetchString,
+  }) async {
+    final raw = fetchString != null
+        ? await fetchString(indexUrl)
+        : utf8.decode(await _downloadHttpsBytes(indexUrl));
+    if (expectedSha256 != null && expectedSha256.trim().isNotEmpty) {
+      final actual = sha256.convert(utf8.encode(raw)).toString().toLowerCase();
+      if (actual != expectedSha256.trim().toLowerCase()) {
+        throw const SignPackException('Catalog index SHA-256 signature mismatch');
+      }
+    }
+    return parseCatalog(raw);
   }
 
   Future<InstalledSignPack> installEntry(

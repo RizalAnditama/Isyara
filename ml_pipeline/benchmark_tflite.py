@@ -86,11 +86,19 @@ def main() -> int:
         model_path = PACKS_ROOT / sys_id / "model.tflite"
         x_path = DATA_DIR / f"X_{sys_id}.npy"
         y_path = DATA_DIR / f"y_{sys_id}.npy"
+        s_path = DATA_DIR / f"signers_{sys_id}.npy"
         if not (model_path.exists() and x_path.exists() and y_path.exists()):
             print(f"[SKIP] Missing model or dataset for '{sys_id}'")
             continue
-        x_arr = np.load(x_path)[-args.max_samples :]
-        y_arr = np.load(y_path)[-args.max_samples :]
+        x_arr = np.load(x_path)
+        y_arr = np.load(y_path)
+        if s_path.exists():
+            signers = np.load(s_path)
+            _, val_idx = signer_disjoint_split(signers, val_ratio=0.2, seed=42)
+            x_arr = x_arr[val_idx]
+            y_arr = y_arr[val_idx]
+        x_arr = x_arr[: args.max_samples]
+        y_arr = y_arr[: args.max_samples]
         metrics = evaluate_tflite_model(model_path, x_arr, y_arr)
         print(
             f"[BENCH] {sys_id}: n={metrics['num_samples']} acc={metrics['accuracy']:.3f} "

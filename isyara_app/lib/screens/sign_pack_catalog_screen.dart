@@ -11,7 +11,7 @@ import '../theme/isyara_theme.dart';
 import '../widgets/isyara_components.dart';
 
 /// In-app catalog for commercial-safe ASEAN Sign System packs.
-/// Displays bundle size, reviewer attribution, license, and install/rollback/uninstall controls.
+/// Displays bundle size, reviewer attribution, license, and tactile install/rollback/uninstall controls.
 class SignPackCatalogScreen extends StatefulWidget {
   final Directory? packsRootOverride;
 
@@ -33,77 +33,70 @@ class _SignPackCatalogScreenState extends State<SignPackCatalogScreen> {
   @override
   void initState() {
     super.initState();
-    try {
-      _registry = context.read<SignPackRegistryService>();
-    } catch (_) {
-      _registry = SignPackRegistryService();
-    }
+    _registry = _readOrFallback(
+      () => context.read<SignPackRegistryService>(),
+      SignPackRegistryService(),
+    );
     _entries = _registry.buildAseanSeedCatalog();
   }
 
-  SignPackManager _resolveManager(BuildContext context) {
+  T _readOrFallback<T>(T Function() reader, T fallback) {
     try {
-      return context.read<SignPackManager>();
+      return reader();
     } catch (_) {
-      return SignPackManager();
+      return fallback;
     }
   }
 
-  Future<void> _install(SignPackRegistryEntry entry) async {
+  SignPackManager _resolveManager(BuildContext context, {bool listen = false}) {
+    try {
+      return Provider.of<SignPackManager>(context, listen: listen);
+    } catch (_) {
+      return SignPackManager(packsRootOverride: widget.packsRootOverride);
+    }
+  }
+
+  Future<void> _runPackAction(
+    SignPackRegistryEntry entry,
+    Future<void> Function(SignPackManager manager) action,
+  ) async {
     final manager = _resolveManager(context);
     setState(() {
       _busyPackId = entry.signSystemId;
       _errorMessage = null;
     });
     try {
-      await _registry.installEntry(
+      await action(manager);
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) setState(() => _errorMessage = e.toString());
+    } finally {
+      if (mounted) setState(() => _busyPackId = null);
+    }
+  }
+
+  Future<void> _install(SignPackRegistryEntry entry) => _runPackAction(
         entry,
-        manager: manager,
-        packsRootOverride: widget.packsRootOverride,
+        (manager) => _registry.installEntry(
+          entry,
+          manager: manager,
+          packsRootOverride: widget.packsRootOverride,
+        ),
       );
-      if (mounted) setState(() {});
-    } catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = e.toString());
-      }
-    } finally {
-      if (mounted) setState(() => _busyPackId = null);
-    }
-  }
 
-  Future<void> _rollback(SignPackRegistryEntry entry) async {
-    final manager = _resolveManager(context);
-    setState(() {
-      _busyPackId = entry.signSystemId;
-      _errorMessage = null;
-    });
-    try {
-      if (widget.packsRootOverride != null) {
-        await manager.rollbackPackToRoot(
-          entry.signSystemId,
-          widget.packsRootOverride!,
-        );
-      } else {
-        await manager.rollbackPack(entry.signSystemId);
-      }
-      if (mounted) setState(() {});
-    } catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = e.toString());
-      }
-    } finally {
-      if (mounted) setState(() => _busyPackId = null);
-    }
-  }
+  Future<void> _rollback(SignPackRegistryEntry entry) => _runPackAction(
+        entry,
+        (manager) => widget.packsRootOverride != null
+            ? manager.rollbackPackToRoot(
+                entry.signSystemId,
+                widget.packsRootOverride!,
+              )
+            : manager.rollbackPack(entry.signSystemId),
+      );
 
-  Future<void> _uninstall(SignPackRegistryEntry entry) async {
-    final manager = _resolveManager(context);
+  Future<void> _uninstall(SignPackRegistryEntry entry) {
     final appState = context.read<AppState>();
-    setState(() {
-      _busyPackId = entry.signSystemId;
-      _errorMessage = null;
-    });
-    try {
+    return _runPackAction(entry, (manager) async {
       if (widget.packsRootOverride != null) {
         await manager.uninstallPackFromRoot(
           entry.signSystemId,
@@ -117,21 +110,14 @@ class _SignPackCatalogScreenState extends State<SignPackCatalogScreen> {
           appState.settings.copyWith(signSystemId: 'bisindo'),
         );
       }
-      if (mounted) setState(() {});
-    } catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = e.toString());
-      }
-    } finally {
-      if (mounted) setState(() => _busyPackId = null);
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final p = IsyaraPalette.of(context);
     final appState = context.watch<AppState>();
-    final manager = _resolveManager(context);
+    final manager = _resolveManager(context, listen: true);
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -166,13 +152,27 @@ class _SignPackCatalogScreenState extends State<SignPackCatalogScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: p.surfaceContainer,
+                    color: p.errorContainer,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: p.error, width: 2),
                   ),
-                  child: Text(
-                    _errorMessage!,
-                    style: textTheme.bodyMedium?.copyWith(color: p.error),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: p.onErrorContainer,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _errorMessage!,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: p.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -230,8 +230,7 @@ class _SignPackCatalogScreenState extends State<SignPackCatalogScreen> {
                               const SizedBox(height: 6),
                               Text(
                                 '${entry.license} • ${entry.validationStatus} • v${isInstalled ? installed.manifest.packVersion : entry.packVersion}',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  fontSize: 13,
+                                style: textTheme.labelSmall?.copyWith(
                                   color: p.onSurfaceVariant,
                                 ),
                               ),
@@ -239,8 +238,7 @@ class _SignPackCatalogScreenState extends State<SignPackCatalogScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   'Reviewer: ${entry.reviewers.join(', ')}',
-                                  style: textTheme.bodyMedium?.copyWith(
-                                    fontSize: 13,
+                                  style: textTheme.labelSmall?.copyWith(
                                     color: p.onSurfaceVariant,
                                   ),
                                 ),
@@ -248,7 +246,7 @@ class _SignPackCatalogScreenState extends State<SignPackCatalogScreen> {
                               const SizedBox(height: 12),
                               if (isBusy)
                                 const SizedBox(
-                                  height: 48,
+                                  height: 52,
                                   child: Center(
                                     child: CircularProgressIndicator(),
                                   ),
@@ -257,55 +255,87 @@ class _SignPackCatalogScreenState extends State<SignPackCatalogScreen> {
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     if (!isInstalled)
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          minimumSize: const Size(110, 48),
-                                          backgroundColor: p.primary,
-                                          foregroundColor: p.onPrimary,
-                                        ),
+                                      IsyaraTactileButton(
+                                        label: 'Pasang',
+                                        icon: Icons.download_rounded,
+                                        backgroundColor: p.primary,
+                                        shadowColor: p.primaryShadow,
+                                        textColor: p.onPrimary,
                                         onPressed: () => _install(entry),
-                                        child: const Text('Pasang'),
                                       )
                                     else ...[
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          minimumSize: const Size(110, 48),
-                                          backgroundColor: isActive
-                                              ? p.primaryContainer
-                                              : p.secondary,
-                                          foregroundColor: isActive
-                                              ? p.onPrimaryContainer
-                                              : p.onSecondary,
-                                        ),
-                                        onPressed: isActive
-                                            ? null
-                                            : () => appState.updateSettings(
-                                                  appState.settings.copyWith(
-                                                    signSystemId:
-                                                        entry.signSystemId,
-                                                  ),
-                                                ),
-                                        child: Text(
-                                          isActive ? 'Aktif' : 'Aktifkan',
-                                        ),
-                                      ),
-                                      if (canRollback)
-                                        OutlinedButton(
-                                          style: OutlinedButton.styleFrom(
-                                            minimumSize: const Size(96, 48),
+                                      if (isActive)
+                                        Container(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 52,
                                           ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 12,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: p.primaryContainer,
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            border: Border.all(
+                                              color: p.primaryBright,
+                                              width: 2,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.check_circle_rounded,
+                                                color: p.onPrimaryContainer,
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                'AKTIF',
+                                                style: textTheme.labelLarge
+                                                    ?.copyWith(
+                                                  color: p.onPrimaryContainer,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      else
+                                        IsyaraTactileButton(
+                                          label: 'Aktifkan',
+                                          icon: Icons.check_rounded,
+                                          backgroundColor: p.secondary,
+                                          shadowColor: p.secondaryShadow,
+                                          textColor: p.onSecondary,
+                                          onPressed: () =>
+                                              appState.updateSettings(
+                                            appState.settings.copyWith(
+                                              signSystemId: entry.signSystemId,
+                                            ),
+                                          ),
+                                        ),
+                                      if (canRollback)
+                                        IsyaraTactileButton(
+                                          label: 'Rollback',
+                                          icon: Icons.history_rounded,
+                                          backgroundColor: p.surface,
+                                          shadowColor: p.outline,
+                                          borderColor: p.outline,
+                                          textColor: p.onSurface,
                                           onPressed: () => _rollback(entry),
-                                          child: const Text('Rollback'),
                                         ),
-                                      OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
-                                          minimumSize: const Size(90, 48),
-                                          foregroundColor: p.error,
-                                        ),
+                                      IsyaraTactileButton(
+                                        label: 'Hapus',
+                                        icon: Icons.delete_outline_rounded,
+                                        backgroundColor: p.surface,
+                                        shadowColor: p.error,
+                                        borderColor: p.error,
+                                        textColor: p.error,
                                         onPressed: () => _uninstall(entry),
-                                        child: const Text('Hapus'),
                                       ),
                                     ],
                                   ],

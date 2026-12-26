@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -35,15 +34,7 @@ class HumanSignVideoPlayer extends StatefulWidget {
     required String conceptId,
     InstalledSignPack? installedPack,
   }) async {
-    if (installedPack == null ||
-        installedPack.isBuiltIn ||
-        installedPack.localDirectoryPath == null) {
-      return null;
-    }
-    final localMp4 = File(
-      p.join(installedPack.localDirectoryPath!, 'videos', '$conceptId.mp4'),
-    );
-    return (await localMp4.exists()) ? localMp4 : null;
+    return installedPack?.resolveVideoClipFile(conceptId);
   }
 
   @override

@@ -60,7 +60,29 @@ test('validateStudioClips rejects non-commercial attribution and oversized clips
     assert.equal(oversized.ok, false);
     assert.match(oversized.errors.join(' '), /size budget/i);
 
-    // 3. Passes valid CC BY 4.0 studio clip within size budget
+    // 3. Fails strict requireRendered check when an output clip is missing
+    const missingStrict = validateStudioClips({
+      manifest: {
+        clips: [
+          ...manifest.clips,
+          {
+            signSystemId: 'bisindo',
+            conceptId: 'missing_one',
+            rawClipPath: 'raw/bisindo/missing_one.mp4',
+            outputAssetPath: 'assets/videos/bisindo/missing_one.mp4',
+          },
+        ],
+      },
+      attribution: {
+        license: 'CC BY 4.0',
+        signers: [{ signerId: 's1', consentVerified: true, region: 'ID' }],
+      },
+      repoRoot: tmpDir,
+      requireRendered: true,
+    });
+    assert.equal(missingStrict.ok, false);
+
+    // 4. Passes valid CC BY 4.0 studio clip within 300 KB size budget
     const okRes = validateStudioClips({
       manifest,
       attribution: {
@@ -68,6 +90,7 @@ test('validateStudioClips rejects non-commercial attribution and oversized clips
         signers: [{ signerId: 's1', consentVerified: true, region: 'ID' }],
       },
       repoRoot: tmpDir,
+      requireRendered: true,
     });
     assert.equal(okRes.ok, true);
     assert.equal(okRes.checkedOutputs, 1);

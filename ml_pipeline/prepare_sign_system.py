@@ -340,8 +340,15 @@ def load_skeleton_pack_v2_sequences(
                 padded = np.zeros((arr.shape[0], 144), dtype=np.float32)
                 padded[:, :126] = arr
                 arr = padded
-            indices = np.linspace(0, arr.shape[0] - 1, num_frames).round().astype(int)
-            x_list.append(arr[indices])
+            normalized = np.zeros_like(arr, dtype=np.float32)
+            for t_i in range(arr.shape[0]):
+                rh = normalize_hand_block(arr[t_i, 0:63].reshape(21, 3)).reshape(-1)
+                lh = normalize_hand_block(arr[t_i, 63:126].reshape(21, 3)).reshape(-1)
+                normalized[t_i, 0:63] = rh
+                normalized[t_i, 63:126] = lh
+                normalized[t_i, 126:144] = arr[t_i, 126:144]
+            indices = np.linspace(0, normalized.shape[0] - 1, num_frames).round().astype(int)
+            x_list.append(normalized[indices])
             y_list.append(label_idx)
 
     if not x_list:
@@ -354,6 +361,7 @@ def build_sign_system_dataset(
     output_dir: Path,
     samples_per_class: int = 260,
     seed: int = 42,
+    skeleton_pack: Path | None = None,
 ) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     seed_offset = {"bisindo": 0, "asl": 1000, "bim": 2000}.get(sign_system_id, 3000)
@@ -361,6 +369,7 @@ def build_sign_system_dataset(
 
     x_list = []
     y_list = []
+    signer_list = []
     for class_idx, concept_id in enumerate(CONCEPT_IDS):
         for i in range(samples_per_class):
             left_dom = (i % 3 == 2)
@@ -377,15 +386,26 @@ def build_sign_system_dataset(
             )
             x_list.append(seq)
             y_list.append(class_idx)
+            signer_list.append(f"synth_{i % 10}")
+
+    if skeleton_pack is not None and skeleton_pack.exists():
+        sk_x, sk_y = load_skeleton_pack_v2_sequences(skeleton_pack, sign_system_id)
+        if len(sk_x) > 0:
+            x_list.extend(list(sk_x))
+            y_list.extend(sk_y.tolist())
+            signer_list.extend(["community_pack"] * len(sk_x))
 
     x_arr = np.stack(x_list, axis=0).astype(np.float32)
     y_arr = np.array(y_list, dtype=np.int32)
+    s_arr = np.array(signer_list)
     perm = rng.permutation(len(x_arr))
     x_arr = x_arr[perm]
     y_arr = y_arr[perm]
+    s_arr = s_arr[perm]
 
     np.save(output_dir / f"X_{sign_system_id}.npy", x_arr)
     np.save(output_dir / f"y_{sign_system_id}.npy", y_arr)
+    np.save(output_dir / f"signers_{sign_system_id}.npy", s_arr)
     print(f"[DATA] Saved {x_arr.shape} for '{sign_system_id}' to {output_dir}")
 
 
@@ -394,11 +414,17 @@ def main() -> int:
     parser.add_argument("--sign-system", choices=["bisindo", "asl", "bim", "all"], default="all")
     parser.add_argument("--out-dir", type=Path, default=Path(__file__).resolve().parent / "data")
     parser.add_argument("--samples-per-class", type=int, default=260)
+    parser.add_argument("--skeleton-pack", type=Path, default=None, help="Optional isyara-skeleton-pack-v2 JSON bundle")
     args = parser.parse_args()
 
     systems = ["bisindo", "asl", "bim"] if args.sign_system == "all" else [args.sign_system]
     for sys_id in systems:
-        build_sign_system_dataset(sys_id, args.out_dir, samples_per_class=args.samples_per_class)
+        build_sign_system_dataset(
+            sys_id,
+            args.out_dir,
+            samples_per_class=args.samples_per_class,
+            skeleton_pack=args.skeleton_pack,
+        )
     return 0
 
 

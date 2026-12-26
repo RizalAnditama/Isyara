@@ -17,7 +17,7 @@ for (const sysId of ['bisindo', 'asl', 'bim']) {
   if (!fs.existsSync(currPath)) continue;
   const data = JSON.parse(fs.readFileSync(currPath, 'utf8'));
   for (const item of data.items ?? []) {
-    const rawRel = `raw_clips/${sysId}/${item.conceptId}.mp4`;
+    const rawRel = `raw/${sysId}/${item.conceptId}.mp4`;
     const localeKey = sysId === 'asl' ? 'en' : sysId === 'bim' ? 'ms' : 'id';
     clips.push({
       signSystemId: sysId,

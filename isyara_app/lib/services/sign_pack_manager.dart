@@ -21,13 +21,16 @@ class SignPackException implements Exception {
 
 /// Manages built-in (`assets/packs/<id>/`) and Phase 2 downloaded `.zip`
 /// Sign System packs (`<appDocumentsDir>/sign_packs/<id>/active/`).
-class SignPackManager {
+class SignPackManager extends ChangeNotifier {
   static const List<String> builtInPackIds = ['bisindo', 'asl', 'bim'];
 
+  final Directory? packsRootOverride;
   final Map<String, InstalledSignPack> _packs = {};
   final Map<String, Map<String, dynamic>> _choreographyCache = {};
   final Set<String> _rollbackAvailableIds = {};
   bool _initialized = false;
+
+  SignPackManager({this.packsRootOverride});
 
   Map<String, InstalledSignPack> get installedPacks =>
       Map.unmodifiable(_packs);
@@ -61,12 +64,21 @@ class SignPackManager {
   }
 
   Future<Directory?> _packsRootDir() async {
+    if (packsRootOverride != null) return packsRootOverride;
     try {
       final docs = await getApplicationDocumentsDirectory();
       return Directory(p.join(docs.path, 'sign_packs'));
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Directory> _requirePacksRoot(String action) async {
+    final root = await _packsRootDir();
+    if (root == null) {
+      throw SignPackException('Local storage unavailable for $action');
+    }
+    return root;
   }
 
   Future<void> _scanLocalInstalledPacks() async {
@@ -83,12 +95,9 @@ class SignPackManager {
           await manifestFile.readAsString(),
         );
         if (!manifest.hasCommercialSafeAttribution) continue;
-        final videosDir = Directory(p.join(activeDir.path, 'videos'));
-        final hasVideos = await videosDir.exists();
         final installed = await _registerInstalledLocalPack(
           manifest: manifest,
           activeDir: activeDir,
-          hasVideos: hasVideos,
         );
         final prevDir = Directory(p.join(entity.path, 'previous'));
         if (await prevDir.exists()) {
@@ -100,16 +109,14 @@ class SignPackManager {
         debugPrint('Failed loading local pack in ${activeDir.path}: $e');
       }
     }
+    notifyListeners();
   }
 
   /// Validates and installs a downloadable `.zip` Sign System pack atomically:
   /// staging -> extension & path-traversal checks -> schema & license checks
   /// -> per-file SHA-256 verification -> atomic promotion to `active/`.
   Future<InstalledSignPack> installPackZipBytes(Uint8List zipBytes) async {
-    final root = await _packsRootDir();
-    if (root == null) {
-      throw const SignPackException('Local storage unavailable for pack install');
-    }
+    final root = await _requirePacksRoot('pack install');
     return installPackZipBytesToRoot(zipBytes, root);
   }
 
@@ -200,19 +207,19 @@ class SignPackManager {
       _rollbackAvailableIds.remove(manifest.signSystemId);
     }
 
-    final hasVideos = await Directory(p.join(activeDir.path, 'videos')).exists();
-    return _registerInstalledLocalPack(
+    final installed = await _registerInstalledLocalPack(
       manifest: manifest,
       activeDir: activeDir,
-      hasVideos: hasVideos,
     );
+    notifyListeners();
+    return installed;
   }
 
   Future<InstalledSignPack> _registerInstalledLocalPack({
     required SignSystemPackManifest manifest,
     required Directory activeDir,
-    required bool hasVideos,
   }) async {
+    final hasVideos = await Directory(p.join(activeDir.path, 'videos')).exists();
     final installed = InstalledSignPack(
       manifest: manifest,
       isBuiltIn: false,
@@ -241,10 +248,7 @@ class SignPackManager {
   }
 
   Future<InstalledSignPack> rollbackPack(String signSystemId) async {
-    final root = await _packsRootDir();
-    if (root == null) {
-      throw const SignPackException('Local storage unavailable for rollback');
-    }
+    final root = await _requirePacksRoot('rollback');
     return rollbackPackToRoot(signSystemId, root);
   }
 
@@ -273,24 +277,17 @@ class SignPackManager {
     await prevDir.rename(activeDir.path);
     _rollbackAvailableIds.remove(id);
 
-    final hasVideos = await Directory(p.join(activeDir.path, 'videos')).exists();
-    return _registerInstalledLocalPack(
+    final installed = await _registerInstalledLocalPack(
       manifest: manifest,
       activeDir: activeDir,
-      hasVideos: hasVideos,
     );
+    notifyListeners();
+    return installed;
   }
 
   Future<void> uninstallPack(String signSystemId) async {
-    final id = signSystemId.trim().toLowerCase();
-    if (builtInPackIds.contains(id)) {
-      throw SignPackException('Built-in pack "$id" cannot be uninstalled');
-    }
-    final root = await _packsRootDir();
-    if (root == null) {
-      throw const SignPackException('Local storage unavailable for uninstall');
-    }
-    return uninstallPackFromRoot(id, root);
+    final root = await _requirePacksRoot('uninstall');
+    return uninstallPackFromRoot(signSystemId, root);
   }
 
   Future<void> uninstallPackFromRoot(
@@ -309,6 +306,7 @@ class SignPackManager {
     _choreographyCache.remove(id);
     _rollbackAvailableIds.remove(id);
     SignSystemCatalog.unregisterPackWords(id);
+    notifyListeners();
   }
 
   static String _sanitizeArchiveRelativePath(String rawPath) {

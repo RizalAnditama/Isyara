@@ -5,7 +5,7 @@
       "conceptId": "halo",
       "glossLabel": "HALO",
       "appLocaleLabel": "Halo",
-      "rawClipPath": "raw_clips/bisindo/halo.mp4",
+      "rawClipPath": "raw/bisindo/halo.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/halo.mp4",
       "accentColor": "#2E7D00"
     },
@@ -14,7 +14,7 @@
       "conceptId": "terima_kasih",
       "glossLabel": "TERIMA KASIH",
       "appLocaleLabel": "Terima Kasih",
-      "rawClipPath": "raw_clips/bisindo/terima_kasih.mp4",
+      "rawClipPath": "raw/bisindo/terima_kasih.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/terima_kasih.mp4",
       "accentColor": "#2E7D00"
     },
@@ -23,7 +23,7 @@
       "conceptId": "maaf",
       "glossLabel": "MAAF",
       "appLocaleLabel": "Maaf",
-      "rawClipPath": "raw_clips/bisindo/maaf.mp4",
+      "rawClipPath": "raw/bisindo/maaf.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/maaf.mp4",
       "accentColor": "#2E7D00"
     },
@@ -32,7 +32,7 @@
       "conceptId": "permisi",
       "glossLabel": "PERMISI",
       "appLocaleLabel": "Permisi",
-      "rawClipPath": "raw_clips/bisindo/permisi.mp4",
+      "rawClipPath": "raw/bisindo/permisi.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/permisi.mp4",
       "accentColor": "#2E7D00"
     },
@@ -41,7 +41,7 @@
       "conceptId": "tolong",
       "glossLabel": "TOLONG",
       "appLocaleLabel": "Tolong",
-      "rawClipPath": "raw_clips/bisindo/tolong.mp4",
+      "rawClipPath": "raw/bisindo/tolong.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/tolong.mp4",
       "accentColor": "#2E7D00"
     },
@@ -50,7 +50,7 @@
       "conceptId": "pagi",
       "glossLabel": "PAGI",
       "appLocaleLabel": "Pagi",
-      "rawClipPath": "raw_clips/bisindo/pagi.mp4",
+      "rawClipPath": "raw/bisindo/pagi.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/pagi.mp4",
       "accentColor": "#2E7D00"
     },
@@ -59,7 +59,7 @@
       "conceptId": "saya",
       "glossLabel": "SAYA",
       "appLocaleLabel": "Saya",
-      "rawClipPath": "raw_clips/bisindo/saya.mp4",
+      "rawClipPath": "raw/bisindo/saya.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/saya.mp4",
       "accentColor": "#2E7D00"
     },
@@ -68,7 +68,7 @@
       "conceptId": "teman",
       "glossLabel": "TEMAN",
       "appLocaleLabel": "Teman",
-      "rawClipPath": "raw_clips/bisindo/teman.mp4",
+      "rawClipPath": "raw/bisindo/teman.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/teman.mp4",
       "accentColor": "#2E7D00"
     },
@@ -77,7 +77,7 @@
       "conceptId": "keluarga",
       "glossLabel": "KELUARGA",
       "appLocaleLabel": "Keluarga",
-      "rawClipPath": "raw_clips/bisindo/keluarga.mp4",
+      "rawClipPath": "raw/bisindo/keluarga.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/keluarga.mp4",
       "accentColor": "#2E7D00"
     },
@@ -86,7 +86,7 @@
       "conceptId": "ibu",
       "glossLabel": "IBU",
       "appLocaleLabel": "Ibu",
-      "rawClipPath": "raw_clips/bisindo/ibu.mp4",
+      "rawClipPath": "raw/bisindo/ibu.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/ibu.mp4",
       "accentColor": "#2E7D00"
     },
@@ -95,7 +95,7 @@
       "conceptId": "ayah",
       "glossLabel": "AYAH",
       "appLocaleLabel": "Ayah",
-      "rawClipPath": "raw_clips/bisindo/ayah.mp4",
+      "rawClipPath": "raw/bisindo/ayah.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/ayah.mp4",
       "accentColor": "#2E7D00"
     },
@@ -104,7 +104,7 @@
       "conceptId": "nama",
       "glossLabel": "NAMA",
       "appLocaleLabel": "Nama",
-      "rawClipPath": "raw_clips/bisindo/nama.mp4",
+      "rawClipPath": "raw/bisindo/nama.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/nama.mp4",
       "accentColor": "#2E7D00"
     },
@@ -113,7 +113,7 @@
       "conceptId": "belajar",
       "glossLabel": "BELAJAR",
       "appLocaleLabel": "Belajar",
-      "rawClipPath": "raw_clips/bisindo/belajar.mp4",
+      "rawClipPath": "raw/bisindo/belajar.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/belajar.mp4",
       "accentColor": "#2E7D00"
     },
@@ -122,7 +122,7 @@
       "conceptId": "apa",
       "glossLabel": "APA",
       "appLocaleLabel": "Apa",
-      "rawClipPath": "raw_clips/bisindo/apa.mp4",
+      "rawClipPath": "raw/bisindo/apa.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/apa.mp4",
       "accentColor": "#2E7D00"
     },
@@ -131,7 +131,7 @@
       "conceptId": "dimana",
       "glossLabel": "DIMANA",
       "appLocaleLabel": "Di Mana",
-      "rawClipPath": "raw_clips/bisindo/dimana.mp4",
+      "rawClipPath": "raw/bisindo/dimana.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/dimana.mp4",
       "accentColor": "#2E7D00"
     },
@@ -140,7 +140,7 @@
       "conceptId": "kapan",
       "glossLabel": "KAPAN",
       "appLocaleLabel": "Kapan",
-      "rawClipPath": "raw_clips/bisindo/kapan.mp4",
+      "rawClipPath": "raw/bisindo/kapan.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/kapan.mp4",
       "accentColor": "#2E7D00"
     },
@@ -149,7 +149,7 @@
       "conceptId": "siapa",
       "glossLabel": "SIAPA",
       "appLocaleLabel": "Siapa",
-      "rawClipPath": "raw_clips/bisindo/siapa.mp4",
+      "rawClipPath": "raw/bisindo/siapa.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/siapa.mp4",
       "accentColor": "#2E7D00"
     },
@@ -158,7 +158,7 @@
       "conceptId": "cari",
       "glossLabel": "CARI",
       "appLocaleLabel": "Cari",
-      "rawClipPath": "raw_clips/bisindo/cari.mp4",
+      "rawClipPath": "raw/bisindo/cari.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/cari.mp4",
       "accentColor": "#2E7D00"
     },
@@ -167,7 +167,7 @@
       "conceptId": "berangkat",
       "glossLabel": "BERANGKAT",
       "appLocaleLabel": "Berangkat",
-      "rawClipPath": "raw_clips/bisindo/berangkat.mp4",
+      "rawClipPath": "raw/bisindo/berangkat.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/berangkat.mp4",
       "accentColor": "#2E7D00"
     },
@@ -176,7 +176,7 @@
       "conceptId": "datang",
       "glossLabel": "DATANG",
       "appLocaleLabel": "Datang",
-      "rawClipPath": "raw_clips/bisindo/datang.mp4",
+      "rawClipPath": "raw/bisindo/datang.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bisindo/datang.mp4",
       "accentColor": "#2E7D00"
     },
@@ -185,7 +185,7 @@
       "conceptId": "halo",
       "glossLabel": "HELLO",
       "appLocaleLabel": "Hello",
-      "rawClipPath": "raw_clips/asl/halo.mp4",
+      "rawClipPath": "raw/asl/halo.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/halo.mp4",
       "accentColor": "#0077B6"
     },
@@ -194,7 +194,7 @@
       "conceptId": "terima_kasih",
       "glossLabel": "THANK YOU",
       "appLocaleLabel": "Thank You",
-      "rawClipPath": "raw_clips/asl/terima_kasih.mp4",
+      "rawClipPath": "raw/asl/terima_kasih.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/terima_kasih.mp4",
       "accentColor": "#0077B6"
     },
@@ -203,7 +203,7 @@
       "conceptId": "maaf",
       "glossLabel": "SORRY",
       "appLocaleLabel": "Sorry",
-      "rawClipPath": "raw_clips/asl/maaf.mp4",
+      "rawClipPath": "raw/asl/maaf.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/maaf.mp4",
       "accentColor": "#0077B6"
     },
@@ -212,7 +212,7 @@
       "conceptId": "permisi",
       "glossLabel": "EXCUSE ME",
       "appLocaleLabel": "Excuse Me",
-      "rawClipPath": "raw_clips/asl/permisi.mp4",
+      "rawClipPath": "raw/asl/permisi.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/permisi.mp4",
       "accentColor": "#0077B6"
     },
@@ -221,7 +221,7 @@
       "conceptId": "tolong",
       "glossLabel": "HELP",
       "appLocaleLabel": "Help",
-      "rawClipPath": "raw_clips/asl/tolong.mp4",
+      "rawClipPath": "raw/asl/tolong.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/tolong.mp4",
       "accentColor": "#0077B6"
     },
@@ -230,7 +230,7 @@
       "conceptId": "pagi",
       "glossLabel": "MORNING",
       "appLocaleLabel": "Morning",
-      "rawClipPath": "raw_clips/asl/pagi.mp4",
+      "rawClipPath": "raw/asl/pagi.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/pagi.mp4",
       "accentColor": "#0077B6"
     },
@@ -239,7 +239,7 @@
       "conceptId": "saya",
       "glossLabel": "I",
       "appLocaleLabel": "I / Me",
-      "rawClipPath": "raw_clips/asl/saya.mp4",
+      "rawClipPath": "raw/asl/saya.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/saya.mp4",
       "accentColor": "#0077B6"
     },
@@ -248,7 +248,7 @@
       "conceptId": "teman",
       "glossLabel": "FRIEND",
       "appLocaleLabel": "Friend",
-      "rawClipPath": "raw_clips/asl/teman.mp4",
+      "rawClipPath": "raw/asl/teman.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/teman.mp4",
       "accentColor": "#0077B6"
     },
@@ -257,7 +257,7 @@
       "conceptId": "keluarga",
       "glossLabel": "FAMILY",
       "appLocaleLabel": "Family",
-      "rawClipPath": "raw_clips/asl/keluarga.mp4",
+      "rawClipPath": "raw/asl/keluarga.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/keluarga.mp4",
       "accentColor": "#0077B6"
     },
@@ -266,7 +266,7 @@
       "conceptId": "ibu",
       "glossLabel": "MOTHER",
       "appLocaleLabel": "Mother",
-      "rawClipPath": "raw_clips/asl/ibu.mp4",
+      "rawClipPath": "raw/asl/ibu.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/ibu.mp4",
       "accentColor": "#0077B6"
     },
@@ -275,7 +275,7 @@
       "conceptId": "ayah",
       "glossLabel": "FATHER",
       "appLocaleLabel": "Father",
-      "rawClipPath": "raw_clips/asl/ayah.mp4",
+      "rawClipPath": "raw/asl/ayah.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/ayah.mp4",
       "accentColor": "#0077B6"
     },
@@ -284,7 +284,7 @@
       "conceptId": "nama",
       "glossLabel": "NAME",
       "appLocaleLabel": "Name",
-      "rawClipPath": "raw_clips/asl/nama.mp4",
+      "rawClipPath": "raw/asl/nama.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/nama.mp4",
       "accentColor": "#0077B6"
     },
@@ -293,7 +293,7 @@
       "conceptId": "belajar",
       "glossLabel": "LEARN",
       "appLocaleLabel": "Learn",
-      "rawClipPath": "raw_clips/asl/belajar.mp4",
+      "rawClipPath": "raw/asl/belajar.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/belajar.mp4",
       "accentColor": "#0077B6"
     },
@@ -302,7 +302,7 @@
       "conceptId": "apa",
       "glossLabel": "WHAT",
       "appLocaleLabel": "What",
-      "rawClipPath": "raw_clips/asl/apa.mp4",
+      "rawClipPath": "raw/asl/apa.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/apa.mp4",
       "accentColor": "#0077B6"
     },
@@ -311,7 +311,7 @@
       "conceptId": "dimana",
       "glossLabel": "WHERE",
       "appLocaleLabel": "Where",
-      "rawClipPath": "raw_clips/asl/dimana.mp4",
+      "rawClipPath": "raw/asl/dimana.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/dimana.mp4",
       "accentColor": "#0077B6"
     },
@@ -320,7 +320,7 @@
       "conceptId": "kapan",
       "glossLabel": "WHEN",
       "appLocaleLabel": "When",
-      "rawClipPath": "raw_clips/asl/kapan.mp4",
+      "rawClipPath": "raw/asl/kapan.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/kapan.mp4",
       "accentColor": "#0077B6"
     },
@@ -329,7 +329,7 @@
       "conceptId": "siapa",
       "glossLabel": "WHO",
       "appLocaleLabel": "Who",
-      "rawClipPath": "raw_clips/asl/siapa.mp4",
+      "rawClipPath": "raw/asl/siapa.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/siapa.mp4",
       "accentColor": "#0077B6"
     },
@@ -338,7 +338,7 @@
       "conceptId": "cari",
       "glossLabel": "SEARCH",
       "appLocaleLabel": "Search",
-      "rawClipPath": "raw_clips/asl/cari.mp4",
+      "rawClipPath": "raw/asl/cari.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/cari.mp4",
       "accentColor": "#0077B6"
     },
@@ -347,7 +347,7 @@
       "conceptId": "berangkat",
       "glossLabel": "GO",
       "appLocaleLabel": "Go / Leave",
-      "rawClipPath": "raw_clips/asl/berangkat.mp4",
+      "rawClipPath": "raw/asl/berangkat.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/berangkat.mp4",
       "accentColor": "#0077B6"
     },
@@ -356,7 +356,7 @@
       "conceptId": "datang",
       "glossLabel": "COME",
       "appLocaleLabel": "Come",
-      "rawClipPath": "raw_clips/asl/datang.mp4",
+      "rawClipPath": "raw/asl/datang.mp4",
       "outputAssetPath": "isyara_app/assets/videos/asl/datang.mp4",
       "accentColor": "#0077B6"
     },
@@ -365,7 +365,7 @@
       "conceptId": "halo",
       "glossLabel": "HAI",
       "appLocaleLabel": "Hai",
-      "rawClipPath": "raw_clips/bim/halo.mp4",
+      "rawClipPath": "raw/bim/halo.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/halo.mp4",
       "accentColor": "#B45309"
     },
@@ -374,7 +374,7 @@
       "conceptId": "terima_kasih",
       "glossLabel": "TERIMA KASIH",
       "appLocaleLabel": "Terima Kasih",
-      "rawClipPath": "raw_clips/bim/terima_kasih.mp4",
+      "rawClipPath": "raw/bim/terima_kasih.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/terima_kasih.mp4",
       "accentColor": "#B45309"
     },
@@ -383,7 +383,7 @@
       "conceptId": "maaf",
       "glossLabel": "MAAF",
       "appLocaleLabel": "Maaf",
-      "rawClipPath": "raw_clips/bim/maaf.mp4",
+      "rawClipPath": "raw/bim/maaf.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/maaf.mp4",
       "accentColor": "#B45309"
     },
@@ -392,7 +392,7 @@
       "conceptId": "permisi",
       "glossLabel": "TUMPANG LALU",
       "appLocaleLabel": "Tumpang Lalu",
-      "rawClipPath": "raw_clips/bim/permisi.mp4",
+      "rawClipPath": "raw/bim/permisi.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/permisi.mp4",
       "accentColor": "#B45309"
     },
@@ -401,7 +401,7 @@
       "conceptId": "tolong",
       "glossLabel": "TOLONG",
       "appLocaleLabel": "Tolong",
-      "rawClipPath": "raw_clips/bim/tolong.mp4",
+      "rawClipPath": "raw/bim/tolong.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/tolong.mp4",
       "accentColor": "#B45309"
     },
@@ -410,7 +410,7 @@
       "conceptId": "pagi",
       "glossLabel": "PAGI",
       "appLocaleLabel": "Pagi",
-      "rawClipPath": "raw_clips/bim/pagi.mp4",
+      "rawClipPath": "raw/bim/pagi.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/pagi.mp4",
       "accentColor": "#B45309"
     },
@@ -419,7 +419,7 @@
       "conceptId": "saya",
       "glossLabel": "SAYA",
       "appLocaleLabel": "Saya",
-      "rawClipPath": "raw_clips/bim/saya.mp4",
+      "rawClipPath": "raw/bim/saya.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/saya.mp4",
       "accentColor": "#B45309"
     },
@@ -428,7 +428,7 @@
       "conceptId": "teman",
       "glossLabel": "KAWAN",
       "appLocaleLabel": "Kawan",
-      "rawClipPath": "raw_clips/bim/teman.mp4",
+      "rawClipPath": "raw/bim/teman.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/teman.mp4",
       "accentColor": "#B45309"
     },
@@ -437,7 +437,7 @@
       "conceptId": "keluarga",
       "glossLabel": "KELUARGA",
       "appLocaleLabel": "Keluarga",
-      "rawClipPath": "raw_clips/bim/keluarga.mp4",
+      "rawClipPath": "raw/bim/keluarga.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/keluarga.mp4",
       "accentColor": "#B45309"
     },
@@ -446,7 +446,7 @@
       "conceptId": "ibu",
       "glossLabel": "IBU",
       "appLocaleLabel": "Ibu",
-      "rawClipPath": "raw_clips/bim/ibu.mp4",
+      "rawClipPath": "raw/bim/ibu.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/ibu.mp4",
       "accentColor": "#B45309"
     },
@@ -455,7 +455,7 @@
       "conceptId": "ayah",
       "glossLabel": "BAPA",
       "appLocaleLabel": "Bapa",
-      "rawClipPath": "raw_clips/bim/ayah.mp4",
+      "rawClipPath": "raw/bim/ayah.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/ayah.mp4",
       "accentColor": "#B45309"
     },
@@ -464,7 +464,7 @@
       "conceptId": "nama",
       "glossLabel": "NAMA",
       "appLocaleLabel": "Nama",
-      "rawClipPath": "raw_clips/bim/nama.mp4",
+      "rawClipPath": "raw/bim/nama.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/nama.mp4",
       "accentColor": "#B45309"
     },
@@ -473,7 +473,7 @@
       "conceptId": "belajar",
       "glossLabel": "BELAJAR",
       "appLocaleLabel": "Belajar",
-      "rawClipPath": "raw_clips/bim/belajar.mp4",
+      "rawClipPath": "raw/bim/belajar.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/belajar.mp4",
       "accentColor": "#B45309"
     },
@@ -482,7 +482,7 @@
       "conceptId": "apa",
       "glossLabel": "APA",
       "appLocaleLabel": "Apa",
-      "rawClipPath": "raw_clips/bim/apa.mp4",
+      "rawClipPath": "raw/bim/apa.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/apa.mp4",
       "accentColor": "#B45309"
     },
@@ -491,7 +491,7 @@
       "conceptId": "dimana",
       "glossLabel": "DI MANA",
       "appLocaleLabel": "Di Mana",
-      "rawClipPath": "raw_clips/bim/dimana.mp4",
+      "rawClipPath": "raw/bim/dimana.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/dimana.mp4",
       "accentColor": "#B45309"
     },
@@ -500,7 +500,7 @@
       "conceptId": "kapan",
       "glossLabel": "BILA",
       "appLocaleLabel": "Bila",
-      "rawClipPath": "raw_clips/bim/kapan.mp4",
+      "rawClipPath": "raw/bim/kapan.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/kapan.mp4",
       "accentColor": "#B45309"
     },
@@ -509,7 +509,7 @@
       "conceptId": "siapa",
       "glossLabel": "SIAPA",
       "appLocaleLabel": "Siapa",
-      "rawClipPath": "raw_clips/bim/siapa.mp4",
+      "rawClipPath": "raw/bim/siapa.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/siapa.mp4",
       "accentColor": "#B45309"
     },
@@ -518,7 +518,7 @@
       "conceptId": "cari",
       "glossLabel": "CARI",
       "appLocaleLabel": "Cari",
-      "rawClipPath": "raw_clips/bim/cari.mp4",
+      "rawClipPath": "raw/bim/cari.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/cari.mp4",
       "accentColor": "#B45309"
     },
@@ -527,7 +527,7 @@
       "conceptId": "berangkat",
       "glossLabel": "PERGI",
       "appLocaleLabel": "Pergi",
-      "rawClipPath": "raw_clips/bim/berangkat.mp4",
+      "rawClipPath": "raw/bim/berangkat.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/berangkat.mp4",
       "accentColor": "#B45309"
     },
@@ -536,7 +536,7 @@
       "conceptId": "datang",
       "glossLabel": "DATANG",
       "appLocaleLabel": "Datang",
-      "rawClipPath": "raw_clips/bim/datang.mp4",
+      "rawClipPath": "raw/bim/datang.mp4",
       "outputAssetPath": "isyara_app/assets/videos/bim/datang.mp4",
       "accentColor": "#B45309"
     }

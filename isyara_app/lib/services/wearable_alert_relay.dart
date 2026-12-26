@@ -76,47 +76,21 @@ class AndroidWearableAlertRelay implements WearableAlertRelay {
     _deviceName = null;
   }
 
-  ({List<int> patternMs, List<int> amplitudes}) _buildBurstProfile(
-    SoundAlertCategory category,
-    bool pocketBoost,
-  ) {
+  static List<int> burstPatternFor(
+    SoundAlertCategory category, {
+    required bool pocketBoost,
+  }) {
     return switch (category) {
       SoundAlertCategory.sirenAlarm => pocketBoost
-          ? (
-              patternMs: const [0, 420, 90, 420, 90, 460],
-              amplitudes: const [0, 255, 0, 255, 0, 255],
-            )
-          : (
-              patternMs: const [0, 180, 90, 180, 90, 220],
-              amplitudes: const [0, 220, 0, 220, 0, 240],
-            ),
+          ? const [0, 480, 110, 480, 110, 480]
+          : const [0, 240, 90, 240, 90, 240],
       SoundAlertCategory.vehicleHorn => pocketBoost
-          ? (
-              patternMs: const [0, 480, 110, 380],
-              amplitudes: const [0, 255, 0, 255],
-            )
-          : (
-              patternMs: const [0, 260, 100, 180],
-              amplitudes: const [0, 230, 0, 210],
-            ),
+          ? const [0, 380, 90, 380]
+          : const [0, 120, 80, 120],
       SoundAlertCategory.doorbellKnock => pocketBoost
-          ? (
-              patternMs: const [0, 360, 100, 360],
-              amplitudes: const [0, 255, 0, 240],
-            )
-          : (
-              patternMs: const [0, 140, 110, 140],
-              amplitudes: const [0, 190, 0, 190],
-            ),
-      _ => pocketBoost
-          ? (
-              patternMs: const [0, 360, 120, 360],
-              amplitudes: const [0, 235, 0, 235],
-            )
-          : (
-              patternMs: const [0, 140, 120, 140],
-              amplitudes: const [0, 175, 0, 175],
-            ),
+          ? const [0, 350, 90, 180]
+          : const [0, 65, 65, 65, 65, 65],
+      _ => pocketBoost ? const [0, 360] : const [0, 140],
     };
   }
 
@@ -126,18 +100,24 @@ class AndroidWearableAlertRelay implements WearableAlertRelay {
     bool pocketBoostEnabled = false,
   }) async {
     if (!_connected) return;
-    final burst = _buildBurstProfile(event.category, pocketBoostEnabled);
+    final patternMs = burstPatternFor(
+      event.category,
+      pocketBoost: pocketBoostEnabled,
+    );
     try {
-      await _channel.invokeMethod('sendAlert', <String, dynamic>{
-        'category': event.category.name,
-        'title': event.title,
-        'hapticSignatureName': event.hapticSignatureName,
-        'confidence': event.confidence,
-        'pocketBoostEnabled': pocketBoostEnabled,
-        'patternMs': burst.patternMs,
-        'amplitudes': burst.amplitudes,
-        'timestampMs': event.timestamp.millisecondsSinceEpoch,
-      });
+      final res = await _channel.invokeMapMethod<String, dynamic>(
+        'sendAlert',
+        <String, dynamic>{
+          'category': event.category.name,
+          'title': event.title,
+          'pocketBoostEnabled': pocketBoostEnabled,
+          'patternMs': patternMs,
+          'timestampMs': event.timestamp.millisecondsSinceEpoch,
+        },
+      );
+      if (res?['delivered'] != true) {
+        _connected = false;
+      }
     } catch (e) {
       debugPrint('Wearable relay disconnected during sendAlert: $e');
       _connected = false;

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:path/path.dart' as p;
 
 class PackDatasetSource {
   final String name;
@@ -145,4 +147,10 @@ class InstalledSignPack {
     this.localDirectoryPath,
     this.hasVideoClips = false,
   });
+
+  Future<File?> resolveVideoClipFile(String conceptId) async {
+    if (isBuiltIn || localDirectoryPath == null) return null;
+    final localMp4 = File(p.join(localDirectoryPath!, 'videos', '$conceptId.mp4'));
+    return (await localMp4.exists()) ? localMp4 : null;
+  }
 }

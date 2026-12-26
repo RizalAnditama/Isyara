@@ -76,7 +76,9 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider<AppState>.value(value: appState),
-          Provider<SignPackManager>(create: (_) => SignPackManager()),
+          ChangeNotifierProvider<SignPackManager>(
+            create: (_) => SignPackManager(),
+          ),
         ],
         child: MaterialApp(
           locale: appState.settings.flutterLocale,

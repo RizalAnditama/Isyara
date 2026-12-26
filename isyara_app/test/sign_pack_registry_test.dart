@@ -78,7 +78,7 @@ Uint8List _buildTestAseanZip({
 void main() {
   group('SignPackRegistryService & Lifecycle Seam (#13)', () {
     test('parseCatalog filters commercial-safe schema v1+ entries with metadata',
-        () {
+        () async {
       final rawCatalog = jsonEncode({
         'packs': [
           {
@@ -130,6 +130,23 @@ void main() {
       expect(entries.single.sizeBytes, 245760);
       expect(entries.single.validationStatus, 'community_verified');
       expect(entries.single.reviewers, ['Maria Santos']);
+
+      final registry = SignPackRegistryService();
+      final rawSha = sha256.convert(utf8.encode(rawCatalog)).toString();
+      final remoteEntries = await registry.fetchRemoteCatalog(
+        'https://example.org/catalog.json',
+        expectedSha256: rawSha,
+        fetchString: (_) async => rawCatalog,
+      );
+      expect(remoteEntries.length, 1);
+      await expectLater(
+        registry.fetchRemoteCatalog(
+          'https://example.org/catalog.json',
+          expectedSha256: 'f' * 64,
+          fetchString: (_) async => rawCatalog,
+        ),
+        throwsA(isA<SignPackException>()),
+      );
     });
 
     test('installs from registry with sha256 check, upgrades, rolls back, and uninstalls',

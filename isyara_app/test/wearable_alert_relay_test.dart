@@ -20,6 +20,7 @@ void main() {
         () async {
       final capturedCalls = <MethodCall>[];
       var shouldThrowOnSend = false;
+      var deliveredResponse = true;
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
@@ -31,7 +32,7 @@ void main() {
             if (shouldThrowOnSend) {
               throw PlatformException(code: 'DISCONNECTED');
             }
-            return {'delivered': true};
+            return {'delivered': deliveredResponse};
           case 'disconnect':
             return true;
           default:
@@ -69,7 +70,14 @@ void main() {
       expect(args.containsKey('audio_pcm'), isFalse);
       expect(args.containsKey('rawAudio'), isFalse);
 
-      // Disconnection throws inside native bridge -> relay recovers without throwing
+      // Disconnection via delivered:false clears isConnected without throwing
+      deliveredResponse = false;
+      await relay.sendAlert(sirenEvent, pocketBoostEnabled: false);
+      expect(relay.isConnected, isFalse);
+
+      // Reconnect then throw inside native bridge -> recovers without throwing
+      await relay.connect();
+      expect(relay.isConnected, isTrue);
       shouldThrowOnSend = true;
       await relay.sendAlert(sirenEvent, pocketBoostEnabled: false);
       expect(relay.isConnected, isFalse);

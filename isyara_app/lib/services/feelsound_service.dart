@@ -384,8 +384,6 @@ class FeelSoundService {
     unawaited(_syncNativeServiceConfig());
   }
 
-  Future<bool> connectWearable() => _wearableRelay.connect();
-
   bool isCategoryEnabled(SoundAlertCategory category) =>
       _enabledCategories.contains(category);
 

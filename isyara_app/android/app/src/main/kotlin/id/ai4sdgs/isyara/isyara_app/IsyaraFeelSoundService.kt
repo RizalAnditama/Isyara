@@ -668,6 +668,20 @@ class IsyaraFeelSoundService : Service() {
         }
 
         showScreenHighlightOverlay(title, isDanger)
+
+        val (catName, relayPattern) = when (cat) {
+            0 -> "sirenAlarm" to if (pocketBoostEnabled) longArrayOf(0, 480, 110, 480, 110, 480) else longArrayOf(0, 240, 90, 240, 90, 240)
+            1 -> "vehicleHorn" to if (pocketBoostEnabled) longArrayOf(0, 380, 90, 380) else longArrayOf(0, 120, 80, 120)
+            2 -> "doorbellKnock" to if (pocketBoostEnabled) longArrayOf(0, 350, 90, 180) else longArrayOf(0, 65, 65, 65, 65, 65)
+            else -> "voiceCall" to if (pocketBoostEnabled) longArrayOf(0, 360) else longArrayOf(0, 140)
+        }
+        IsyaraWearableBridge.dispatchFromService(
+            context = applicationContext,
+            category = catName,
+            title = title,
+            pocketBoost = pocketBoostEnabled,
+            patternMs = relayPattern
+        )
     }
 
     private fun fftInPlace(re: DoubleArray, im: DoubleArray) {

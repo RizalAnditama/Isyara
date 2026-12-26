@@ -141,7 +141,7 @@ class _IsyaraAppState extends State<IsyaraApp> {
         Provider<FirebaseSyncService>.value(
           value: widget.firebaseSyncService ?? FirebaseSyncService(),
         ),
-        Provider<SignPackManager>.value(value: _packManager),
+        ChangeNotifierProvider<SignPackManager>.value(value: _packManager),
         Provider<SignPackRegistryService>(
           create: (_) => SignPackRegistryService(),
         ),

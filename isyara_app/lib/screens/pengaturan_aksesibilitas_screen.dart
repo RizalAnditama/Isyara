@@ -36,9 +36,9 @@ class PengaturanAksesibilitasScreen extends StatelessWidget {
     (id: 'bim', label: 'BIM'),
   ];
 
-  SignPackManager? _readPackManagerOrNull(BuildContext context) {
+  SignPackManager? _watchPackManagerOrNull(BuildContext context) {
     try {
-      return context.read<SignPackManager>();
+      return Provider.of<SignPackManager>(context, listen: true);
     } catch (_) {
       return null;
     }
@@ -58,7 +58,7 @@ class PengaturanAksesibilitasScreen extends StatelessWidget {
     final appState = context.watch<AppState>();
     final settings = appState.settings;
     final feelSound = context.read<FeelSoundService>();
-    final packManager = _readPackManagerOrNull(context);
+    final packManager = _watchPackManagerOrNull(context);
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final textTheme = Theme.of(context).textTheme;
 
