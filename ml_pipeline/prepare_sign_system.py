@@ -11,6 +11,7 @@ License-safe data generation & loader:
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import numpy as np
 
@@ -275,6 +276,77 @@ def synthesize_sample(
             seq[t_idx, 126:144] = pose_norm.reshape(-1)
 
     return seq
+
+
+_FORBIDDEN_RAW_KEYS = {
+    "video",
+    "video_url",
+    "video_bytes",
+    "image",
+    "image_bytes",
+    "face_landmarks",
+    "face_coordinates",
+    "raw_frame",
+    "audio_pcm",
+}
+
+
+def _check_no_forbidden_raw_keys(node: object) -> None:
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if str(k).lower() in _FORBIDDEN_RAW_KEYS:
+                raise ValueError(f"Rejected payload violating Zero-Raw-Data Storage: {k}")
+            _check_no_forbidden_raw_keys(v)
+    elif isinstance(node, list):
+        for item in node:
+            _check_no_forbidden_raw_keys(item)
+
+
+def load_skeleton_pack_v2_sequences(
+    pack_json_path: Path,
+    sign_system_id: str,
+    num_frames: int = 30,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Load community `isyara-skeleton-pack-v2` JSON samples into (N, 30, 144) float32."""
+    payload = json.loads(pack_json_path.read_text(encoding="utf-8"))
+    _check_no_forbidden_raw_keys(payload)
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid skeleton pack JSON root object")
+
+    target_sys = sign_system_id.strip().lower()
+    bundle_sys = str(payload.get("sign_system_id", target_sys)).strip().lower()
+    concept_to_idx = {cid: idx for idx, cid in enumerate(CONCEPT_IDS)}
+
+    x_list: list[np.ndarray] = []
+    y_list: list[int] = []
+    for entry in payload.get("entries", []):
+        if not isinstance(entry, dict):
+            continue
+        entry_sys = str(entry.get("sign_system_id") or bundle_sys).strip().lower()
+        if entry_sys != target_sys:
+            continue
+        cid = str(entry.get("concept_id") or entry.get("word", "")).strip().lower()
+        if cid not in concept_to_idx:
+            continue
+        label_idx = concept_to_idx[cid]
+
+        for sample in entry.get("samples", []):
+            if not sample:
+                continue
+            arr = np.asarray(sample, dtype=np.float32)
+            if arr.ndim != 2 or arr.shape[1] not in (126, 144):
+                continue
+            if arr.shape[1] == 126:
+                padded = np.zeros((arr.shape[0], 144), dtype=np.float32)
+                padded[:, :126] = arr
+                arr = padded
+            indices = np.linspace(0, arr.shape[0] - 1, num_frames).round().astype(int)
+            x_list.append(arr[indices])
+            y_list.append(label_idx)
+
+    if not x_list:
+        return np.zeros((0, num_frames, 144), dtype=np.float32), np.zeros((0,), dtype=np.int32)
+    return np.stack(x_list, axis=0).astype(np.float32), np.array(y_list, dtype=np.int32)
 
 
 def build_sign_system_dataset(

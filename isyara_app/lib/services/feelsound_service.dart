@@ -378,8 +378,13 @@ class FeelSoundService {
 
   void setPocketBoostEnabled(bool enabled) {
     _pocketBoostEnabled = enabled;
+    if (enabled) {
+      unawaited(_wearableRelay.connect());
+    }
     unawaited(_syncNativeServiceConfig());
   }
+
+  Future<bool> connectWearable() => _wearableRelay.connect();
 
   bool isCategoryEnabled(SoundAlertCategory category) =>
       _enabledCategories.contains(category);
@@ -1082,7 +1087,9 @@ class FeelSoundService {
       _voiceStreak = 0;
       final ev = _buildEventForCategory(bestCat, bestRawLabel, bestScore);
       _eventController.add(ev);
-      unawaited(_wearableRelay.sendAlert(ev));
+      unawaited(
+        _wearableRelay.sendAlert(ev, pocketBoostEnabled: _pocketBoostEnabled),
+      );
       try {
         await _audioControlChannel.invokeMethod('flashScreenOverlay', {
           'title': ev.title,

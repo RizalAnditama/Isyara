@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import '../models/bisindo_word.dart';
@@ -9,6 +10,76 @@ class SignSystemCatalog {
   static void registerPackWords(String signSystemId, List<SignWord> words) {
     if (words.isEmpty) return;
     _dynamicPacks[signSystemId.trim().toLowerCase()] = List.unmodifiable(words);
+  }
+
+  static void unregisterPackWords(String signSystemId) {
+    _dynamicPacks.remove(signSystemId.trim().toLowerCase());
+  }
+
+  /// Parses a pack `curriculum.json` file into `SignWord` entries, inheriting
+  /// trajectory guides & defaults from the base curriculum when omitted.
+  static List<SignWord> parsePackCurriculumJson(
+    String rawJson, {
+    required String signSystemId,
+  }) {
+    final decoded = jsonDecode(rawJson);
+    if (decoded is! Map<String, dynamic>) return const [];
+    final rawItems = decoded['items'] as List<dynamic>?;
+    if (rawItems == null || rawItems.isEmpty) return const [];
+
+    final sys = signSystemId.trim().toLowerCase();
+    final out = <SignWord>[];
+    for (final raw in rawItems) {
+      if (raw is! Map<String, dynamic>) continue;
+      final cid = (raw['conceptId'] as String? ?? '').trim();
+      if (cid.isEmpty) continue;
+      final base = BisindoCurriculum.findById(cid);
+      final labelsRaw =
+          (raw['labels'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+      final labels = labelsRaw.map(
+        (k, v) => MapEntry(k.toString().toLowerCase(), v.toString()),
+      );
+      final catName = (raw['category'] as String? ?? '').trim();
+      final cat = WordCategory.values.firstWhere(
+        (c) => c.name == catName,
+        orElse: () => base.category,
+      );
+      final nmmName = (raw['expectedNmm'] as String? ?? '').trim();
+      final nmm = NmmMarker.values.firstWhere(
+        (m) => m.name == nmmName,
+        orElse: () => base.expectedNmm,
+      );
+
+      out.add(
+        SignWord(
+          conceptId: cid,
+          signSystemId: sys,
+          label: labels['en'] ?? labels.values.firstOrNull ?? base.label,
+          gloss: (raw['gloss'] as String? ?? base.gloss).trim(),
+          unitId: (raw['unitId'] as String? ?? base.unitId).trim(),
+          category: cat,
+          handsRequired:
+              (raw['handsRequired'] as num?)?.toInt() ?? base.handsRequired,
+          description: (raw['description'] as String? ?? base.description).trim(),
+          coachingTip: (raw['coachingTip'] as String? ?? base.coachingTip).trim(),
+          iconKey: (raw['iconKey'] as String? ?? base.iconKey).trim(),
+          xpReward: (raw['xpReward'] as num?)?.toInt() ?? base.xpReward,
+          trajectoryPoints: base.trajectoryPoints,
+          secondaryTrajectoryPoints: base.secondaryTrajectoryPoints,
+          expectedNmm: nmm,
+          steps: base.steps,
+          curvedTrajectory: base.curvedTrajectory,
+          allowHoldGesture:
+              raw['allowHoldGesture'] as bool? ?? base.allowHoldGesture,
+          isForwardPush: raw['isForwardPush'] as bool? ?? base.isForwardPush,
+          localVideoAsset:
+              (raw['localVideoAsset'] as String?) ??
+                  'assets/videos/$sys/$cid.mp4',
+          localizedLabels: labels.isEmpty ? base.localizedLabels : labels,
+        ),
+      );
+    }
+    return out;
   }
 
   static List<SignWord> wordsFor(String signSystemId) {

@@ -19,24 +19,26 @@ from prepare_sign_system import normalize_hand_block
 UPPER_POSE_INDICES = [11, 12, 13, 14, 15, 16]
 
 
-def project_parquet_to_30x144(parquet_path: Path, num_frames: int = 30) -> np.ndarray:
-    """Convert a single asl-signs Parquet file into shape (30, 144) float32."""
-    import pandas as pd  # Lazy import so base ml_pipeline scripts don't require pandas/pyarrow
+def project_landmark_rows_to_30x144(rows: list[dict], num_frames: int = 30) -> np.ndarray:
+    """Convert raw landmark row records (`frame`, `type`, `landmark_index`, `x`, `y`, `z`) into shape (30, 144) float32."""
+    by_frame: dict[int, list[dict]] = {}
+    for row in rows:
+        f_id = int(row["frame"])
+        by_frame.setdefault(f_id, []).append(row)
 
-    df = pd.read_parquet(parquet_path)
-    frames = sorted(df["frame"].unique())
+    frames = sorted(by_frame.keys())
     if not frames:
         return np.zeros((num_frames, 144), dtype=np.float32)
 
     seq = np.zeros((len(frames), 144), dtype=np.float32)
     for t_idx, frame_id in enumerate(frames):
-        sub = df[df["frame"] == frame_id]
+        sub = by_frame[frame_id]
 
         rh = np.zeros((21, 3), dtype=np.float32)
         lh = np.zeros((21, 3), dtype=np.float32)
         pose_raw = np.zeros((33, 3), dtype=np.float32)
 
-        for _, row in sub.iterrows():
+        for row in sub:
             ltype = row["type"]
             lidx = int(row["landmark_index"])
             xyz = [float(row["x"]), float(row["y"]), float(row["z"])]
@@ -60,8 +62,16 @@ def project_parquet_to_30x144(parquet_path: Path, num_frames: int = 30) -> np.nd
             upper = pose_raw[UPPER_POSE_INDICES]
             seq[t_idx, 126:144] = ((upper - mid) / sw).reshape(-1)
 
-    indices = np.linspace(0, len(frames) - 1, num=num_frames).round().astype(int)
+    indices = np.linspace(0, len(frames) - 1, num_frames).round().astype(int)
     return seq[indices]
+
+
+def project_parquet_to_30x144(parquet_path: Path, num_frames: int = 30) -> np.ndarray:
+    """Convert a single asl-signs Parquet file into shape (30, 144) float32."""
+    import pandas as pd  # Lazy import so base ml_pipeline scripts don't require pandas/pyarrow
+
+    df = pd.read_parquet(parquet_path)
+    return project_landmark_rows_to_30x144(df.to_dict("records"), num_frames=num_frames)
 
 
 def main() -> int:

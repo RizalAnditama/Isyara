@@ -6,7 +6,9 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "build:manifest": "node scripts/build_manifest.mjs",
-    "render:all": "node scripts/render_and_compress.mjs"
+    "render:all": "node scripts/render_and_compress.mjs",
+    "validate": "node scripts/validate_studio_clips.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

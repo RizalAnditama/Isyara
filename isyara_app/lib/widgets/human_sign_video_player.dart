@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/bisindo_word.dart';
+import '../models/sign_system_pack.dart';
 import '../services/sign_pack_manager.dart';
 import '../state/app_state.dart';
 import '../theme/isyara_theme.dart';
@@ -29,6 +30,21 @@ class HumanSignVideoPlayer extends StatefulWidget {
     this.speed = 1.0,
     this.loop = true,
   });
+
+  static Future<File?> resolveLocalPackClipFile({
+    required String conceptId,
+    InstalledSignPack? installedPack,
+  }) async {
+    if (installedPack == null ||
+        installedPack.isBuiltIn ||
+        installedPack.localDirectoryPath == null) {
+      return null;
+    }
+    final localMp4 = File(
+      p.join(installedPack.localDirectoryPath!, 'videos', '$conceptId.mp4'),
+    );
+    return (await localMp4.exists()) ? localMp4 : null;
+  }
 
   @override
   State<HumanSignVideoPlayer> createState() => _HumanSignVideoPlayerState();
@@ -89,17 +105,12 @@ class _HumanSignVideoPlayerState extends State<HumanSignVideoPlayer> {
         packManager = null;
       }
       final pack = packManager?.getPack(widget.word.signSystemId);
-      if (pack != null && !pack.isBuiltIn && pack.localDirectoryPath != null) {
-        final localMp4 = File(
-          p.join(
-            pack.localDirectoryPath!,
-            'videos',
-            '${widget.word.conceptId}.mp4',
-          ),
-        );
-        if (await localMp4.exists()) {
-          ctrl = VideoPlayerController.file(localMp4);
-        }
+      final localMp4 = await HumanSignVideoPlayer.resolveLocalPackClipFile(
+        conceptId: widget.word.conceptId,
+        installedPack: pack,
+      );
+      if (localMp4 != null) {
+        ctrl = VideoPlayerController.file(localMp4);
       }
 
       // 2. Otherwise probe bundled Flutter asset

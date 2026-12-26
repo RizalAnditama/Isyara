@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../data/bisindo_curriculum.dart';
 import '../models/recognition_models.dart';
 import '../models/sign_system_pack.dart';
 
@@ -25,6 +26,7 @@ class SignPackManager {
 
   final Map<String, InstalledSignPack> _packs = {};
   final Map<String, Map<String, dynamic>> _choreographyCache = {};
+  final Set<String> _rollbackAvailableIds = {};
   bool _initialized = false;
 
   Map<String, InstalledSignPack> get installedPacks =>
@@ -32,6 +34,9 @@ class SignPackManager {
 
   InstalledSignPack? getPack(String signSystemId) =>
       _packs[signSystemId.trim().toLowerCase()];
+
+  bool canRollback(String signSystemId) =>
+      _rollbackAvailableIds.contains(signSystemId.trim().toLowerCase());
 
   Future<void> init() async {
     if (_initialized) return;
@@ -80,12 +85,17 @@ class SignPackManager {
         if (!manifest.hasCommercialSafeAttribution) continue;
         final videosDir = Directory(p.join(activeDir.path, 'videos'));
         final hasVideos = await videosDir.exists();
-        _packs[manifest.signSystemId] = InstalledSignPack(
+        final installed = await _registerInstalledLocalPack(
           manifest: manifest,
-          isBuiltIn: false,
-          localDirectoryPath: activeDir.path,
-          hasVideoClips: hasVideos,
+          activeDir: activeDir,
+          hasVideos: hasVideos,
         );
+        final prevDir = Directory(p.join(entity.path, 'previous'));
+        if (await prevDir.exists()) {
+          _rollbackAvailableIds.add(installed.manifest.signSystemId);
+        } else {
+          _rollbackAvailableIds.remove(installed.manifest.signSystemId);
+        }
       } catch (e) {
         debugPrint('Failed loading local pack in ${activeDir.path}: $e');
       }
@@ -103,7 +113,6 @@ class SignPackManager {
     return installPackZipBytesToRoot(zipBytes, root);
   }
 
-  @visibleForTesting
   Future<InstalledSignPack> installPackZipBytesToRoot(
     Uint8List zipBytes,
     Directory packsRoot,
@@ -141,6 +150,7 @@ class SignPackManager {
     final packRoot = Directory(p.join(packsRoot.path, manifest.signSystemId));
     final stagingDir = Directory(p.join(packRoot.path, '.staging'));
     final activeDir = Directory(p.join(packRoot.path, 'active'));
+    final prevDir = Directory(p.join(packRoot.path, 'previous'));
 
     if (await stagingDir.exists()) {
       await stagingDir.delete(recursive: true);
@@ -174,12 +184,35 @@ class SignPackManager {
       }
     }
 
+    var hasPrevious = false;
     if (await activeDir.exists()) {
-      await activeDir.delete(recursive: true);
+      if (await prevDir.exists()) {
+        await prevDir.delete(recursive: true);
+      }
+      await activeDir.rename(prevDir.path);
+      hasPrevious = true;
     }
     await stagingDir.rename(activeDir.path);
 
+    if (hasPrevious) {
+      _rollbackAvailableIds.add(manifest.signSystemId);
+    } else {
+      _rollbackAvailableIds.remove(manifest.signSystemId);
+    }
+
     final hasVideos = await Directory(p.join(activeDir.path, 'videos')).exists();
+    return _registerInstalledLocalPack(
+      manifest: manifest,
+      activeDir: activeDir,
+      hasVideos: hasVideos,
+    );
+  }
+
+  Future<InstalledSignPack> _registerInstalledLocalPack({
+    required SignSystemPackManifest manifest,
+    required Directory activeDir,
+    required bool hasVideos,
+  }) async {
     final installed = InstalledSignPack(
       manifest: manifest,
       isBuiltIn: false,
@@ -188,7 +221,94 @@ class SignPackManager {
     );
     _packs[manifest.signSystemId] = installed;
     _choreographyCache.remove(manifest.signSystemId);
+
+    final curriculumFile = File(p.join(activeDir.path, 'curriculum.json'));
+    if (await curriculumFile.exists()) {
+      try {
+        final rawCurriculum = await curriculumFile.readAsString();
+        final words = SignSystemCatalog.parsePackCurriculumJson(
+          rawCurriculum,
+          signSystemId: manifest.signSystemId,
+        );
+        if (words.isNotEmpty) {
+          SignSystemCatalog.registerPackWords(manifest.signSystemId, words);
+        }
+      } catch (e) {
+        debugPrint('Failed registering pack curriculum for ${manifest.signSystemId}: $e');
+      }
+    }
     return installed;
+  }
+
+  Future<InstalledSignPack> rollbackPack(String signSystemId) async {
+    final root = await _packsRootDir();
+    if (root == null) {
+      throw const SignPackException('Local storage unavailable for rollback');
+    }
+    return rollbackPackToRoot(signSystemId, root);
+  }
+
+  Future<InstalledSignPack> rollbackPackToRoot(
+    String signSystemId,
+    Directory packsRoot,
+  ) async {
+    final id = signSystemId.trim().toLowerCase();
+    final packRoot = Directory(p.join(packsRoot.path, id));
+    final prevDir = Directory(p.join(packRoot.path, 'previous'));
+    final activeDir = Directory(p.join(packRoot.path, 'active'));
+
+    if (!await prevDir.exists()) {
+      throw SignPackException('No previous version available to roll back "$id"');
+    }
+    final manifestFile = File(p.join(prevDir.path, 'manifest.json'));
+    if (!await manifestFile.exists()) {
+      throw SignPackException('Rollback snapshot missing manifest.json for "$id"');
+    }
+    final manifest =
+        SignSystemPackManifest.fromJsonString(await manifestFile.readAsString());
+
+    if (await activeDir.exists()) {
+      await activeDir.delete(recursive: true);
+    }
+    await prevDir.rename(activeDir.path);
+    _rollbackAvailableIds.remove(id);
+
+    final hasVideos = await Directory(p.join(activeDir.path, 'videos')).exists();
+    return _registerInstalledLocalPack(
+      manifest: manifest,
+      activeDir: activeDir,
+      hasVideos: hasVideos,
+    );
+  }
+
+  Future<void> uninstallPack(String signSystemId) async {
+    final id = signSystemId.trim().toLowerCase();
+    if (builtInPackIds.contains(id)) {
+      throw SignPackException('Built-in pack "$id" cannot be uninstalled');
+    }
+    final root = await _packsRootDir();
+    if (root == null) {
+      throw const SignPackException('Local storage unavailable for uninstall');
+    }
+    return uninstallPackFromRoot(id, root);
+  }
+
+  Future<void> uninstallPackFromRoot(
+    String signSystemId,
+    Directory packsRoot,
+  ) async {
+    final id = signSystemId.trim().toLowerCase();
+    if (builtInPackIds.contains(id)) {
+      throw SignPackException('Built-in pack "$id" cannot be uninstalled');
+    }
+    final packRoot = Directory(p.join(packsRoot.path, id));
+    if (await packRoot.exists()) {
+      await packRoot.delete(recursive: true);
+    }
+    _packs.remove(id);
+    _choreographyCache.remove(id);
+    _rollbackAvailableIds.remove(id);
+    SignSystemCatalog.unregisterPackWords(id);
   }
 
   static String _sanitizeArchiveRelativePath(String rawPath) {

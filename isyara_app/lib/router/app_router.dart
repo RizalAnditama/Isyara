@@ -16,6 +16,7 @@ import '../screens/lesson_peragaan_gerakan_screen.dart';
 import '../screens/main_shell_screen.dart';
 import '../screens/mode_meja_bicara_screen.dart';
 import '../screens/pengaturan_aksesibilitas_screen.dart';
+import '../screens/sign_pack_catalog_screen.dart';
 import '../screens/streak_screen.dart';
 
 class AppRouter {
@@ -70,6 +71,8 @@ class AppRouter {
         return _page(const FeelSoundMusikTaktilScreen(), settings);
       case '/aksesibilitas':
         return _page(const PengaturanAksesibilitasScreen(), settings);
+      case '/pack-catalog':
+        return _page(const SignPackCatalogScreen(), settings);
       case '/profil':
         return _page(const MainShellScreen(initialTab: 3), settings);
       default:

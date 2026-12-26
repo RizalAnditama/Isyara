@@ -10,8 +10,10 @@ import 'services/firebase_sync_service.dart';
 import 'services/gloss_rewriter_service.dart';
 import 'services/local_storage_service.dart';
 import 'services/sign_pack_manager.dart';
+import 'services/sign_pack_registry_service.dart';
 import 'services/sign_recognition_service.dart';
 import 'services/tts_service.dart';
+import 'services/wearable_alert_relay.dart';
 import 'state/app_state.dart';
 import 'theme/isyara_theme.dart';
 
@@ -39,6 +41,9 @@ Future<void> main() async {
     ),
   );
 
+  final feelSoundService = FeelSoundService()
+    ..attachWearableRelay(AndroidWearableAlertRelay());
+
   runApp(
     IsyaraApp(
       appState: appState,
@@ -46,7 +51,7 @@ Future<void> main() async {
       signPackManager: signPackManager,
       signRecognitionService: signRecognitionService,
       glossRewriterService: GlossRewriterService(),
-      feelSoundService: FeelSoundService(),
+      feelSoundService: feelSoundService,
       ttsService: TtsService(),
     ),
   );
@@ -137,6 +142,9 @@ class _IsyaraAppState extends State<IsyaraApp> {
           value: widget.firebaseSyncService ?? FirebaseSyncService(),
         ),
         Provider<SignPackManager>.value(value: _packManager),
+        Provider<SignPackRegistryService>(
+          create: (_) => SignPackRegistryService(),
+        ),
         Provider<SignRecognitionService>.value(
           value: widget.signRecognitionService,
         ),

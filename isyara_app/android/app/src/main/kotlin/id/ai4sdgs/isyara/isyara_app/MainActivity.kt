@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
     private var visionBridge: IsyaraVisionBridge? = null
     private var audioBridge: IsyaraAudioBridge? = null
     private var speechBridge: IsyaraSpeechBridge? = null
+    private var wearableBridge: IsyaraWearableBridge? = null
     private val screenHandler = Handler(Looper.getMainLooper())
     private var keepScreenActive = false
     private var keepScreenUntilElapsedMs = 0L
@@ -59,6 +60,13 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "isyara/speech_events"
         ).setStreamHandler(speech)
+
+        val wearable = IsyaraWearableBridge(applicationContext)
+        wearableBridge = wearable
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "isyara/wearable"
+        ).setMethodCallHandler(wearable)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -168,6 +176,7 @@ class MainActivity : FlutterActivity() {
         visionBridge?.dispose()
         audioBridge?.detachFlutter()
         speechBridge?.dispose()
+        wearableBridge?.release()
         super.onDestroy()
     }
 }
